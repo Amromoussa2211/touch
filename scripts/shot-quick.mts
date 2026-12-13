@@ -1,0 +1,10 @@
+import puppeteer from "puppeteer-core";
+const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3100";
+const [path, name] = [process.argv[2] ?? "/login", process.argv[3] ?? "quick"];
+const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox", "--disable-gpu", "--lang=ar-EG"], defaultViewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } });
+const page = await browser.newPage();
+await page.goto(`${BASE}${path}`, { waitUntil: "networkidle2" });
+await new Promise((r) => setTimeout(r, 5200));
+await page.screenshot({ path: `/downloads/${name}.png`, fullPage: false });
+console.log(`/downloads/${name}.png`);
+await browser.close();

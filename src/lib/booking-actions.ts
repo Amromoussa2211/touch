@@ -1,0 +1,134 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { db } from "./db";
+import { currentUser } from "./session";
+import { bookingMessage } from "./whatsapp";
+
+export async function createBooking(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+
+  const salonId = String(formData.get("salonId") ?? "");
+  const serviceId = String(formData.get("serviceId") ?? "");
+  const iso = String(formData.get("startsAt") ?? "");
+  const staffId = String(formData.get("staffId") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
+  const addressNote = String(formData.get("addressNote") ?? "").trim();
+
+  const salon = await db.salon.findUnique({ where: { id: salonId } });
+  const service = await db.service.findFirst({ where: { id: serviceId, salonId, isActive: true } });
+  const startsAt = new Date(iso);
+  if (!salon || !service || Number.isNaN(startsAt.getTime())) redirect("/search");
+
+  if (salon.isSuspended) redirect(`/salon/${salon.slug}?error=suspended`);
+
+  // a home-service stylist needs the full address on the booking itself, not just the district
+  const homeService = salon.servicePlace === "CUSTOMER_PLACE" || salon.servicePlace === "BOTH";
+  if (salon.type === "INDIVIDUAL" && homeService && address.length < 10) {
+    redirect(`/salon/${salon.slug}/book?error=address`);
+  }
+
+  // the same customer cannot hold two requests at the same moment
+  const mine = await db.booking.findFirst({
+    where: { customerId: user.id, startsAt, status: { in: ["PENDING", "CONFIRMED"] } },
+  });
+  if (mine) redirect(`/salon/${salon.slug}/book?error=dup`);
+
+  // "any stylist available" sends no staffId; a named one must belong to this salon
+  const team = await db.staffMember.findMany({ where: { salonId }, orderBy: { sortOrder: "asc" } });
+  const chosen = staffId ? (team.find((s) => s.id === staffId) ?? null) : null;
+  if (staffId && !chosen) redirect(`/salon/${salon.slug}/book?error=slot`);
+
+  const homeAddress = salon.type === "INDIVIDUAL" && homeService ? address : null;
+  const homeNote = salon.type === "INDIVIDUAL" && homeService ? addressNote || null : null;
+  // the pin the customer dropped on the map, when the booking happens at her place
+  const rawLat = Number(String(formData.get("lat") ?? ""));
+  const rawLng = Number(String(formData.get("lng") ?? ""));
+  const picked =
+    Number.isFinite(rawLat) && Number.isFinite(rawLng) && Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180 && (rawLat !== 0 || rawLng !== 0)
+      ? { lat: rawLat, lng: rawLng }
+      : null;
+  if (homeAddress && !picked) redirect(`/salon/${salon.slug}/book?error=pin`);
+
+  // The slot is claimed inside a transaction, and the partial unique index on
+  // (staffId, startsAt) is the final word if two requests race each other.
+  let created: { id: string } | null = null;
+  let conflict = false;
+  try {
+    created = await db.$transaction(async (tx) => {
+      const taken = await tx.booking.findMany({
+        where: { salonId, startsAt, status: { in: ["PENDING", "CONFIRMED"] } },
+        select: { staffId: true },
+      });
+      const busy = new Set(taken.map((t) => t.staffId));
+      // with no team on record, fall back to one booking per salon per instant
+      const assigned = team.length === 0 ? null : (chosen ?? team.find((s) => !busy.has(s.id)) ?? null);
+      if (team.length > 0 && !assigned) return null;
+      if (team.length === 0 && taken.length > 0) return null;
+
+      const text = bookingMessage({
+        customerName: user.name,
+        serviceName: service.name,
+        startsAt,
+        durationMin: service.durationMin,
+        price: service.price,
+        staffName: assigned?.name ?? null,
+        timezone: salon.timezone,
+        address: homeAddress,
+        addressNote: homeNote,
+      });
+
+      return tx.booking.create({
+        data: {
+          salonId,
+          customerId: user.id,
+          serviceId,
+          staffId: assigned?.id ?? null,
+          startsAt,
+          durationMin: service.durationMin,
+          price: service.price,
+          status: "PENDING",
+          whatsappText: text,
+          note: note || null,
+          address: homeAddress,
+          addressNote: homeNote,
+          lat: homeAddress ? picked!.lat : null,
+          lng: homeAddress ? picked!.lng : null,
+        },
+        select: { id: true },
+      });
+    });
+  } catch (e: any) {
+    if (e?.code === "P2002") conflict = true;
+    else throw e;
+  }
+  if (conflict || !created) redirect(`/salon/${salon.slug}/book?error=slot`);
+
+  revalidatePath("/bookings");
+  revalidatePath("/owner");
+  redirect(`/booking/${created.id}`);
+}
+
+/** customers may cancel up to 2 hours before the appointment */
+const CANCEL_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+export async function cancelBooking(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+  const id = String(formData.get("id"));
+  const booking = await db.booking.findUnique({ where: { id } });
+  if (!booking || booking.customerId !== user.id) redirect("/bookings");
+
+  const open = booking.status === "PENDING" || booking.status === "CONFIRMED";
+  if (!open) redirect("/bookings?error=state");
+  if (booking.startsAt.getTime() - Date.now() < CANCEL_WINDOW_MS) {
+    redirect("/bookings?error=late");
+  }
+  await db.booking.update({ where: { id }, data: { status: "CANCELLED" } });
+  revalidatePath("/bookings");
+  revalidatePath("/owner");
+  redirect("/bookings?cancelled=1");
+}

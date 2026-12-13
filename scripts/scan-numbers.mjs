@@ -1,0 +1,14 @@
+import { PrismaClient } from "@prisma/client";
+const db = new PrismaClient();
+const hits = [];
+const looksIntl = (s) => /(\+?20|0020)\s?1\d{9}/.test(s) || /20\d{10}/.test(s);
+const salons = await db.salon.findMany({ select: { slug:true, phone:true, whatsapp:true, address:true, bio:true, tagline:true } });
+for (const s of salons) for (const [k,v] of Object.entries(s)) if (typeof v === "string" && looksIntl(v)) hits.push(["salon", s.slug, k, v]);
+const users = await db.user.findMany({ select: { name:true, phone:true } });
+for (const u of users) if (u.phone && !/^0100000\d{4}$/.test(u.phone)) hits.push(["user", u.name, "phone", u.phone]);
+const bk = await db.booking.findMany({ select: { id:true, whatsappText:true, note:true } });
+for (const b of bk) for (const [k,v] of Object.entries(b)) if (typeof v === "string" && looksIntl(v)) hits.push(["booking", b.id, k, v.slice(0,80)]);
+const rv = await db.review.findMany({ select: { id:true, text:true } });
+for (const r of rv) if (looksIntl(r.text)) hits.push(["review", r.id, "text", r.text.slice(0,80)]);
+console.log("hits", hits.length); for (const h of hits.slice(0,20)) console.log(h.join(" | "));
+await db.$disconnect();

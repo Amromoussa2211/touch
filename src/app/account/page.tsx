@@ -1,0 +1,143 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/session";
+import { customerBookings, customerLoyalty, customerPendingCount } from "@/lib/queries";
+import { CustomerNav, Shell } from "@/components/nav";
+import { Pill } from "@/components/ui";
+import { logout } from "@/lib/auth-actions";
+import { prettyPhone, shortDate, clock } from "@/lib/format";
+import { IconChevron, IconCheck, IconStamp, IconWhatsApp } from "@/components/icons";
+import { DEMO_SUPPORT_INTL } from "@/lib/whatsapp";
+import { T } from "@/components/t";
+import { getLocale } from "@/lib/locale";
+import { Avatar } from "@/components/avatar";
+import { Clock, DateBadge, ShortDate } from "@/components/l10n";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { db } from "@/lib/db";
+
+export default async function Account() {
+  const locale = await getLocale();
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+  const favCount = await db.favorite.count({ where: { userId: user.id } });
+  const [bookings, loyalty, pending] = await Promise.all([
+    customerBookings(user.id),
+    customerLoyalty(user.id),
+    customerPendingCount(user.id),
+  ]);
+  const done = bookings.filter((b) => b.status === "COMPLETED");
+  const upcoming = bookings.find((b) => b.startsAt > new Date() && b.status !== "CANCELLED" && b.status !== "DECLINED");
+  const salons = new Set(bookings.map((b) => b.salonId)).size;
+  const stamps = loyalty?.stamps ?? 0;
+
+  return (
+    <Shell nav={<CustomerNav pending={pending} />}>
+      <div className="px-[22px] pt-3">
+        <ThemeToggle />
+      </div>
+      <div className="px-[22px] pt-5">
+        <h1 className="font-kufi text-[19px] font-bold"><T ar="حسابي" /></h1>
+      </div>
+
+      <div className="mx-[22px] mt-3 rounded-[22px] bg-card p-4 shadow-card">
+        <div className="flex items-center gap-3">
+          <Avatar url={user.avatarUrl} name={user.name} size={56} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate font-kufi text-[15px] font-bold">{user.name}</span>
+              {user.isVip ? <Pill tone="rose">VIP</Pill> : null}
+            </div>
+            <div className="num mt-0.5 text-[13px] font-semibold text-soft">{prettyPhone(user.phone)}</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-muted">
+              <T ar={user.district ?? "المعادي"} /> <T ar="، القاهرة · عضوة من" /> <ShortDate at={user.createdAt} />
+            </div>
+          </div>
+          <Link href="/login" className="rounded-xl border border-line px-2.5 py-1.5 text-[13px] font-bold text-soft"><T ar="تعديل" /></Link>
+        </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-blush p-2.5 text-center">
+          {[
+            { v: done.length, l: "حجز كامل", en: done.length === 1 ? "booking" : "bookings" },
+            { v: stamps, l: "ختم متجمع", en: stamps === 1 ? "stamp" : "stamps" },
+            { v: salons, l: "صالون", en: salons === 1 ? "salon" : "salons" },
+          ].map((s) => (
+            <div key={s.l}>
+              <div className="num font-kufi text-[15px] font-bold">{s.v}</div>
+              <div className="text-[13px] font-semibold text-muted">{locale === "en" && s.en ? s.en : <T ar={s.l} />}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {upcoming ? (
+        <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-bold"><T ar="حجزك القادم" /></span>
+            <Link href={`/booking/${upcoming.id}`} className="text-[13px] font-bold text-rosedeep"><T ar="عرض التفاصيل" /></Link>
+          </div>
+          <div className="mt-2 flex items-start gap-2.5">
+            <DateBadge at={upcoming.startsAt} tz={upcoming.salon.timezone} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13px] font-bold">{locale === "en" && upcoming.salon.nameEn ? upcoming.salon.nameEn : upcoming.salon.name}</div>
+              <div className="num line-clamp-2 text-[13px] font-semibold text-muted">
+                {locale === "en" && upcoming.service.nameEn ? upcoming.service.nameEn : upcoming.service.name} · <Clock at={upcoming.startsAt} /> · {upcoming.durationMin} <T ar="دقيقة" /></div>
+            </div>
+            <span className="shrink-0">
+              <Pill tone={upcoming.status === "CONFIRMED" ? "green" : "amber"}>
+                {upcoming.status === "CONFIRMED" ? <T ar="مؤكد" /> : <T ar="بانتظار الرد" />}
+              </Pill>
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {loyalty ? (
+        <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="flex items-start justify-between gap-2">
+            <span className="flex min-w-0 items-start gap-1.5 text-[13px] font-bold">
+              <IconStamp size={13} className="mt-[3px] shrink-0 text-rosedeep" /><span className="min-w-0"><T ar="بطاقة الأختام ·" /> {locale === "en" && loyalty.salon.nameEn ? loyalty.salon.nameEn : loyalty.salon.name}</span>
+            </span>
+            <span className="num shrink-0 whitespace-nowrap text-[13px] font-extrabold text-rosedeep">{loyalty.stamps} <T ar="من" /> {loyalty.total}</span>
+          </div>
+          <div className="mt-1.5 flex gap-1">
+            {Array.from({ length: loyalty.total }).map((_, i) => (
+              <span key={i} className={`flex h-[20px] flex-1 items-center justify-center rounded-[3px] text-[13px] font-bold ${i < loyalty.stamps ? "grad-rose text-white" : "bg-blush2 text-muted"}`}>
+                {i < loyalty.stamps ? <IconCheck size={9} /> : i + 1}
+              </span>
+            ))}
+          </div>
+          <div className="mt-1.5 text-[13px] font-semibold text-muted"><T ar="فاضل" /> {loyalty.total - loyalty.stamps} {locale === "en" ? ((loyalty.total - loyalty.stamps) === 1 ? "visit and get a free service · last stamp" : "visits and get a free service · last stamp") : <T ar="زيارات وتاخدي خدمة مجانية · آخر ختم" />} {loyalty.lastStampAt ? <ShortDate at={loyalty.lastStampAt} /> : "—"}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mx-[22px] mt-3 overflow-hidden rounded-2xl bg-card shadow-soft">
+        {[
+          { t: "بياناتي", s: <T ar="الاسم والموبايل" />, href: "/login" },
+          { t: "الصالونات المفضلة", s: <><span className="num">{salons}</span> {locale === "en" ? (salons === 1 ? "salon" : "salons") : <T ar="صالون" />}</>, href: "/search" },
+          { t: "حجوزاتي", s: <><span className="num">{bookings.length}</span> {locale === "en" ? (bookings.length === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
+          { t: "المفضلة", s: <><span className="num">{favCount}</span> {locale === "en" ? (favCount === 1 ? "saved item" : "saved items") : <T ar="عنصر محفوظ" />}</>, href: "/favorites" },
+          { t: "تقييماتي", s: <T ar="اللي كتبتيه بعد زياراتك" />, href: "/reviews" },
+          { t: "المساعدة والدعم", s: <T ar="واتساب" />, href: `https://wa.me/${DEMO_SUPPORT_INTL}` },
+        ].map((r) => (
+          <Link key={r.t} href={r.href} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-0">
+            <div>
+              <div className="text-[13px] font-bold"><T ar={r.t} /></div>
+              <div className="text-[13px] font-semibold text-muted">{r.s}</div>
+            </div>
+            <IconChevron size={12} className="text-muted" />
+          </Link>
+        ))}
+      </div>
+
+      <div className="mx-[22px] mt-3 flex gap-2">
+        <a href={`https://wa.me/${DEMO_SUPPORT_INTL}`} target="_blank" rel="noreferrer" className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white">
+          <IconWhatsApp size={14} /> <T ar="كلمي الدعم" /> </a>
+        <form action={logout} className="flex-1">
+          <button className="h-11 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-soft"><T ar="خروج" /></button>
+        </form>
+      </div>
+      <div className="mt-3 text-center text-[13px] font-semibold text-muted"> <T ar="Touch · لمسة — الدفع في الصالون دايماً، Touch مش بتقبض من العميلة" /> </div>
+    </Shell>
+  );
+}

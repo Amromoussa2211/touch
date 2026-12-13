@@ -1,0 +1,11 @@
+import { PrismaClient } from "@prisma/client";
+const db = new PrismaClient();
+const s = await db.salon.findMany({ select: { slug:true, type:true, bio:true, bioEn:true, specialties:true } });
+console.log("bios null En:", s.filter(x=>x.bio && !x.bioEn).length);
+for (const x of s.filter(x=>x.bio && !x.bioEn)) console.log(" BIO", x.slug, "|", x.bio);
+const sp = [...new Set(s.flatMap(x=>x.specialties))];
+console.log("specialties:", sp.join(" | "));
+const sv = await db.service.findMany({ where: { note: { not: null } }, select: { name:true, note:true } });
+console.log("services with note:", sv.length);
+for (const x of [...new Set(sv.map(y=>y.note))]) console.log(" NOTE", x);
+await db.$disconnect();

@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+build
+.env
+.env.local
+.env.*.local
+*.log
+npm-debug.log*
+.pgdata
+public/uploads/*
+!public/uploads/.gitkeep
+video/
+shots/
+*.tsbuildinfo
+.vercel
+.DS_Store

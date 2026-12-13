@@ -1,0 +1,57 @@
+import { db } from "@/lib/db";
+import { formatEGP } from "@/lib/money";
+import { clock, longDate } from "@/lib/format";
+import { T } from "@/components/t";
+import { Clock, LongDate, Price } from "@/components/l10n";
+
+export default async function CommissionsPage() {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [rows, total, subs] = await Promise.all([
+    db.ledgerEntry.findMany({
+      where: { kind: "COMMISSION" },
+      include: { salon: true, booking: { include: { service: true } } },
+      orderBy: { occurredAt: "desc" },
+      take: 40,
+    }),
+    db.ledgerEntry.aggregate({ where: { kind: "COMMISSION", occurredAt: { gte: monthStart } }, _sum: { amount: true } }),
+    db.ledgerEntry.aggregate({ where: { kind: "SUBSCRIPTION" }, _sum: { amount: true } }),
+  ]);
+
+  return (
+    <div className="pb-4">
+      <div className="px-[22px] pt-5">
+        <h1 className="font-kufi text-[19px] font-bold"><T ar="دفتر الحسابات" /></h1>
+        <div className="mt-1 text-[13px] font-semibold text-white/45"><T ar="عمولة ١٪ على الدفع بالكارت بس · الكاش من غير عمولة · وكل بند لوحده في الدفتر" /></div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 px-[22px]">
+        <div className="rounded-2xl bg-white/[.07] p-3">
+          <div className="text-[13px] font-bold text-white/45"><T ar="عمولات الشهر (1%)" /></div>
+          <div className="num mt-1 font-kufi text-[17px] font-bold"><Price p={total._sum.amount ?? 0} /></div>
+        </div>
+        <div className="rounded-2xl bg-white/[.07] p-3">
+          <div className="text-[13px] font-bold text-white/45"><T ar="اشتراكات محصّلة (كل الفترات)" /></div>
+          <div className="num mt-1 font-kufi text-[17px] font-bold"><Price p={subs._sum.amount ?? 0} /></div>
+        </div>
+      </div>
+
+      <div className="mt-3 space-y-1.5 px-[22px]">
+        {rows.map((r) => (
+          <div key={r.id} className="flex items-center gap-2.5 rounded-xl bg-white/[.07] p-2.5">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13px] font-bold">{r.salon.name}</div>
+              <div className="truncate text-[13px] font-semibold text-white/45">
+                {r.booking?.service.name ?? r.description} · <LongDate at={r.occurredAt} /> <Clock at={r.occurredAt} />
+              </div>
+            </div>
+            <div className="shrink-0 text-left">
+              <div className="num text-[13px] font-extrabold text-warnon"><Price p={r.amount} /></div>
+              <div className="text-[13px] font-semibold text-white/35">1%</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

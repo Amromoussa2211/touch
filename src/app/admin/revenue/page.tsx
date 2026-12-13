@@ -1,0 +1,81 @@
+import { platformStats } from "@/lib/queries";
+import { formatEGP } from "@/lib/money";
+import { T } from "@/components/t";
+import { Price } from "@/components/l10n";
+
+export default async function RevenuePage() {
+  const stats = await platformStats();
+  const count = stats.subs.length || 1;
+  const avgCommission = stats.commissionTotal / count;
+
+  return (
+    <div className="pb-4">
+      <div className="px-[22px] pt-5">
+        <div className="text-[13px] font-bold text-white/45"><T ar="Touch · لمسة · ناحية المنصة" /></div>
+        <h1 className="mt-1 font-kufi text-[19px] font-bold"><T ar="موديل الإيراد" /></h1>
+        <p className="mt-1 text-[13px] font-semibold leading-relaxed text-white/50"> <T ar="مصدرين دلوقتي، والتالت قريب — كلها من الصالون مش من العميلة." /> </p>
+      </div>
+
+      <div className="mt-3 space-y-2 px-[22px]">
+        <div className="rounded-2xl bg-white/[.07] p-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] font-bold"><T ar="اشتراك شهري" /></div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="باقة النمو — ثابت مهما حجزت" /></div>
+            </div>
+            <div className="text-left">
+              <div className="num font-kufi text-[16px] font-bold">499</div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="ج.م / شهر" /></div>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-2xl bg-white/[.07] p-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] font-bold"><T ar="عمولة على الحجز" /></div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="1% على كل حجز — حجز 350 ج.م = 3.5 ج.م" /></div>
+            </div>
+            <div className="text-left">
+              <div className="num font-kufi text-[16px] font-bold">1%</div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="من سعر الخدمة" /></div>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-dashed border-white/15 p-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[13px] font-bold text-white/70"><T ar="باقات إعلان ممول" /></div>
+              <div className="text-[13px] font-semibold text-white/35"><T ar="ظهور أول 3 نتايج أو بانر في منطقتك" /></div>
+            </div>
+            <div className="text-left">
+              <div className="text-[13px] font-bold text-white/50"><T ar="قريباً" /></div>
+              <div className="text-[13px] font-semibold text-white/30"><T ar="مش متاح دلوقتي" /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
+        <div className="text-[13px] font-bold"><T ar="الشهر الحالي من الداتا" /></div>
+        {[
+          { k: "subs", l: <><T ar="اشتراكات" /> <span className="num">{count}</span> × 499</>, v: <Price p={stats.mrr} /> },
+          { k: "comm", l: <T ar="عمولات (1% من الحجوزات)" />, v: <Price p={stats.commissionTotal} /> },
+        ].map((r) => (
+          <div key={r.k} className="mt-1.5 flex items-center justify-between text-[13px]">
+            <span className="font-semibold text-white/55">{r.l}</span>
+            <span className="num font-bold">{r.v}</span>
+          </div>
+        ))}
+        <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
+          <span className="text-[13px] font-bold"><T ar="إجمالي الشهر" /></span>
+          <span className="num font-kufi text-[14px] font-bold text-warnon"><Price p={stats.total} /></span>
+        </div>
+        <div className="num mt-1.5 text-[13px] font-semibold text-white/40">
+          <T ar="متوسط العمولة للصالون الشهر ده:" /> <Price p={Math.round(avgCommission)} />
+        </div>
+      </div>
+
+      <div className="mx-[22px] mt-3 rounded-xl bg-white/[.05] p-2.5 text-[13px] font-semibold leading-relaxed text-white/45"> <T ar="مفيش نسبة على فلوس الخدمة نفسها — Touch مش وسيط دفع، عشان كده مفيش تعقيد مع البنوك ولا رسوم تحويل." /> </div>
+    </div>
+  );
+}

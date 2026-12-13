@@ -1,0 +1,342 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { submitStylistApplication } from "@/lib/stylist-actions";
+import { Btn } from "@/components/ui";
+import { IconCheck, IconClose } from "@/components/icons";
+
+const SPECIALTIES = ["شعر", "مكياج", "رموش", "أظافر", "حواجب", "عروس", "صبغة", "استشوار", "كيراتين"];
+const PLACES = [
+  { key: "HER_PLACE", label: "عندي في مكاني" },
+  { key: "CUSTOMER_PLACE", label: "بروح للعميلة" },
+  { key: "BOTH", label: "الاتنين" },
+];
+
+type Row = { name: string; price: string; min: string };
+
+export function StylistForm({
+  defaults,
+  allowedPlaces,
+}: {
+  defaults?: { name: string; district: string; whatsapp: string; bio: string; specialties: string[]; photos: string[]; avatarUrl?: string | null; servicePlace: string; services: Row[] };
+  allowedPlaces: string[];
+}) {
+  const [specialties, setSpecialties] = useState<string[]>(defaults?.specialties ?? []);
+  const [photos, setPhotos] = useState<string[]>(defaults?.photos ?? []);
+  const [avatar, setAvatar] = useState<string>(defaults?.avatarUrl ?? "");
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarRef = useRef<HTMLInputElement>(null);
+  const [rows, setRows] = useState<Row[]>(defaults?.services?.length ? defaults.services : [{ name: "", price: "", min: "" }]);
+  const [place, setPlace] = useState(defaults?.servicePlace ?? allowedPlaces[0] ?? "HER_PLACE");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const places = PLACES.filter((p) => allowedPlaces.includes(p.key));
+
+  function toggleSpecialty(s: string) {
+    setSpecialties((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : prev.length >= 5 ? prev : [...prev, s]));
+  }
+
+  function setRow(i: number, patch: Partial<Row>) {
+    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+  }
+
+  async function uploadAvatar(files: FileList | null) {
+    if (!files?.length) return;
+    setUploadError(null);
+    setAvatarBusy(true);
+    try {
+      const body = new FormData();
+      body.append("files", files[0]);
+      const res = await fetch("/api/uploads", { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok) {
+        setUploadError(
+          data.error === "size" ? "الصورة أكبر من ٥ ميجا" : data.error === "type" ? "الملف لازم يكون صورة JPG أو PNG" : "الرفع فشل، جرّبي تاني",
+        );
+        return;
+      }
+      setAvatar((data.urls as string[])[0] ?? "");
+    } catch {
+      setUploadError("الرفع فشل، جرّبي تاني");
+    } finally {
+      setAvatarBusy(false);
+      if (avatarRef.current) avatarRef.current.value = "";
+    }
+  }
+
+  async function upload(files: FileList | null) {
+    if (!files?.length) return;
+    setUploadError(null);
+    setUploading(true);
+    try {
+      const body = new FormData();
+      Array.from(files)
+        .slice(0, 6 - photos.length)
+        .forEach((f) => body.append("files", f));
+      const res = await fetch("/api/uploads", { method: "POST", body });
+      const data = await res.json();
+      if (!res.ok) {
+        setUploadError(
+          data.error === "size" ? "الصورة أكبر من ٥ ميجا" : data.error === "type" ? "الملف لازم يكون صورة JPG أو PNG" : "الرفع فشل، جرّبي تاني",
+        );
+        return;
+      }
+      setPhotos((prev) => [...prev, ...(data.urls as string[])].slice(0, 6));
+    } catch {
+      setUploadError("الرفع فشل، جرّبي تاني");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  const filledServices = rows.filter((r) => r.name.trim() && Number(r.price) > 0 && Number(r.min) >= 10);
+
+  return (
+    <form action={submitStylistApplication} className="space-y-3 px-[22px] pb-8">
+      <input type="hidden" name="specialties" value={JSON.stringify(specialties)} />
+      <input type="hidden" name="photos" value={JSON.stringify(photos)} />
+      <input type="hidden" name="avatar" value={avatar} />
+      <input type="hidden" name="servicePlace" value={place} />
+      <input
+        type="hidden"
+        name="services"
+        value={JSON.stringify(filledServices.map((r) => ({ name: r.name, price: Number(r.price), min: Number(r.min) })))}
+      />
+
+      <Card title="صورتك" hint="دي اللي هتظهر في نتايج البحث وخطوة اختيار الكوافيرة وصفحتك">
+        <div className="flex items-center gap-3">
+          <div className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-2xl bg-blush2">
+            {avatar ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={avatar} alt="" className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setAvatar("")}
+                  className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white"
+                  aria-label="حذف الصورة"
+                >
+                  <IconClose size={9} />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => avatarRef.current?.click()}
+                className="flex h-full w-full flex-col items-center justify-center gap-1 border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] text-[13px] font-extrabold text-rosedeep"
+              >
+                {avatarBusy ? "بنرفع…" : <>+<span>صورتك</span></>}
+              </button>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-semibold text-muted">
+              صورة واضحة ليكي وحدك، مربعة أفضل. لو مكتبتيش صورة، هيظهر أول حرف من اسمك.
+            </div>
+            {avatar ? (
+              <button type="button" onClick={() => avatarRef.current?.click()} className="mt-2 h-[32px] rounded-xl border border-line bg-card px-3 text-[13px] font-extrabold text-rosedeep">
+                {avatarBusy ? "بنرفع…" : "تغيير الصورة"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => uploadAvatar(e.target.files)} />
+      </Card>
+
+      <Card title="بياناتك" hint="الاسم اللي العميلات هيشوفوه">
+        <Field label="الاسم" name="name" defaultValue={defaults?.name} placeholder="مثال: نور الهدى" />
+        <Field label="المنطقة" name="district" defaultValue={defaults?.district} placeholder="المعادي، مدينة نصر…" />
+        <Field label="رقم واتساب" name="whatsapp" defaultValue={defaults?.whatsapp} placeholder="01xxxxxxxxx" inputMode="tel" />
+        <label className="block">
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">نبذة عنك</span>
+          <textarea
+            name="bio"
+            rows={4}
+            defaultValue={defaults?.bio}
+            placeholder="اكتبي خبرتك، شغلك بيتميز بإيه، والمنطقة اللي بتخدمي فيها…"
+            className="w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[13px] font-semibold outline-none focus:border-rose"
+          />
+        </label>
+      </Card>
+
+      <Card title="بتشتغلي في إيه؟" hint="اختاري لحد ٥ تخصصات">
+        <div className="flex flex-wrap gap-1.5">
+          {SPECIALTIES.map((s) => {
+            const on = specialties.includes(s);
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => toggleSpecialty(s)}
+                className={`flex h-[32px] items-center gap-1 rounded-full px-3 text-[13px] font-bold ${
+                  on ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
+                }`}
+              >
+                {on ? <IconCheck size={10} /> : null}
+                {s}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title="صور شغلك" hint="لازم صورة واحدة على الأقل — دي اللي بتقنع العميلة">
+        <div className="flex flex-wrap gap-2">
+          {photos.map((p) => (
+            <div key={p} className="relative h-[76px] w-[76px] overflow-hidden rounded-xl bg-blush">
+              <img src={p} alt="" className="h-full w-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setPhotos((prev) => prev.filter((x) => x !== p))}
+                className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white"
+                aria-label="حذف الصورة"
+              >
+                <IconClose size={9} />
+              </button>
+            </div>
+          ))}
+          {photos.length < 6 ? (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-xl border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] bg-blush2 text-[13px] font-extrabold text-rosedeep"
+            >
+              {uploading ? "بنرفع…" : "+ صورة"}
+            </button>
+          ) : null}
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          multiple
+          className="hidden"
+          onChange={(e) => upload(e.target.files)}
+        />
+        {uploadError ? <div className="mt-2 text-[13px] font-bold text-danger">{uploadError}</div> : null}
+      </Card>
+
+      <Card title="خدماتك وأسعارك" hint="السعر بالجنيه — العميلة بتدفعلك انتي في الآخر، Touch مش بتاخد من العميلة حاجة">
+        <div className="space-y-2">
+          {rows.map((r, i) => (
+            <div key={i} className="flex items-end gap-1.5">
+              <label className="min-w-0 flex-1">
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">الخدمة</span>
+                <input
+                  value={r.name}
+                  onChange={(e) => setRow(i, { name: e.target.value })}
+                  placeholder="مثال: مكياج عروس"
+                  className="h-[38px] w-full rounded-xl border border-line bg-card px-2.5 text-[13px] font-semibold outline-none focus:border-rose"
+                />
+              </label>
+              <label className="w-[64px] shrink-0">
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">جنيه</span>
+                <input
+                  value={r.price}
+                  onChange={(e) => setRow(i, { price: e.target.value.replace(/[^\d]/g, "") })}
+                  inputMode="numeric"
+                  placeholder="350"
+                  className="num h-[38px] w-full rounded-xl border border-line bg-card px-2 text-[13px] font-bold outline-none focus:border-rose"
+                />
+              </label>
+              <label className="w-[58px] shrink-0">
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">دقيقة</span>
+                <input
+                  value={r.min}
+                  onChange={(e) => setRow(i, { min: e.target.value.replace(/[^\d]/g, "") })}
+                  inputMode="numeric"
+                  placeholder="60"
+                  className="num h-[38px] w-full rounded-xl border border-line bg-card px-2 text-[13px] font-bold outline-none focus:border-rose"
+                />
+              </label>
+              {rows.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
+                  className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutralsoft text-soft"
+                  aria-label="حذف الخدمة"
+                >
+                  <IconClose size={10} />
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+        {rows.length < 8 ? (
+          <button
+            type="button"
+            onClick={() => setRows((prev) => [...prev, { name: "", price: "", min: "" }])}
+            className="mt-2 h-[34px] w-full rounded-xl border border-line bg-card text-[13px] font-extrabold text-rosedeep"
+          >
+            + خدمة تانية
+          </button>
+        ) : null}
+      </Card>
+
+      <Card title="بتقدمي الخدمة فين؟" hint="ده اللي هيظهر في صفحتك">
+        <div className="flex flex-wrap gap-1.5">
+          {places.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => setPlace(p.key)}
+              className={`h-[34px] rounded-full px-3 text-[13px] font-bold ${
+                place === p.key ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <div className="rounded-xl bg-ambersoft p-2.5 text-[13px] leading-relaxed font-bold text-warn">
+        بعد الإرسال بنراجع طلبك وبنرد عليك في أقرب وقت. صفحتك مش بتظهر للعميلات غير بعد الموافقة.
+      </div>
+
+      <Btn type="submit">إرسال الطلب للمراجعة</Btn>
+    </form>
+  );
+}
+
+function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[20px] bg-card p-3.5 shadow-soft">
+      <div className="mb-2.5">
+        <h3 className="text-[13px] font-bold">{title}</h3>
+        {hint ? <p className="mt-0.5 text-[13px] font-semibold text-muted">{hint}</p> : null}
+      </div>
+      <div className="space-y-2.5">{children}</div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  name,
+  defaultValue,
+  placeholder,
+  inputMode,
+}: {
+  label: string;
+  name: string;
+  defaultValue?: string;
+  placeholder?: string;
+  inputMode?: "tel" | "text";
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[13px] font-extrabold text-soft">{label}</span>
+      <input
+        name={name}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        inputMode={inputMode}
+        className="h-[40px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
+      />
+    </label>
+  );
+}

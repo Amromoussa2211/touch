@@ -1,0 +1,10 @@
+import { PrismaClient } from "@prisma/client";
+const db = new PrismaClient();
+const cash = await db.booking.findMany({ where: { paymentMethod: "CASH" }, select: { id: true } });
+const ids = cash.map((b) => b.id);
+const bad = await db.ledgerEntry.findMany({ where: { kind: "COMMISSION", bookingId: { in: ids } }, select: { id: true } });
+const card = await db.booking.count({ where: { paymentMethod: "CARD" } });
+const cardComm = await db.ledgerEntry.count({ where: { kind: "COMMISSION" } });
+const collected = await db.payment.aggregate({ _sum: { amount: true } });
+console.log(JSON.stringify({ cashBookings: ids.length, cashWithCommission: bad.length, cardBookings: card, commissionLines: cardComm, collectedEGP: (collected._sum.amount ?? 0) / 100 }));
+await db.$disconnect();

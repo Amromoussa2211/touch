@@ -1,0 +1,255 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { createBooking } from "@/lib/booking-actions";
+import { formatEGP } from "@/lib/money";
+import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
+import { T, useLocale } from "@/components/t";
+import { Price } from "@/components/l10n";
+import { LocationPicker } from "@/components/location-picker";
+
+type Service = { id: string; name: string; durationMin: number; price: number; note: string | null; popular: boolean };
+type Slot = { iso: string; day: number; label: string; staffIds: string[] };
+type Staff = { id: string; name: string; title: string; photo: string | null; rating: number };
+
+export function BookingForm({
+  salonId,
+  services,
+  slots,
+  days,
+  staff = [],
+  timezone,
+  tzLabel,
+  sage,
+  initialService,
+  individual,
+  travelMin,
+  defaultAddress,
+  currency = "EGP",
+}: {
+  salonId: string;
+  services: Service[];
+  staff?: Staff[];
+  timezone?: string;
+  tzLabel?: string | null;
+  slots: Slot[];
+  days: { index: number; weekday: string; dayNum: string }[];
+  sage: boolean;
+  initialService?: string;
+  individual?: boolean;
+  travelMin?: number;
+  defaultAddress?: string;
+  currency?: string;
+}) {
+  const locale = useLocale();
+  const [serviceId, setServiceId] = useState(initialService ?? services[0]?.id ?? "");
+  const [day, setDay] = useState(days.find((d) => slots.some((sl) => sl.day === d.index))?.index ?? 0);
+  const [slot, setSlot] = useState<string | null>(null);
+  const [staffId, setStaffId] = useState<string | null>(null);
+  const picked = staff.find((st) => st.id === staffId) ?? null;
+
+  const service = services.find((s) => s.id === serviceId) ?? services[0];
+  // a slot is offered when the picked stylist is free in it (or when nobody was picked)
+  const daySlots = useMemo(
+    () => slots.filter((s) => s.day === day && (!staffId || s.staffIds.length === 0 || s.staffIds.includes(staffId))),
+    [slots, day, staffId],
+  );
+  const chosen = slot ? slots.find((s) => s.iso === slot) : null;
+  const accent = sage ? "text-sagedeep" : "text-rosedeep";
+
+  return (
+    <form action={createBooking} className="pb-4">
+      <input type="hidden" name="salonId" value={salonId} />
+      <input type="hidden" name="serviceId" value={serviceId} />
+      <input type="hidden" name="startsAt" value={slot ?? ""} />
+      <input type="hidden" name="staffId" value={staffId ?? ""} />
+
+      <div className="flex items-baseline justify-between px-[22px] pt-4">
+        <h3 className="text-[13px] font-bold"><T ar="اختاري الخدمة" /></h3>
+        <span className="text-[13px] font-bold text-muted"><T ar="الأسعار شاملة" /></span>
+      </div>
+      <div className="mt-2 space-y-1.5 px-[22px]">
+        {services.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setServiceId(s.id)}
+            className={`flex w-full items-center justify-between rounded-2xl border px-3 py-2.5 text-right ${
+              s.id === serviceId ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold">{s.name}</div>
+              <div className="mt-0.5 text-[13px] font-semibold text-muted">
+                <span className="num">{s.durationMin}</span> <T ar="دقيقة" /> {s.note ? ` · ${s.note}` : ""}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <b className="num text-[13px] font-extrabold text-rosedeep"><Price p={s.price} currency={currency as any} /></b>
+              <span className={`flex h-4 w-4 items-center justify-center rounded-full border ${s.id === serviceId ? (sage ? "border-sage bg-sage text-rosefg" : "border-rose bg-rose text-rosefg") : "border-[#DCC6CA]"}`}>
+                {s.id === serviceId ? <IconCheck size={10} /> : null}
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {staff.length > 1 ? (
+        <>
+          <div className="flex items-baseline justify-between px-[22px] pt-4">
+            <h3 className="text-[13px] font-bold"><T ar="اختاري الكوافيرة" /></h3>
+            <span className="text-[13px] font-bold text-muted"><T ar="اختياري" /></span>
+          </div>
+          <div className="mt-2 flex gap-2 overflow-x-auto px-[22px] pb-1">
+            <button
+              type="button"
+              onClick={() => {
+                setStaffId(null);
+                setSlot(null);
+              }}
+              className={`w-[68px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === null ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
+            >
+              <span className={`mx-auto flex h-[54px] w-[54px] items-center justify-center rounded-full ${sage ? "bg-sagesoft text-sagedeep" : "bg-blush text-rosedeep"}`}>
+                <IconUsers size={22} />
+              </span>
+              <span className="mt-1 block text-center text-[13px] leading-tight font-bold"><T ar="أي كوافيرة متاحة" /></span>
+            </button>
+            {staff.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => {
+                  setStaffId(st.id);
+                  setSlot(null);
+                }}
+                className={`w-[68px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === st.id ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
+              >
+                <img src={st.photo ?? "/photos/team1.jpg"} alt={st.name} className="mx-auto h-[54px] w-[54px] rounded-full object-cover" />
+                <span className="mt-1 block truncate text-center text-[13px] font-bold">{st.name}</span>
+                <span className="block truncate text-center text-[13px] font-semibold text-muted"><T ar={st.title} /></span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      <div className="flex items-baseline justify-between px-[22px] pt-4">
+        <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
+        <span className="text-[13px] font-bold text-muted"><T ar="ديسمبر 2026" /></span>
+      </div>
+      <div className="mt-2 flex gap-1.5 overflow-hidden px-[22px]">
+        {days.map((d) => (
+          <button
+            key={d.index}
+            type="button"
+            onClick={() => {
+              setDay(d.index);
+              setSlot(null);
+            }}
+            className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
+              day === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
+            }`}
+          >
+            <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>
+            <span className="num font-kufi text-[15px] font-bold">{d.dayNum}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex items-baseline justify-between px-[22px] pt-4">
+        <h3 className="text-[13px] font-bold"><T ar="اختاري الميعاد" /></h3>
+        <span className="num text-[13px] font-bold text-muted" title={timezone}>
+          {daySlots.length}{" "}
+          <T ar="مواعيد فاضية" />
+          {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
+        </span>
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-1.5 px-[22px]">
+        {daySlots.map((s) => (
+          <button
+            key={s.iso}
+            type="button"
+            onClick={() => setSlot(s.iso)}
+            className={`flex h-[38px] items-center justify-center rounded-xl border text-[13px] font-bold ${
+              slot === s.iso ? "border-ink bg-sel text-selfg" : "border-line bg-card text-ink"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+        {daySlots.length === 0 ? <div className="col-span-3 py-3 text-center text-[13px] font-semibold text-muted"><T ar="مفيش مواعيد فاضية اليوم ده — جربي يوم تاني" /></div> : null}
+      </div>
+
+      {individual ? (
+        <div className="mx-[22px] mt-4 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-[13px] font-bold"><T ar="عنوانك" /></h3>
+            <span className="rounded-full bg-blush px-2 py-0.5 text-[13px] font-extrabold text-rosedeep">
+              <T ar="بتيجي لك البيت" />
+            </span>
+          </div>
+          <p className="mt-1 text-[13px] font-semibold text-muted">
+            <T ar="الكوافيرة بتيجي عندك — العنوان بيتبعتلها مع الحجز. مدة الوصول حوالي" />
+            <span className="num"> {travelMin ?? 30} </span>
+            <T ar="دقيقة" />
+          </p>
+          <div className="mt-2">
+            <LocationPicker
+              label="حددي مكانك على الخريطة"
+              hint={
+                defaultAddress
+                  ? `دوسي على الخريطة أو اسحبي الدبوس · منطقتك: ${defaultAddress}`
+                  : "دوسي على الخريطة أو اسحبي الدبوس أو استخدمي موقعك الحالي"
+              }
+              initialAddress=""
+            />
+          </div>
+          <input
+            name="addressNote"
+            placeholder="علامة مميزة أو رقم الموبايل للتواصل (اختياري)"
+            className="mt-1.5 h-[38px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
+          />
+        </div>
+      ) : null}
+
+      <div className="mx-[22px] mt-4 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="font-semibold text-muted"><T ar="الخدمة" /></span>
+          <span className="font-bold">{service?.name}</span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between text-[13px]">
+          <span className="font-semibold text-muted"><T ar="الميعاد" /></span>
+          <span className="num font-bold">
+            {chosen ? `${days.find((d) => d.index === day)?.weekday} · ${chosen.label}${tzLabel ? ` · ${locale === "en" ? "salon time" : "بتوقيت"} ${tzLabel}` : ""}` : <T ar="لسه مختارتيش" />}
+          </span>
+        </div>
+        {staff.length > 1 ? (
+          <div className="mt-1.5 flex items-center justify-between text-[13px]">
+            <span className="font-semibold text-muted"><T ar="الكوافيرة" /></span>
+            <span className="font-bold">{picked ? picked.name : <T ar="أي كوافيرة متاحة" />}</span>
+          </div>
+        ) : null}
+        <div className="mt-1.5 flex items-center justify-between text-[13px]">
+          <span className="font-semibold text-muted"><T ar="الدفع" /></span>
+          <span className="font-bold">{individual ? <T ar="في البيت · كاش أو كارت" /> : <T ar="في الصالون · كاش أو كارت" />}</span>
+        </div>
+        <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
+          <span className="text-[13px] font-bold"><T ar="الإجمالي" /></span>
+          <b className="num text-[14px] font-extrabold text-rosedeep"><Price p={service?.price ?? 0} currency={currency as any} /></b>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 z-[600] mt-4 border-t border-line bg-card p-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-8px_20px_-16px_rgba(58,34,41,.5)]">
+        <button
+          type="submit"
+          disabled={!slot}
+          className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white disabled:opacity-40 ${sage ? "grad-sage" : "grad-rose"}`}
+        >
+          <IconWhatsApp size={17} /> <T ar="تأكيد الحجز على واتساب" /> </button>
+        <div className={`mt-1.5 text-center text-[13px] font-semibold text-muted`}>
+          {individual ? <T ar="هيوصل للكوافيرة على واتساب · الحجز يتأكد بعد ردها" /> : <T ar="هيوصل للصالون على واتساب · الحجز يتأكد بعد ردهم" />}
+        </div>
+      </div>
+    </form>
+  );
+}

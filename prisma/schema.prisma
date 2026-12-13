@@ -1,0 +1,576 @@
+// Touch / لمسة — salon & spa booking platform
+// Money is stored in piasters (1 EGP = 100) as integers, so 1% commission lines
+// like 3.5 EGP stay exact and are never rounded onto a booking.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  SALON_OWNER
+  CUSTOMER
+}
+
+enum VenueType {
+  SALON
+  SPA
+  INDIVIDUAL
+}
+
+enum ProviderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ServiceCategory {
+  NAILS
+  LASHES
+  HAIR
+  MAKEUP
+  SPA
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  LATE
+  SUSPENDED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  PAID_LATE
+}
+
+enum LedgerKind {
+  SUBSCRIPTION
+  COMMISSION
+  REWARD
+}
+
+enum RewardType {
+  FREE_SERVICE
+  DISCOUNT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  phone        String   @unique
+  name         String
+  role         Role     @default(CUSTOMER)
+  district     String?
+  avatarUrl    String?
+  isVip        Boolean  @default(false)
+  clientRating Float    @default(4.8)
+  createdAt    DateTime @default(now())
+
+  salon       Salon?              @relation("SalonOwner")
+  bookings    Booking[]
+  reviews     Review[]
+  loyalty     LoyaltyCard[]
+  redemptions LoyaltyRedemption[]
+  notes       CustomerNote[]
+  otps        OtpCode[]
+  reminders   Reminder[]
+  favorites   Favorite[]
+  cart        Cart?
+  orders      Order[]
+
+  @@index([role])
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// a message that should go out before an appointment; it sits in the queue until a
+/// real WhatsApp/SMS provider is connected, so the screen can show its state honestly
+model Reminder {
+  id         String         @id @default(cuid())
+  bookingId  String
+  salonId    String
+  customerId String
+  kind       String
+  channel    String         @default("WHATSAPP")
+  dueAt      DateTime
+  status     ReminderStatus @default(PENDING)
+  sentAt     DateTime?
+  error      String?
+  createdAt  DateTime       @default(now())
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  salon    Salon   @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer User    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, kind])
+  @@index([status, dueAt])
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  code      String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  consumed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+  userId    String?
+
+  @@index([phone, createdAt])
+}
+
+model Salon {
+  id               String         @id @default(cuid())
+  slug             String         @unique
+  name             String
+  nameEn           String?
+  type             VenueType
+  status           ProviderStatus @default(APPROVED)
+  bio              String?
+  bioEn            String?
+  specialties      String[]       @default([])
+  /// English copy of the specialty chips, same order as `specialties`
+  specialtiesEn    String[]       @default([])
+  photos           String[]       @default([])
+  servicePlace     String         @default("HER_PLACE")
+  travelMin        Int            @default(30)
+  rejectionReason  String?
+  tagline          String
+  taglineEn        String?
+  district         String
+  districtEn       String?
+  country          String         @default("EG")
+  city             String?
+  cityEn           String?
+  area             String?
+  areaEn           String?
+  currency         String         @default("EGP")
+  timezone         String         @default("Africa/Cairo")
+  address          String
+  addressEn        String?
+  lat              Float
+  lng              Float
+  distanceKm       Float          @default(1.0)
+  coverPhoto       String
+  /// a person's own profile photo (free stylists upload it at signup); empty means the letter avatar
+  avatarUrl        String?
+  logoLetter       String
+  galleryCount     Int            @default(0)
+  rating           Float          @default(4.5)
+  reviewCount      Int            @default(0)
+  priceFrom        Int
+  openUntil        String         @default("10 م")
+  isOpen           Boolean        @default(true)
+  verified         Boolean        @default(true)
+  whatsapp         String
+  phone            String?
+  email            String?
+  website          String?
+  instagram        String?
+  tiktok           String?
+  xHandle          String?
+  facebook         String?
+  termsUrl         String?
+  hiddenFromSearch Boolean        @default(false)
+  isSuspended      Boolean        @default(false)
+  ownerId          String?        @unique
+  createdAt        DateTime       @default(now())
+
+  owner        User?               @relation("SalonOwner", fields: [ownerId], references: [id])
+  subscription SalonSubscription?
+  services     Service[]
+  staff        StaffMember[]
+  reviews      Review[]
+  bookings     Booking[]
+  offers       Offer[]
+  invoices     Invoice[]
+  ledger       LedgerEntry[]
+  notes        CustomerNote[]
+  loyalty      LoyaltyCard[]
+  redemptions  LoyaltyRedemption[]
+  reminders    Reminder[]
+  products     Product[]
+  orders       Order[]
+
+  @@index([type, district])
+}
+
+model Service {
+  id          String          @id @default(cuid())
+  salonId     String
+  name        String
+  nameEn      String?
+  durationMin Int
+  price       Int
+  category    ServiceCategory
+  popular     Boolean         @default(false)
+  isActive    Boolean         @default(true)
+  note        String?
+  noteEn      String?
+  sortOrder   Int             @default(0)
+
+  salon    Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([salonId, sortOrder])
+}
+
+model StaffMember {
+  id        String  @id @default(cuid())
+  salonId   String
+  name      String
+  nameEn    String?
+  title     String
+  titleEn   String?
+  rating    Float   @default(4.8)
+  photo     String?
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  salon    Salon     @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([salonId])
+}
+
+model Offer {
+  id        String  @id @default(cuid())
+  salonId   String
+  title     String
+  subtitle  String
+  badge     String
+  /// english copy the customer reads in english mode; empty falls back to the arabic field
+  titleEn    String?
+  subtitleEn String?
+  badgeEn    String?
+  /// an owner can hide an offer without deleting it
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([salonId])
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  salonId    String
+  customerId String
+  /// one review per visit: the booking it came from, empty for the seeded reviews
+  bookingId  String?  @unique
+  rating     Float
+  text       String
+  textEn     String?
+  createdAt  DateTime @default(now())
+
+  salon    Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  booking  Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([salonId, createdAt])
+  @@index([customerId, createdAt])
+}
+
+model Booking {
+  id            String         @id @default(cuid())
+  salonId       String
+  customerId    String
+  serviceId     String
+  staffId       String?
+  startsAt      DateTime
+  durationMin   Int
+  price         Int
+  status        BookingStatus  @default(PENDING)
+  paymentMethod PaymentMethod?
+  paidAt        DateTime?
+  whatsappText  String
+  source        String         @default("touch")
+  note          String?
+  address       String?
+  addressEn     String?
+  addressNote   String?
+  lat           Float?
+  lng           Float?
+  createdAt     DateTime       @default(now())
+
+  salon     Salon         @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer  User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service   Service       @relation(fields: [serviceId], references: [id])
+  staff     StaffMember?  @relation(fields: [staffId], references: [id])
+  payment   Payment?
+  ledger    LedgerEntry[]
+  reminders Reminder[]
+
+  @@index([salonId, startsAt])
+  @@index([customerId, startsAt])
+  @@index([status])
+
+  /// the review this visit produced, if the customer wrote one
+  review Review?
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  bookingId   String        @unique
+  amount      Int
+  method      PaymentMethod
+  receiptSent Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+}
+
+/// one row each time a salon spends a customer's full stamp card
+model LoyaltyRedemption {
+  id         String     @id @default(cuid())
+  salonId    String
+  customerId String
+  bookingId  String?
+  rewardType RewardType @default(FREE_SERVICE)
+  stamps     Int
+  note       String?
+  createdAt  DateTime   @default(now())
+
+  salon    Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer User  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, createdAt])
+}
+
+model LoyaltyCard {
+  id          String    @id @default(cuid())
+  salonId     String
+  customerId  String
+  stamps      Int       @default(0)
+  total       Int       @default(10)
+  lastStampAt DateTime?
+
+  salon    Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer User  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([salonId, customerId])
+}
+
+model CustomerNote {
+  id         String   @id @default(cuid())
+  salonId    String
+  customerId String
+  text       String
+  createdAt  DateTime @default(now())
+
+  salon    Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customer User  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([salonId, customerId])
+}
+
+model SalonSubscription {
+  id        String             @id @default(cuid())
+  salonId   String             @unique
+  plan      String             @default("باقة النمو")
+  price     Int                @default(49900)
+  status    SubscriptionStatus @default(ACTIVE)
+  startedAt DateTime
+  renewsAt  DateTime
+  method    String             @default("فودافون كاش")
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id      String        @id @default(cuid())
+  salonId String
+  number  String        @unique
+  period  String
+  amount  Int
+  status  InvoiceStatus @default(PENDING)
+  dueDate DateTime
+  paidAt  DateTime?
+  method  String?
+
+  salon  Salon         @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  ledger LedgerEntry[]
+
+  @@index([salonId, dueDate])
+}
+
+// One line per money event. Subscription and commission are separate lines and
+// are never merged onto a single booking.
+model LedgerEntry {
+  id          String     @id @default(cuid())
+  salonId     String
+  kind        LedgerKind
+  amount      Int
+  bookingId   String?
+  invoiceId   String?
+  description String
+  occurredAt  DateTime   @default(now())
+
+  salon   Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, kind, occurredAt])
+  @@index([kind, occurredAt])
+}
+
+/// one row per saved thing: a salon, a stylist, a spa or a shop product
+model Favorite {
+  id         String       @id @default(cuid())
+  userId     String
+  targetType FavoriteType
+  targetId   String
+  createdAt  DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, targetType, targetId])
+  @@index([userId, createdAt])
+}
+
+enum FavoriteType {
+  SALON
+  STYLIST
+  SPA
+  PRODUCT
+}
+
+// ---------- shop: products, cart, orders (cash on delivery, customer pays on handover) ----------
+
+enum ProductCategory {
+  WIGS
+  NAILS
+  SKINCARE
+  LENSES
+}
+
+enum Fulfillment {
+  DELIVERY
+  PICKUP
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+/// a shop item. salonId null = a Touch product; otherwise the salon/spa that sells it.
+model Product {
+  id            String          @id @default(cuid())
+  salonId       String?
+  name          String
+  nameEn        String?
+  description   String
+  descriptionEn String?
+  price         Int
+  image         String
+  stock         Int             @default(0)
+  isActive      Boolean         @default(true)
+  category      ProductCategory
+  sortOrder     Int             @default(0)
+  createdAt     DateTime        @default(now())
+
+  salon      Salon?      @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([category, isActive])
+  @@index([salonId, sortOrder])
+}
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id        String @id @default(cuid())
+  cartId    String
+  productId String
+  qty       Int    @default(1)
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+}
+
+/// one customer order. Cash is collected on handover; Touch never charges the card here.
+model Order {
+  id            String        @id @default(cuid())
+  number        String        @unique
+  customerId    String
+  salonId       String?
+  status        OrderStatus   @default(PENDING)
+  fulfillment   Fulfillment   @default(DELIVERY)
+  subtotal      Int
+  deliveryFee   Int           @default(0)
+  total         Int
+  address       String?
+  addressEn     String?
+  addressNote   String?
+  lat           Float?
+  lng           Float?
+  phone         String
+  note          String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  customer User        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  salon    Salon?      @relation(fields: [salonId], references: [id])
+  items    OrderItem[]
+
+  @@index([customerId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([status])
+}
+
+/// the name and price are copied so an order keeps what was actually bought
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String?
+  name      String
+  price     Int
+  qty       Int
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}

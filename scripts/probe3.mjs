@@ -1,0 +1,13 @@
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args:["--no-sandbox"], defaultViewport:{width:390,height:844,isMobile:true,hasTouch:true} });
+const p = await b.newPage();
+await p.goto("http://127.0.0.1:3100/salon/orchid-spa",{waitUntil:"networkidle0"});
+await new Promise(r=>setTimeout(r,2000));
+const a = await p.$('a[href]');
+console.log("first link href", await p.evaluate(()=>document.querySelector('a').getAttribute('href')));
+await Promise.all([p.waitForNavigation({waitUntil:"networkidle0",timeout:15000}).catch(e=>console.log("nav err",e.message)), p.evaluate(()=>document.querySelector('a').click())]);
+console.log("url now", p.url());
+await new Promise(r=>setTimeout(r,3500));
+const d = await p.evaluate(()=>({url:location.href, txt:document.body.innerText.slice(0,200), roles:[...document.querySelectorAll('[role=button]')].map(e=>e.getAttribute('aria-label')), has:document.body.innerHTML.includes('اقلب')}));
+console.log(JSON.stringify(d,null,1));
+await b.close();

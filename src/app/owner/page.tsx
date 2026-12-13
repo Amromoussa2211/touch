@@ -1,0 +1,431 @@
+import Link from "next/link";
+import { currentUser } from "@/lib/session";
+import { ownerLists, ownerSalon, ownerStats } from "@/lib/queries";
+import { Pill } from "@/components/ui";
+import { IconCalendar, IconCash, IconCard, IconWhatsApp, IconCheck, IconStore, IconChevron, IconClock } from "@/components/icons";
+import { formatEGP, formatEGPIn } from "@/lib/money";
+import { db } from "@/lib/db";
+import { clock, longDate, shortDate, daysBetween, ago, agoIn, clockIn, longDateIn, shortDateIn } from "@/lib/format";
+import { confirmBooking, declineBooking, markAttended, markNoShow } from "@/lib/owner-actions";
+import { waLink } from "@/lib/whatsapp";
+import { T } from "@/components/t";
+import { Avatar } from "@/components/avatar";
+import { LocaleSwitch } from "@/components/locale-switch";
+import { getLocale } from "@/lib/locale";
+import { translate } from "@/lib/i18n";
+import { Clock, LongDate, Price, ShortDate } from "@/components/l10n";
+
+const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
+  PENDING: { l: "بانتظار الرد", tone: "amber" },
+  CONFIRMED: { l: "مؤكد", tone: "green" },
+  COMPLETED: { l: "خلصت", tone: "grey" },
+  DECLINED: { l: "اتاعتذر", tone: "red" },
+  CANCELLED: { l: "ملغي", tone: "grey" },
+  NO_SHOW: { l: "مجتش", tone: "red" },
+};
+
+type Tab = "today" | "upcoming" | "done";
+
+export default async function OwnerHome({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: Tab; done?: string; error?: string }>;
+}) {
+  const locale = await getLocale();
+  const t = (ar: string) => translate(locale, ar);
+  const user = (await currentUser())!;
+  const salon = (await ownerSalon(user.id))!;
+  const sp = await searchParams;
+  const tab: Tab = sp.tab === "upcoming" || sp.tab === "done" ? sp.tab : "today";
+
+  const tz = salon.timezone;
+  const [stats, lists] = await Promise.all([ownerStats(salon.id, tz), ownerLists(salon.id, tz)]);
+  const { today, tomorrow, upcoming, done, missed, now } = lists;
+
+  const pendingList = today.filter((b) => b.status === "PENDING" && b.startsAt > now);
+  // a request for tomorrow still needs an answer today
+  const laterPending = [...tomorrow, ...upcoming].filter((b) => b.status === "PENDING");
+  const active = today.filter((b) => b.status === "CONFIRMED" && b.startsAt > now);
+  const expected = today.filter((b) => b.status === "CONFIRMED" || b.status === "COMPLETED").reduce((a, b) => a + b.price, 0);
+  const renewDays = salon.subscription ? daysBetween(new Date(), salon.subscription.renewsAt) : 0;
+  const [shopProducts, shopOrders] = await Promise.all([
+    db.product.count({ where: { salonId: salon.id } }),
+    db.order.count({ where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED", "READY"] } } }),
+  ]);
+
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: "today", label: "النهاردة", count: today.length },
+    { key: "upcoming", label: "جاي", count: upcoming.length },
+    { key: "done", label: "خلص", count: done.length },
+  ];
+
+  const upcomingByDay = upcoming.reduce<Record<string, typeof upcoming>>((acc, b) => {
+    const k = b.startsAt.toISOString().slice(0, 10);
+    (acc[k] ??= []).push(b);
+    return acc;
+  }, {});
+
+  return (
+    <>
+      <div className="px-[22px] pt-5">
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-rosesoft to-rosedeep font-kufi text-[17px] font-bold text-white">
+              {salon.logoLetter}
+            </div>
+            <div>
+              <h1 className="font-kufi text-[16px] font-bold"><T ar="لوحة" /> {" "}{salon.name.replace("صالون ", "")}</h1>
+              <div className="text-[13px] font-semibold text-muted">
+                {salon.district} · {salon.type === "INDIVIDUAL" ? <T ar="كوافيرة مستقلة" /> : salon.type === "SPA" ? <T ar="سبا" /> : <T ar="صالون" />}
+              </div>
+            </div>
+          </div>
+          <LocaleSwitch locale={locale} back="/owner" />
+          <Link href="/owner/subscription" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
+            {salon.isSuspended ? <T ar="موقوف" /> : salon.type === "INDIVIDUAL" ? <T ar="من غير اشتراك" /> : <T ar={salon.subscription?.plan ?? "باقة النمو"} />}
+          </Link>
+        </div>
+
+        {salon.isSuspended ? (
+          <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"> <T ar="الصالون موقوف مؤقتاً من إدارة المنصة — مش بيظهر في البحث ومش بياخد حجوزات جديدة" /> </div>
+        ) : null}
+        {sp.done === "confirmed" ? <div className="mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="تم تأكيد الحجز ✓" /></div> : null}
+        {sp.done === "declined" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="تم الاعتذار عن الحجز" /></div> : null}
+        {sp.done === "attended" ? <div className="mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="تم تسجيل الحضور ✓ — لسه تقدرى تسجلي الدفع" /></div> : null}
+        {sp.error === "early" ? (
+          <div className="mt-3 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft"><T ar="الحجز ده وقته لسه مجاش — مينفعش تسجلي حضور قبل ميعاده" /></div>
+        ) : null}
+        {sp.done === "noshow" ? <div className="mt-3 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft"><T ar="تم تسجيل إنها مجتش" /></div> : null}
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {[
+            { v: String(stats.monthCount), l: "حجز الشهر ده" },
+            { v: <Price p={stats.monthRevenue} />, l: "إيرادات الشهر" },
+            { v: salon.reviewCount > 0 ? salon.rating.toFixed(1) : "—", l: "تقييمك" },
+          ].map((s) => (
+            <div key={s.l} className="rounded-2xl bg-card p-2.5 text-center shadow-soft">
+              <div className="num font-kufi text-[14px] font-bold text-ink">{s.v}</div>
+              <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar={s.l} /></div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 flex gap-1.5 rounded-2xl bg-card p-1 shadow-soft">
+          {tabs.map((t) => (
+            <Link
+              key={t.key}
+              href={`/owner?tab=${t.key}`}
+              className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold ${
+                tab === t.key ? "bg-sel text-selfg" : "text-soft"
+              }`}
+            >
+              <T ar={t.label} />
+              <span className={`num rounded-md px-1 text-[13px] ${tab === t.key ? "bg-white/20" : "bg-blush"}`}>{t.count}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {tab === "today" ? (
+        <>
+          {pendingList.map((b) => (
+            <div key={b.id} className="mx-[22px] mt-3 rounded-2xl border border-[#F3DCC4] bg-ambersoft p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-extrabold text-warn"><T ar="طلب حجز جديد" /></span>
+                <span className="text-[13px] font-semibold text-muted"><T ar="وصل" /> {agoIn(b.createdAt, locale)}</span>
+              </div>
+              <div className="mt-2 flex items-center gap-2.5">
+                <Avatar url={b.customer.avatarUrl} name={b.customer.name} size={36} ring={false} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
+                  <div className="num truncate text-[13px] font-semibold text-muted">
+                    {b.service.name} · {b.durationMin} <T ar="دقيقة ·" /><Clock at={b.startsAt} tz={tz} />
+                  </div>
+                  {b.address ? (
+                    <div className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-extrabold text-rosedeep">
+                      <T ar="بيتي ·" /> {b.address}
+                    </div>
+                  ) : null}
+                </div>
+                <b className="num text-[13px] font-extrabold text-rosedeep"><Price p={b.price} /></b>
+              </div>
+              <div className="mt-2 flex gap-2">
+                <form action={confirmBooking} className="flex-1">
+                  <input type="hidden" name="id" value={b.id} />
+                  <button className="grad-rose flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold text-white">
+                    <IconCheck size={12} /> <T ar="أكدي الحجز" /> </button>
+                </form>
+                <form action={declineBooking} className="flex-1">
+                  <input type="hidden" name="id" value={b.id} />
+                  <button className="h-9 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-soft"><T ar="اعتذري" /></button>
+                </form>
+                <a
+                  href={waLink(b.customer.phone, `${t("أهلاً")} ${b.customer.name}، ${t("بخصوص حجز")} ${b.service.name} ${t("يوم")} ${longDateIn(b.startsAt, locale, tz)} ${t("الساعة")} ${clockIn(b.startsAt, locale, tz)}`)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-wa text-white"
+                >
+                  <IconWhatsApp size={14} />
+                </a>
+              </div>
+            </div>
+          ))}
+
+          <div className="mt-3 flex items-baseline justify-between px-[22px]">
+            <h2 className="text-[13.5px] font-bold"><T ar="حجوزات النهاردة" /></h2>
+            <span className="num text-[13px] font-bold text-muted">
+              <LongDate at={now} /> · {active.length} <T ar="مؤكدة ·" /><Price p={expected} /> متوقع
+            </span>
+          </div>
+
+          {laterPending.length ? (
+            <>
+              <div className="mt-4 flex items-baseline justify-between px-[22px]">
+                <h3 className="text-[13px] font-bold text-warn"><T ar="طلبات مستنية التأكيد" /></h3>
+                <span className="num text-[13px] font-bold text-muted">{laterPending.length} <T ar="طلب" /></span>
+              </div>
+              <div className="mt-2 space-y-1.5 px-[22px]">
+                {laterPending.slice(0, 6).map((b) => (
+                  <div key={b.id} className="rounded-2xl border border-[#EFE2C6] bg-ambersoft p-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-[52px] shrink-0 text-center">
+                        <div className="text-[13px] font-bold text-muted"><ShortDate at={b.startsAt} tz={tz} /></div>
+                        <div className="font-kufi text-[13px] font-bold"><Clock at={b.startsAt} tz={tz} /></div>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
+                        <div className="num truncate text-[13px] font-semibold text-muted">
+                          {b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
+                        {b.address ? (
+                          <div className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-extrabold text-rosedeep">
+                            <T ar="بيتي ·" /> {b.address}
+                          </div>
+                        ) : null}
+                      </div>
+                      <div className="num shrink-0 text-[13px] font-extrabold"><Price p={b.price} /></div>
+                    </div>
+                    <div className="mt-1.5 flex gap-1.5">
+                      <form action={confirmBooking} className="flex-1">
+                        <input type="hidden" name="id" value={b.id} />
+                        <button className="h-7 w-full rounded-md bg-ok text-[13px] font-bold text-white"><T ar="أكدي الحجز" /></button>
+                      </form>
+                      <form action={declineBooking} className="flex-1">
+                        <input type="hidden" name="id" value={b.id} />
+                        <button className="h-7 w-full rounded-md bg-card text-[13px] font-bold text-soft"><T ar="اعتذري" /></button>
+                      </form>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          <div className="mt-2 space-y-1.5 px-[22px]">
+            {[...active, ...today.filter((b) => b.status === "COMPLETED")].map((b) => (
+              <div key={b.id} className="rounded-2xl bg-card p-2.5 shadow-soft">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-[52px] shrink-0 text-center">
+                    <div className="font-kufi text-[13px] font-bold"><Clock at={b.startsAt} tz={tz} /></div>
+                  </div>
+                  <div className="h-9 w-[1px] bg-line" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
+                    <div className="num truncate text-[13px] font-semibold text-muted">
+                      {b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
+                    {b.address ? (
+                      <div className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-extrabold text-rosedeep">
+                        <T ar="بيتي ·" /> {b.address}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="shrink-0 text-left">
+                    <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
+                    {b.payment ? (
+                      <span className="flex items-center justify-end gap-1 text-[13px] font-bold text-ok">
+                        {b.payment.method === "CASH" ? <IconCash size={9} /> : <IconCard size={9} />} <T ar="مدفوع" /> {b.payment.method === "CASH" ? "كاش" : "كارت"}
+                      </span>
+                    ) : (
+                      <span className="text-[13px] font-bold text-warn"><T ar="لسه متدفعش" /></span>
+                    )}
+                  </div>
+                </div>
+                {b.status === "CONFIRMED" ? (
+                  <div className="mt-1.5 flex gap-1.5">
+                    {b.startsAt <= now ? (
+                      <>
+                        <form action={markAttended} className="flex-1">
+                          <input type="hidden" name="id" value={b.id} />
+                          <button className="h-7 w-full rounded-md bg-oksoft text-[13px] font-bold text-ok"><T ar="حضرت" /></button>
+                        </form>
+                        <form action={markNoShow} className="flex-1">
+                          <input type="hidden" name="id" value={b.id} />
+                          <button className="h-7 w-full rounded-md bg-neutralsoft text-[13px] font-bold text-soft"><T ar="مجتش" /></button>
+                        </form>
+                      </>
+                    ) : (
+                      <span className="flex h-7 flex-1 items-center justify-center rounded-md bg-sheets text-[13px] font-bold text-muted"> <T ar="لسه ميعادها مجاش" /> </span>
+                    )}
+                    <Link
+                      href={`/owner/customers/${b.customerId}/pay?booking=${b.id}`}
+                      className="flex h-7 flex-1 items-center justify-center rounded-md bg-blush text-[13px] font-bold text-ink2"
+                    > <T ar="تسجيل دفع" /> </Link>
+                  </div>
+                ) : (
+                  <div className="mt-1.5 text-[13px] font-bold text-muted"><T ar="تم تسجيل الحضور" /></div>
+                )}
+              </div>
+            ))}
+            {today.length === 0 ? <div className="rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted"><T ar="مفيش حجوزات النهاردة" /></div> : null}
+          </div>
+
+          {missed.length ? (
+            <>
+              <div className="mt-4 flex items-baseline justify-between px-[22px]">
+                <h3 className="text-[13px] font-bold text-danger"><T ar="فات ميعادها" /></h3>
+                <span className="num text-[13px] font-bold text-muted">{missed.length} <T ar="طلب" /></span>
+              </div>
+              <div className="mt-2 space-y-1.5 px-[22px]">
+                {missed.map((b) => (
+                  <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
+                    <IconClock size={14} className="shrink-0 text-danger" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
+                      <div className="num truncate text-[13px] font-semibold text-muted">
+                        {b.service.name} · <ShortDate at={b.startsAt} tz={tz} /> · <Clock at={b.startsAt} tz={tz} />
+                        {b.address ? <span className="block truncate text-[13px] font-extrabold text-rosedeep"><T ar="بيتي ·" /> {b.address}</span> : null}
+                      </div>
+                    </div>
+                    <span className="rounded-md bg-dangersoft px-1.5 py-0.5 text-[13px] font-extrabold text-danger"><T ar="فات" /></span>
+                    <form action={markNoShow}>
+                      <input type="hidden" name="id" value={b.id} />
+                      <button className="h-7 rounded-md bg-neutralsoft px-2 text-[13px] font-bold text-soft"><T ar="مجتش" /></button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          <div className="mx-[22px] mt-4 rounded-2xl bg-card p-3 shadow-soft">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-bold"><T ar="بكرة ·" /> {tomorrow.length ? <LongDate at={tomorrow[0].startsAt} tz={tz} /> : "—"}</span>
+              <span className="num text-[13px] font-bold text-muted">{tomorrow.length} <T ar="حجوزات ·" /> {formatEGPIn(tomorrow.reduce((a, b) => a + b.price, 0), locale)}</span>
+            </div>
+            <div className="mt-1.5 space-y-1">
+              {tomorrow.map((b) => (
+                <div key={b.id} className="flex items-center justify-between text-[13px]">
+                  <span className="num font-bold text-muted"><Clock at={b.startsAt} tz={tz} /></span>
+                  <span className="min-w-0 flex-1 truncate px-2 font-semibold">{b.customer.name} · {b.service.name}</span>
+                  <span className="num font-extrabold"><Price p={b.price} /></span>
+                </div>
+              ))}
+              {tomorrow.length === 0 ? <div className="text-[13px] font-semibold text-muted"><T ar="مفيش حجوزات بكرة" /></div> : null}
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      {tab === "upcoming" ? (
+        <div className="mt-3 space-y-3 px-[22px]">
+          {Object.keys(upcomingByDay).length === 0 ? (
+            <div className="rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted"><T ar="مفيش حجوزات جاية" /></div>
+          ) : null}
+          {Object.entries(upcomingByDay).map(([day, list]) => (
+            <div key={day}>
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <span className="text-[13px] font-bold"><LongDate at={list[0].startsAt} tz={tz} /></span>
+                <span className="num text-[13px] font-bold text-muted">{list.length} · {formatEGPIn(list.reduce((a, b) => a + b.price, 0), locale)}</span>
+              </div>
+              <div className="space-y-1.5">
+                {list.map((b) => (
+                  <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
+                    <div className="w-[46px] shrink-0 text-center">
+                      <div className="num text-[13px] font-bold leading-tight"><Clock at={b.startsAt} tz={tz} /></div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
+                      <div className="num truncate text-[13px] font-semibold text-muted">{b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
+                    </div>
+                    <div className="shrink-0 text-left">
+                      <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
+                      <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === "done" ? (
+        <div className="mt-3 space-y-1.5 px-[22px]">
+          {done.map((b) => (
+            <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
+              <div className="w-[46px] shrink-0 text-center">
+                <div className="text-[13px] font-bold"><ShortDate at={b.startsAt} tz={tz} /></div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
+                <div className="num truncate text-[13px] font-semibold text-muted">{b.service.name} · <Clock at={b.startsAt} tz={tz} /></div>
+              </div>
+              <div className="shrink-0 text-left">
+                <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
+                <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
+              </div>
+            </div>
+          ))}
+          {done.length === 0 ? <div className="rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted"><T ar="مفيش حجوزات خلصت لسه" /></div> : null}
+        </div>
+      ) : null}
+
+      <Link href="/owner/card" className="mx-[22px] mt-3 flex items-center gap-2.5 rounded-2xl bg-card p-3 shadow-soft">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconStore size={16} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-bold"><T ar="بطاقتك · الوجه اللي بيشوفه العميل" /></div>
+          <div className="text-[13px] font-semibold text-muted">
+            {salon.services.filter((s) => s.isActive).length} <T ar="خدمات ظاهرة ·" /> {salon.offers.length} <T ar="عروض" /></div>
+        </div>
+        <IconChevron size={12} className="text-muted" />
+      </Link>
+
+      <Link href="/owner/products" className="mx-[22px] mt-3 flex items-center gap-2.5 rounded-2xl bg-card p-3 shadow-soft">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconStore size={16} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] font-bold"><T ar="متجرك · منتجات وطلبات" /></div>
+          <div className="text-[13px] font-semibold text-muted">
+            {shopProducts} <T ar="منتج ·" /> {shopOrders} <T ar="طلب شغال" /></div>
+        </div>
+        <IconChevron size={12} className="text-muted" />
+      </Link>
+
+      {salon.type === "INDIVIDUAL" ? (
+        <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-bold"><T ar="حسابك" /></span>
+            <Pill tone="green"><T ar="من غير اشتراك شهري" /></Pill>
+          </div>
+          <div className="mt-1.5 text-[13px] font-semibold text-muted">
+            <T ar="مفيش رسوم شهرية عليك — العميلة بتدفعلك سعر الخدمة كامل في الآخر." />
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
+            <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة Touch ١٪ على الدفع بالكارت بس، وبتتسجل كبند لوحدها في دفتر المنصة" />
+          </div>
+        </div>
+      ) : (
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-bold"><T ar="اشتراكك" /></span>
+          <Pill tone={salon.subscription?.status === "ACTIVE" ? "green" : "amber"}>
+            {salon.subscription?.status === "ACTIVE" ? "نشط" : salon.subscription?.status === "SUSPENDED" ? "موقوف" : "متأخر"}
+          </Pill>
+        </div>
+        <div className="num mt-1.5 text-[13px] font-semibold text-muted">
+          <Price p={salon.subscription?.price ?? 49900} /><T ar="/ شهرياً · التجديد" /> {salon.subscription ? <ShortDate at={salon.subscription.renewsAt} /> : "—"} <T ar="· فاضل" /> {renewDays} <T ar="يوم" /></div>
+        <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
+          <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة الشهر ١٪ على الدفع بالكارت بس — بند لوحده، مش على سعر الخدمة" /> </div>
+      </div>
+      )}
+    </>
+  );
+}

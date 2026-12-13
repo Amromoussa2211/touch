@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { currentUser } from "@/lib/session";
+import { db } from "@/lib/db";
+import { CustomerNav, Shell } from "@/components/nav";
+import { customerPendingCount } from "@/lib/queries";
+import { T, } from "@/components/t";
+import { Price } from "@/components/l10n";
+import { type ProductCategoryName } from "@/lib/shop";
+import { CATEGORY_LABEL, PRODUCT_CATEGORIES } from "@/lib/shop";
+import { getLocale } from "@/lib/locale";
+
+export const dynamic = "force-dynamic";
+
+export default async function Shop({ searchParams }: { searchParams: Promise<{ cat?: string; salon?: string }> }) {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+  const { cat, salon } = await searchParams;
+  const locale = await getLocale();
+  const pending = await customerPendingCount(user.id);
+
+  const seller = salon ? await db.salon.findUnique({ where: { slug: salon }, select: { id: true, name: true, nameEn: true } }) : null;
+  const where = {
+    isActive: true,
+    ...(cat && PRODUCT_CATEGORIES.includes(cat as ProductCategoryName) ? { category: cat as ProductCategoryName } : {}),
+    ...(seller ? { salonId: seller.id } : {}),
+  };
+  const rows = await db.product.findMany({ where, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  // wigs stay available but never lead the shop
+  const products = [...rows].sort((a, b) => Number(a.category === "WIGS") - Number(b.category === "WIGS"));
+
+  const label = (p: (typeof products)[number]) => (locale === "en" && p.nameEn ? p.nameEn : p.name);
+  const catAr = (c: ProductCategoryName) => CATEGORY_LABEL[c].ar;
+  const catLabel = (c: ProductCategoryName) => (locale === "en" ? CATEGORY_LABEL[c].en : CATEGORY_LABEL[c].ar);
+
+  return (
+    <Shell nav={<CustomerNav pending={pending} />}>
+      <div className="px-[22px] pt-4">
+        <h1 className="font-kufi text-[19px] font-bold text-ink">
+          {seller ? <>{locale === "en" && seller.nameEn ? seller.nameEn : seller.name} · <T ar="المتجر" /></> : <T ar="المتجر" />}
+        </h1>
+        <p className="mt-1 text-[13px] font-semibold text-muted">
+          <T ar="منتجات من صالونات وسبا Touch — الدفع كاش عند الاستلام." />
+        </p>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2 px-[22px] pb-1">
+        <Link
+          href={seller ? `/shop?salon=${salon}` : "/shop"}
+          className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold ${!cat ? "bg-sel text-selfg" : "bg-card text-ink2 shadow-soft"}`}
+        >
+          <T ar="الكل" />
+        </Link>
+        {PRODUCT_CATEGORIES.map((c) => (
+          <Link
+            key={c}
+            href={`/shop?cat=${c}${salon ? `&salon=${salon}` : ""}`}
+            className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold ${cat === c ? "bg-sel text-selfg" : "bg-card text-ink2 shadow-soft"}`}
+          >
+            {catLabel(c)}
+          </Link>
+        ))}
+      </div>
+
+      {products.length === 0 ? (
+        <div className="mx-[22px] mt-6 rounded-2xl bg-card p-5 text-center shadow-soft">
+          <p className="text-[13px] font-bold text-ink"><T ar="مفيش منتجات في القسم ده لسه." /></p>
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-3 px-[22px]">
+          {products.map((p) => (
+            <Link key={p.id} href={`/shop/${p.id}`} className="overflow-hidden rounded-2xl bg-card shadow-soft">
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.image} alt="" className="h-[132px] w-full object-cover" />
+                {p.stock <= 0 ? (
+                  <div className="absolute inset-0 flex items-center justify-center bg-[rgba(20,10,30,.55)]">
+                    <span className="rounded-full bg-card px-3 py-1 text-[13px] font-bold text-ink"><T ar="غير متوفر" /></span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="p-2.5">
+                <div className="line-clamp-2 min-h-[34px] text-[13px] font-bold leading-snug text-ink">{label(p)}</div>
+                <div className="mt-1 flex items-center justify-between">
+                  <span className="text-[13px] font-bold text-rosedeep"><Price p={p.price} /></span>
+                  <span className="rounded-full bg-blush2 px-2 py-0.5 text-[13px] font-semibold text-muted">
+                    {catLabel(p.category as ProductCategoryName)}
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+      <div className="h-24" />
+      <span className="hidden">{catAr("WIGS")}</span>
+    </Shell>
+  );
+}

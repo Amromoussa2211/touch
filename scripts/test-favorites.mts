@@ -1,0 +1,46 @@
+import puppeteer from "puppeteer-core";
+import { PrismaClient } from "@prisma/client";
+const BASE = "http://127.0.0.1:3100";
+const db = new PrismaClient();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const customer = await db.user.findFirst({ where: { role: "CUSTOMER" }, orderBy: { createdAt: "asc" } });
+const salon = await db.salon.findFirst({ where: { slug: "layla-beauty" } });
+await db.favorite.deleteMany({ where: { userId: customer!.id } });
+const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox", "--disable-gpu", "--lang=ar-EG"], defaultViewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true } });
+const page = await browser.newPage();
+async function login(phone: string) {
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle0" });
+  await page.evaluate(() => { const i = document.querySelector('input[name="phone"]') as HTMLInputElement | null; if (i) { i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); } });
+  await page.type('input[name="phone"]', phone, { delay: 12 });
+  await page.evaluate(() => (document.querySelector("form button[type=submit]") as HTMLElement)?.click());
+  await page.waitForSelector('input[maxlength="1"]', { timeout: 30000 });
+  const code = await page.evaluate(() => { const m = document.body.innerText.match(/(\d{6})/); return m ? m[1] : ""; });
+  await page.focus('input[maxlength="1"]');
+  await page.keyboard.type(code, { delay: 25 });
+  await page.evaluate(() => (document.querySelector("form button[type=submit]") as HTMLElement)?.click());
+  await sleep(2200);
+}
+await login(customer!.phone);
+const out: any = {};
+await page.goto(`${BASE}/salon/${salon!.slug}`, { waitUntil: "networkidle2" });
+await sleep(4600);
+const heart = () => page.evaluate(() => Array.from(document.querySelectorAll("button")).find((b) => /^[♡♥]$/.test((b.textContent ?? "").trim())) ? { pressed: Array.from(document.querySelectorAll("button")).find((b) => /^[♡♥]$/.test((b.textContent ?? "").trim()))!.getAttribute("aria-pressed"), glyph: Array.from(document.querySelectorAll("button")).find((b) => /^[♡♥]$/.test((b.textContent ?? "").trim()))!.textContent } : null);
+out.heartBefore = await heart();
+await page.evaluate(() => { const b = Array.from(document.querySelectorAll("button")).find((x) => /^[♡♥]$/.test((x.textContent ?? "").trim())) as HTMLElement; b?.click(); });
+await sleep(2500);
+out.dbAfterTap = await db.favorite.count({ where: { userId: customer!.id } });
+out.heartAfter = await heart();
+await page.screenshot({ path: "/downloads/fav-1-heart.png", fullPage: false });
+await page.goto(`${BASE}/favorites`, { waitUntil: "networkidle2" });
+await sleep(4400);
+out.favPageHasSalon = await page.evaluate(() => document.body.innerText.includes("ليلى"));
+out.favPageCount = await page.evaluate(() => document.body.innerText.match(/(\d+)\s*عنصر محفوظ/)?.[1] ?? null);
+await page.screenshot({ path: "/downloads/fav-2-page.png", fullPage: false });
+// tap again removes
+await page.goto(`${BASE}/salon/${salon!.slug}`, { waitUntil: "networkidle2" });
+await sleep(4400);
+await page.evaluate(() => { const b = Array.from(document.querySelectorAll("button")).find((x) => /^[♡♥]$/.test((x.textContent ?? "").trim())) as HTMLElement; b?.click(); });
+await sleep(2500);
+out.dbAfterSecondTap = await db.favorite.count({ where: { userId: customer!.id } });
+console.log(JSON.stringify(out, null, 2));
+await browser.close(); await db.$disconnect();
