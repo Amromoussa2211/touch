@@ -36,11 +36,11 @@ export function OtpForm({ demoCode, minutes, pretty }: { demoCode: string | null
             <svg width="18" height="18" viewBox="0 0 24 24" fill="#25A65B"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1a11 11 0 0 1-5.6-4.6c-.5-.8-.7-1.5-.6-2 0-.5.6-1.5 1.1-1.7.2-.1.5-.1.7 0 .2 0 .3.1.4.4l.7 1.5c.1.2 0 .4-.1.6l-.4.5c-.1.1-.2.3-.1.5.4.8 1.6 2 2.5 2.4.2.1.4 0 .5-.1l.5-.5c.1-.2.3-.2.5-.1l1.5.7c.2.1.3.3.3.5 0 .2 0 .4-.1.6Z"/></svg>
           </span>
           <span className="font-kufi text-[13px] font-bold text-ink"><T ar="الكود راح على واتساب" /></span>
-          <span className="num text-[13px] font-bold text-rosedeep">{pretty}</span>
+          <span dir="ltr" className="num text-[13px] font-bold text-rosedeep">{pretty}</span>
         </div>
       </div>
 
-      <div className="mt-[clamp(4px,1vh,12px)] flex justify-center gap-[clamp(10px,1.7vh,18px)]" dir="ltr">
+      <div className="mt-[clamp(4px,1vh,12px)] flex justify-center gap-[clamp(6px,1.6vw,18px)]" dir="ltr">
         {digits.map((d, i) => (
           <input
             key={i}
@@ -54,7 +54,7 @@ export function OtpForm({ demoCode, minutes, pretty }: { demoCode: string | null
             }}
             inputMode="numeric"
             maxLength={1}
-            className="num h-[clamp(58px,8vh,88px)] w-[clamp(58px,8vh,88px)] rounded-2xl border border-line bg-card text-center font-kufi text-[clamp(24px,3.4vh,34px)] font-bold shadow-soft outline-none focus:border-rose"
+            className="num h-[clamp(52px,8vh,88px)] w-[clamp(38px,11.5vw,68px)] rounded-2xl border border-line bg-card text-center font-kufi text-[clamp(24px,3.4vh,34px)] font-bold shadow-soft outline-none focus:border-rose"
           />
         ))}
       </div>
