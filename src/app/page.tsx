@@ -72,7 +72,7 @@ export default async function Home() {
       <div className="flex gap-2.5 overflow-x-auto px-[22px] pb-1">
         {shopStrip.map((p) => (
           <Link key={p.id} href={`/shop/${p.id}`} className="w-[124px] shrink-0 overflow-hidden rounded-2xl bg-card shadow-soft">
-            <div className="relative">
+            <div className="relative h-[92px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <Photo src={p.image} alt="" fill sizes="(max-width: 430px) 50vw, 215px" className="object-cover" />
               {p.stock <= 0 ? (

@@ -217,7 +217,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
           <div className="mt-2 flex gap-2.5 overflow-x-auto px-[22px] pb-1">
             {salonProducts.map((p) => (
               <Link key={p.id} href={`/shop/${p.id}`} className="w-[124px] shrink-0 overflow-hidden rounded-2xl bg-card shadow-soft">
-                <div className="relative">
+                <div className="relative h-[92px]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <Photo src={p.image} alt="" fill sizes="(max-width: 430px) 33vw, 140px" className="object-cover" />
                   {p.stock <= 0 ? (

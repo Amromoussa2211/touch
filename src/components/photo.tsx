@@ -27,6 +27,11 @@ export function Photo({
   height?: number;
   priority?: boolean;
 }) {
+  // no source at all: a neutral tile, never a thrown Image and never a blank hole
+  if (!src) {
+    return <span aria-hidden className={`block bg-blush2 ${fill ? "absolute inset-0" : ""} ${className}`} />;
+  }
+
   const local = src.startsWith("/");
 
   if (!local) {
