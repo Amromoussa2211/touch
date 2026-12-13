@@ -141,7 +141,7 @@ export default async function Search({
       {salons.length ? (
         <Link
           href={`/map?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat !== "all" ? { cat } : {}), ...(who !== "all" ? { who } : {}), sort }).toString()}`}
-          className="mx-[22px] mt-3 flex h-[50px] items-center justify-center gap-2 rounded-[15px] border-[1.4px] border-[rgba(139,92,246,.28)] bg-gradient-to-br from-blush2 to-[#F8E6E6] font-kufi text-[13px] font-bold text-rosedeep"
+          className="mx-[22px] mt-3 flex h-[50px] items-center justify-center gap-2 rounded-[15px] border-[1.4px] border-[rgba(139,92,246,.28)] bg-gradient-to-br from-blush2 to-card font-kufi text-[13px] font-bold text-rosedeep"
         ><T ar="شوفي الـ" /> {salons.length} <T ar="على الخريطة" /><IconChevronLeft size={14} />
         </Link>
       ) : null}
@@ -150,7 +150,7 @@ export default async function Search({
         <div className="mb-2 flex items-center gap-1 text-[13px] font-extrabold text-soft"><T ar="بحوث شائعة في" /> <T ar={user.district ?? "المعادي"} /></div>
         <div className="flex gap-1.5 overflow-hidden">
           {["حمام مغربي", "مساج استرخاء", "فيشل", "ساونا"].map((t) => (
-            <Link key={t} href={`/search?q=${encodeURIComponent(t)}`} className="flex h-[31px] shrink-0 items-center rounded-[10px] border border-line bg-white/75 px-2.5 text-[13px] font-bold text-soft">
+            <Link key={t} href={`/search?q=${encodeURIComponent(t)}`} className="flex h-[31px] shrink-0 items-center rounded-[10px] border border-line bg-card px-2.5 text-[13px] font-bold text-soft">
               <T ar={t} />
             </Link>
           ))}
