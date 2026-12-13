@@ -49,7 +49,6 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         <PhotoHero
           src={salon.coverPhoto}
           photos={[salon.coverPhoto, ...salon.photos.filter((x) => x !== salon.coverPhoto)]}
-          badge={`${photoCount} ${locale === "en" ? (photoCount === 1 ? "photo" : "photos") : t("صورة")}`}
           className="h-[210px]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />
