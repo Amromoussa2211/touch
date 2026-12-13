@@ -10,6 +10,7 @@ import { clock, shortDate, clockIn, longDateIn, shortDateIn, prettyPhone } from 
 import { T } from "@/components/t";
 import { SalonFlipCard } from "@/components/salon-flip-card";
 import { PhoneLink } from "@/components/phone-link";
+import { SocialLinks } from "@/components/social-links";
 import { openUntilIn } from "@/lib/format";
 import { SERVICE_PLACE_LABEL } from "@/lib/config";
 import { Clock, Price } from "@/components/l10n";
@@ -168,6 +169,17 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
                   className="flex h-[36px] items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-ink2"
                 />
               ) : null}
+              <SocialLinks
+                salon={{
+                  whatsappHref: waLink(salon.whatsapp, t("أهلاً، عايزة أستفسر عن الخدمات")),
+                  email: salon.email,
+                  website: salon.website,
+                  instagram: salon.instagram,
+                  tiktok: salon.tiktok,
+                  xHandle: salon.xHandle,
+                  facebook: salon.facebook,
+                }}
+              />
             </div>
           </>
         }
