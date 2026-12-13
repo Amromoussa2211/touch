@@ -7,55 +7,58 @@ import { IconFlip } from "./icons";
 
 /**
  * The profile card on a salon or a free stylist: the front is who she is, the back
- * is her offers and the ways to reach her. Both faces share one grid cell, so the
- * card is always as tall as the taller face and nothing is ever clipped.
- * Tapping anywhere flips it; links inside keep working.
+ * is her offers and the ways to reach her.
+ *
+ * Both faces used to sit in one grid cell, so the card was always as tall as the
+ * taller face: the front carried about 250px of empty card under its last line,
+ * which reads as a broken card. Now the card is as tall as the face it is showing.
+ * The turn is two-phase: the card rotates to edge-on, the face swaps while nothing
+ * is visible, and it rotates back, so a face never has to stretch to match the
+ * other and nothing jumps in view while it turns.
  */
 export function SalonFlipCard({ front, back }: { front: ReactNode; back: ReactNode }) {
   const [flipped, setFlipped] = useState(false);
+  const [edge, setEdge] = useState(false);
+  const [busy, setBusy] = useState(false);
   const locale = useLocale();
+
+  function flip() {
+    if (busy) return;
+    setBusy(true);
+    setEdge(true);
+    window.setTimeout(() => {
+      setFlipped((f) => !f);
+      setEdge(false);
+    }, 200);
+    window.setTimeout(() => setBusy(false), 420);
+  }
+
   return (
     <div className="relative z-10 mx-[22px] -mt-8">
       <div
         role="button"
         tabIndex={0}
-        aria-label={translate(locale, flipped ? "اقلب البطاقة" : "اقلب البطاقة للعروض والتواصل")}
+        aria-label={translate(locale, flipped ? "ارجعي لبيانات الصالون" : "اقلب البطاقة للعروض والتواصل")}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            setFlipped((f) => !f);
+            flip();
           }
         }}
-        onClick={() => setFlipped((f) => !f)}
+        onClick={flip}
         className="w-full cursor-pointer select-none text-right outline-none"
         style={{ perspective: "1200px" }}
       >
         <div
-          className="grid transition-transform duration-500"
-          style={{ transformStyle: "preserve-3d", transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}
+          className="transition-transform duration-200 ease-in"
+          style={{ transform: edge ? "rotateY(90deg)" : "rotateY(0deg)", transformStyle: "preserve-3d" }}
         >
-          <div
-            className={`[grid-area:1/1] rounded-[22px] bg-card p-3.5 shadow-card ${flipped ? "pointer-events-none" : ""}`}
-            style={{ backfaceVisibility: "hidden" }}
-            aria-hidden={flipped}
-          >
-            {front}
+          <div className="rounded-[22px] bg-card p-3.5 shadow-card">
+            {flipped ? back : front}
             <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-[13px] font-semibold text-muted">
-              <span><T ar="اقلب البطاقة للعروض والتواصل" /></span>
-              <span className="flex shrink-0 items-center gap-1 text-[13px] font-extrabold text-rosedeep">
-                <IconFlip size={10} /> <T ar="اقلبي" />
+              <span>
+                <T ar={flipped ? "اضغطي للرجوع لبيانات الصالون" : "اقلب البطاقة للعروض والتواصل"} />
               </span>
-            </div>
-          </div>
-
-          <div
-            className={`[grid-area:1/1] rounded-[22px] bg-card p-3.5 shadow-card ${flipped ? "" : "pointer-events-none"}`}
-            style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-            aria-hidden={!flipped}
-          >
-            {back}
-            <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-[13px] font-semibold text-muted">
-              <span><T ar="اضغطي للرجوع لبيانات الصالون" /></span>
               <span className="flex shrink-0 items-center gap-1 text-[13px] font-extrabold text-rosedeep">
                 <IconFlip size={10} /> <T ar="اقلبي" />
               </span>
