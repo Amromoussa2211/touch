@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { CONFIG } from "./config";

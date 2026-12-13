@@ -6,7 +6,7 @@
  * so a hand-made POST cannot slip an empty name or a negative price through.
  */
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from "./revalidate";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { currentUser } from "./session";

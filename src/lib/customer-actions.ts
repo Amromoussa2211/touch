@@ -5,7 +5,7 @@
  * Multiple saved addresses are on hold for now - a booking keeps its own address copy.
  */
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 

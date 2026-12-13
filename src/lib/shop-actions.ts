@@ -7,7 +7,7 @@
  * even after a product is edited or deleted.
  */
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath } from "./revalidate";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { currentUser } from "./session";
