@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/session";
 import { ownerSalon } from "@/lib/queries";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
@@ -15,8 +16,9 @@ export const dynamic = "force-dynamic";
 
 export default async function OwnerOrders() {
   const locale = await getLocale();
-  const user = (await currentUser())!;
-  const salon = (await ownerSalon(user.id))!;
+  const user = await requireOwner();
+  const salon = await ownerSalon(user.id);
+  if (!salon) redirect("/welcome");
   const orders = await db.order.findMany({
     where: { salonId: salon.id },
     orderBy: { createdAt: "desc" },

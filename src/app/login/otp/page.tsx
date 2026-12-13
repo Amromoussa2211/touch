@@ -19,11 +19,21 @@ export default async function OtpPage({ searchParams }: { searchParams: Promise<
         orderBy: { createdAt: "desc" },
       })
     : null;
+  // the screen says where the code is exactly once, and never claims a WhatsApp
+  // delivery that demo mode cannot make: the demo box below is the only source
+  const demo = !!live;
+  // the number is a run of digit groups separated by spaces: inside an RTL sentence
+  // those spaces are neutral, so the groups flip and the number reads backwards.
+  // U+2066 LRI ... U+2069 PDI keeps it LTR and in source order.
+  const num = `\u2066${prettyPhone(phone)}\u2069`;
+  const sub = demo
+    ? `كود ديمو لرقم ${num} · ظاهر تحت`
+    : `بعتناه على ${num} على الواتساب`;
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
-      <TopBar title="اكتبي الكود" sub={`بعتناه على ${prettyPhone(phone)} على الواتساب`} back="/login" />
+      <TopBar title="اكتبي الكود" sub={sub} back="/login" />
       {error === "code" ? <div className="mt-4 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الكود مش صح أو انتهت صلاحيته" /></div> : null}
-      <OtpForm demoCode={live?.code ?? null} minutes={CONFIG.otpLifetimeMinutes} pretty={prettyPhone(phone)} />
+      <OtpForm demoCode={live?.code ?? null} minutes={CONFIG.otpLifetimeMinutes} demo={demo} />
     </div>
   );
 }

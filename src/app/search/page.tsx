@@ -30,7 +30,8 @@ export default async function Search({
   const salons = await listSalons({ q, cat, sort, who, take: 24, country: country.code, seg: seg?.key });
   const pending = await customerPendingCount(user.id);
   const locale = await getLocale();
-  const activeLabel = seg ? (locale === "en" ? seg.en : seg.ar) : (CATS.find((c) => c.key === cat)?.label ?? "الكل");
+  const activeCat = CATS.find((c) => c.key === cat);
+  const activeLabel = seg ? (locale === "en" ? seg.en : seg.ar) : (locale === "en" ? activeCat?.labelEn ?? "All" : activeCat?.label ?? "الكل");
 
   return (
     <Shell nav={<CustomerNav pending={pending} />}>

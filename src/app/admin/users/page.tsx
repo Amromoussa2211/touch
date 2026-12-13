@@ -1,4 +1,4 @@
-import { adminUsers } from "@/lib/queries";
+import { adminUsers, adminUserCounts } from "@/lib/queries";
 import { prettyPhone } from "@/lib/format";
 import { T } from "@/components/t";
 import { pick } from "@/lib/i18n";
@@ -12,8 +12,7 @@ const ROLE: Record<string, { l: string; c: string }> = {
 
 export default async function UsersPage() {
   const locale = await getLocale();
-  const users = await adminUsers();
-  const counts = users.reduce<Record<string, number>>((a, u) => ({ ...a, [u.role]: (a[u.role] ?? 0) + 1 }), {});
+  const [users, counts] = await Promise.all([adminUsers(), adminUserCounts()]);
 
   return (
     <div className="pb-4">

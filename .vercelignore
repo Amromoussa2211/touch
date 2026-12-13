@@ -1,0 +1,15 @@
+.env
+.env.*
+node_modules
+.next
+.git
+*.log
+*.py
+*.sql
+tsconfig.tsbuildinfo
+docs
+scripts
+README*
+
+*.log
+perf/

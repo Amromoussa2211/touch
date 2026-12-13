@@ -7,6 +7,7 @@ import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
 import { T, useLocale } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { LocationPicker } from "@/components/location-picker";
+import { PendingButton } from "@/components/pending-button";
 
 type Service = { id: string; name: string; durationMin: number; price: number; note: string | null; popular: boolean };
 type Slot = { iso: string; day: number; label: string; staffIds: string[] };
@@ -240,12 +241,11 @@ export function BookingForm({
       </div>
 
       <div className="sticky bottom-0 z-[600] mt-4 border-t border-line bg-card p-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-8px_20px_-16px_rgba(58,34,41,.5)]">
-        <button
-          type="submit"
+        <PendingButton
           disabled={!slot}
           className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white disabled:opacity-40 ${sage ? "grad-sage" : "grad-rose"}`}
         >
-          <IconWhatsApp size={17} /> <T ar="تأكيد الحجز على واتساب" /> </button>
+          <IconWhatsApp size={17} /> <T ar="تأكيد الحجز على واتساب" /> </PendingButton>
         <div className={`mt-1.5 text-center text-[13px] font-semibold text-muted`}>
           {individual ? <T ar="هيوصل للكوافيرة على واتساب · الحجز يتأكد بعد ردها" /> : <T ar="هيوصل للصالون على واتساب · الحجز يتأكد بعد ردهم" />}
         </div>

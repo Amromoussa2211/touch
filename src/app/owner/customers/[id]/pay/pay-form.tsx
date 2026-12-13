@@ -7,6 +7,7 @@ import { IconCash, IconCard, IconCheck, IconStamp, IconWhatsApp } from "@/compon
 import { redeemReward } from "@/lib/loyalty-actions";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
+import { PendingButton } from "@/components/pending-button";
 
 export function PayForm({
   bookingId,
@@ -115,9 +116,9 @@ export function PayForm({
         <IconWhatsApp size={14} className="text-wa" />
       </button>
 
-      <button className="grad-rose mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]">
+      <PendingButton className="grad-rose mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]">
         <IconCheck size={16} /> تم استلام <Price p={price} />
-      </button>
+      </PendingButton>
       <div className="mt-2 text-center text-[13px] font-semibold text-muted"><T ar="المبلغ بيتسجل في الزيارة، والعميلة بتشوفه في حسابها" /></div>
     </form>
     </>

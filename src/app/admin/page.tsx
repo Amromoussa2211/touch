@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { monthlyRevenue, platformStats } from "@/lib/queries";
 import { formatEGP } from "@/lib/money";
@@ -12,7 +13,8 @@ import { db } from "@/lib/db";
 
 export default async function AdminHome() {
   const locale = await getLocale();
-  const user = (await currentUser())!;
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
   const [stats, months, shop] = await Promise.all([
     platformStats(),
     monthlyRevenue(),

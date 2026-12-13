@@ -3,11 +3,14 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { IconSearch, IconClose } from "./icons";
+import { useLocale } from "./t";
+import { translate } from "@/lib/i18n";
 
 export function SearchField({ initial = "" }: { initial?: string }) {
   const [value, setValue] = useState(initial);
   const router = useRouter();
   const params = useSearchParams();
+  const locale = useLocale();
 
   function go(v: string) {
     const p = new URLSearchParams(params.toString());
@@ -28,7 +31,7 @@ export function SearchField({ initial = "" }: { initial?: string }) {
       <input
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="ابحثي عن صالون أو خدمة"
+        placeholder={translate(locale, "ابحثي عن صالون أو خدمة")}
         className="min-w-0 flex-1 bg-transparent text-[13px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
       />
       {value ? (
