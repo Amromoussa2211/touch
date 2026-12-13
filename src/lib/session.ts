@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
@@ -58,6 +59,16 @@ export async function currentUser() {
   const s = await getSession();
   if (!s) return null;
   return db.user.findUnique({ where: { id: s.userId }, include: { salon: true } });
+}
+
+/** the signed-in owner, or a redirect: a stale or signed-out session must land on
+ *  /welcome instead of throwing on a null user deeper in the page, and a signed-in
+ *  person who is not a salon owner (an admin, a customer) goes to her own home */
+export async function requireOwner() {
+  const u = await currentUser();
+  if (!u) redirect("/welcome");
+  if (u.role !== "SALON_OWNER") redirect(homeFor(u.role));
+  return u;
 }
 
 export async function requireUser() {

@@ -467,7 +467,14 @@ export async function monthlyRevenue() {
 }
 
 export async function adminUsers() {
-  return db.user.findMany({ orderBy: [{ role: "asc" }, { createdAt: "desc" }], take: 60, include: { salon: true } });
+  // role order is SUPER_ADMIN, SALON_OWNER, CUSTOMER, so a hard cap here silently cut every customer off the page
+  return db.user.findMany({ orderBy: [{ role: "asc" }, { createdAt: "desc" }], take: 300, include: { salon: true } });
+}
+
+/** real totals per role: the list is capped, so counting its rows undercounts whoever sorts last */
+export async function adminUserCounts() {
+  const rows = await db.user.groupBy({ by: ["role"], _count: { _all: true } });
+  return rows.reduce<Record<string, number>>((a, r) => ({ ...a, [r.role]: r._count._all }), {});
 }
 
 export { commissionFor };

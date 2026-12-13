@@ -28,7 +28,8 @@ export default async function Account() {
     customerPendingCount(user.id),
   ]);
   const done = bookings.filter((b) => b.status === "COMPLETED");
-  const upcoming = bookings.find((b) => b.startsAt > new Date() && b.status !== "CANCELLED" && b.status !== "DECLINED");
+  // only a visit that is still going to happen: a paid or missed one is not "next"
+  const upcoming = bookings.find((b) => b.startsAt > new Date() && (b.status === "PENDING" || b.status === "CONFIRMED"));
   const salons = new Set(bookings.map((b) => b.salonId)).size;
   const stamps = loyalty?.stamps ?? 0;
 
@@ -54,12 +55,11 @@ export default async function Account() {
               <T ar={user.district ?? "المعادي"} /> <T ar="، القاهرة · عضوة من" /> <ShortDate at={user.createdAt} />
             </div>
           </div>
-          <Link href="/login" className="rounded-xl border border-line px-2.5 py-1.5 text-[13px] font-bold text-soft"><T ar="تعديل" /></Link>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-blush p-2.5 text-center">
           {[
-            { v: done.length, l: "حجز كامل", en: done.length === 1 ? "booking" : "bookings" },
+            { v: done.length, l: "حجز كامل", en: "completed" },
             { v: stamps, l: "ختم متجمع", en: stamps === 1 ? "stamp" : "stamps" },
             { v: salons, l: "صالون", en: salons === 1 ? "salon" : "salons" },
           ].map((s) => (
@@ -116,7 +116,7 @@ export default async function Account() {
       <div className="mx-[22px] mt-3 overflow-hidden rounded-2xl bg-card shadow-soft">
         {[
           { t: "بياناتي", s: <><span>{user.name}</span> · <span dir="ltr" className="num">{prettyPhone(user.phone)}</span></> },
-          { t: "الصالونات المفضلة", s: <><span className="num">{salons}</span> {locale === "en" ? (salons === 1 ? "salon" : "salons") : <T ar="صالون" />}</>, href: "/search" },
+          { t: "صالونات زرتها", s: <><span className="num">{salons}</span> {locale === "en" ? (salons === 1 ? "salon" : "salons") : <T ar="صالون" />}</>, href: "/bookings" },
           { t: "حجوزاتي", s: <><span className="num">{bookings.length}</span> {locale === "en" ? (bookings.length === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
           { t: "المفضلة", s: <><span className="num">{favCount}</span> {locale === "en" ? (favCount === 1 ? "saved item" : "saved items") : <T ar="عنصر محفوظ" />}</>, href: "/favorites" },
           { t: "تقييماتي", s: <T ar="اللي كتبتيه بعد زياراتك" />, href: "/reviews" },

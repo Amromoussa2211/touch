@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/session";
 import { ownerLists, ownerSalon, ownerStats } from "@/lib/queries";
 import { Pill } from "@/components/ui";
 import { IconCalendar, IconCash, IconCard, IconWhatsApp, IconCheck, IconStore, IconChevron, IconClock } from "@/components/icons";
@@ -14,6 +15,7 @@ import { LocaleSwitch } from "@/components/locale-switch";
 import { getLocale } from "@/lib/locale";
 import { translate } from "@/lib/i18n";
 import { Clock, LongDate, Price, ShortDate } from "@/components/l10n";
+import { PendingButton } from "@/components/pending-button";
 
 const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
   PENDING: { l: "بانتظار الرد", tone: "amber" },
@@ -33,8 +35,9 @@ export default async function OwnerHome({
 }) {
   const locale = await getLocale();
   const t = (ar: string) => translate(locale, ar);
-  const user = (await currentUser())!;
-  const salon = (await ownerSalon(user.id))!;
+  const user = await requireOwner();
+  const salon = await ownerSalon(user.id);
+  if (!salon) redirect("/welcome");
   const sp = await searchParams;
   const tab: Tab = sp.tab === "upcoming" || sp.tab === "done" ? sp.tab : "today";
 
@@ -152,12 +155,12 @@ export default async function OwnerHome({
               <div className="mt-2 flex gap-2">
                 <form action={confirmBooking} className="flex-1">
                   <input type="hidden" name="id" value={b.id} />
-                  <button className="grad-rose flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold text-white">
-                    <IconCheck size={12} /> <T ar="أكدي الحجز" /> </button>
+                  <PendingButton className="grad-rose flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold text-white">
+                    <IconCheck size={12} /> <T ar="أكدي الحجز" /> </PendingButton>
                 </form>
                 <form action={declineBooking} className="flex-1">
                   <input type="hidden" name="id" value={b.id} />
-                  <button className="h-9 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-soft"><T ar="اعتذري" /></button>
+                  <PendingButton className="h-9 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-soft"><T ar="اعتذري" /></PendingButton>
                 </form>
                 <a
                   href={waLink(b.customer.phone, `${t("أهلاً")} ${b.customer.name}، ${t("بخصوص حجز")} ${b.service.name} ${t("يوم")} ${longDateIn(b.startsAt, locale, tz)} ${t("الساعة")} ${clockIn(b.startsAt, locale, tz)}`)}
@@ -207,11 +210,11 @@ export default async function OwnerHome({
                     <div className="mt-1.5 flex gap-1.5">
                       <form action={confirmBooking} className="flex-1">
                         <input type="hidden" name="id" value={b.id} />
-                        <button className="h-7 w-full rounded-md bg-ok text-[13px] font-bold text-white"><T ar="أكدي الحجز" /></button>
+                        <PendingButton className="h-7 w-full rounded-md bg-ok text-[13px] font-bold text-white"><T ar="أكدي الحجز" /></PendingButton>
                       </form>
                       <form action={declineBooking} className="flex-1">
                         <input type="hidden" name="id" value={b.id} />
-                        <button className="h-7 w-full rounded-md bg-card text-[13px] font-bold text-soft"><T ar="اعتذري" /></button>
+                        <PendingButton className="h-7 w-full rounded-md bg-card text-[13px] font-bold text-soft"><T ar="اعتذري" /></PendingButton>
                       </form>
                     </div>
                   </div>
@@ -255,11 +258,11 @@ export default async function OwnerHome({
                       <>
                         <form action={markAttended} className="flex-1">
                           <input type="hidden" name="id" value={b.id} />
-                          <button className="h-7 w-full rounded-md bg-oksoft text-[13px] font-bold text-ok"><T ar="حضرت" /></button>
+                          <PendingButton className="h-7 w-full rounded-md bg-oksoft text-[13px] font-bold text-ok"><T ar="حضرت" /></PendingButton>
                         </form>
                         <form action={markNoShow} className="flex-1">
                           <input type="hidden" name="id" value={b.id} />
-                          <button className="h-7 w-full rounded-md bg-neutralsoft text-[13px] font-bold text-soft"><T ar="مجتش" /></button>
+                          <PendingButton className="h-7 w-full rounded-md bg-neutralsoft text-[13px] font-bold text-soft"><T ar="مجتش" /></PendingButton>
                         </form>
                       </>
                     ) : (
@@ -298,7 +301,7 @@ export default async function OwnerHome({
                     <span className="rounded-md bg-dangersoft px-1.5 py-0.5 text-[13px] font-extrabold text-danger"><T ar="فات" /></span>
                     <form action={markNoShow}>
                       <input type="hidden" name="id" value={b.id} />
-                      <button className="h-7 rounded-md bg-neutralsoft px-2 text-[13px] font-bold text-soft"><T ar="مجتش" /></button>
+                      <PendingButton className="h-7 rounded-md bg-neutralsoft px-2 text-[13px] font-bold text-soft"><T ar="مجتش" /></PendingButton>
                     </form>
                   </div>
                 ))}

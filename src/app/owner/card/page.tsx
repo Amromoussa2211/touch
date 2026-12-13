@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/session";
 import { ownerSalon } from "@/lib/queries";
 import { ServiceEditor } from "./service-editor";
 import { Pill, Rate } from "@/components/ui";
@@ -12,8 +13,9 @@ import { Price } from "@/components/l10n";
 export default async function OwnerCardPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string; error?: string }> }) {
   const sp = await searchParams;
   const locale = await getLocale();
-  const user = (await currentUser())!;
-  const salon = (await ownerSalon(user.id))!;
+  const user = await requireOwner();
+  const salon = await ownerSalon(user.id);
+  if (!salon) redirect("/welcome");
 
   return (
     <div className="pb-6">

@@ -759,4 +759,6 @@ export const EN: Record<string, string> = {
   "حمام كريم": "Cream bath",
   "مساج": "Massage",
   "بشرة": "Skin",
+  "في قسم": "in",
+  "ملغي": "Cancelled",
 };

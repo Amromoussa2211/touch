@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/session";
 import { ownerSalon } from "@/lib/queries";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
@@ -13,8 +14,9 @@ export const dynamic = "force-dynamic";
 export default async function OwnerOffers({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   const locale = await getLocale();
   const sp = await searchParams;
-  const user = (await currentUser())!;
-  const salon = (await ownerSalon(user.id))!;
+  const user = await requireOwner();
+  const salon = await ownerSalon(user.id);
+  if (!salon) redirect("/welcome");
   const offers = await db.offer.findMany({ where: { salonId: salon.id }, orderBy: [{ sortOrder: "asc" }] });
   const live = offers.filter((o) => o.isActive).length;
 

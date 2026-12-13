@@ -1,4 +1,5 @@
-import { currentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/session";
 import { ownerSalon, subscriptionFor } from "@/lib/queries";
 import { Pill } from "@/components/ui";
 import { IconCard, IconCheck, IconReceipt } from "@/components/icons";
@@ -6,12 +7,14 @@ import { formatEGP, egpNumber } from "@/lib/money";
 import { getLocale } from "@/lib/locale";
 import { daysBetween, shortDateIn } from "@/lib/format";
 import { T } from "@/components/t";
+import { SignOut } from "@/components/sign-out";
 import { Price, ShortDate } from "@/components/l10n";
 
 export default async function SubscriptionPage() {
   const locale = await getLocale();
-  const user = (await currentUser())!;
-  const salon = (await ownerSalon(user.id))!;
+  const user = await requireOwner();
+  const salon = await ownerSalon(user.id);
+  if (!salon) redirect("/welcome");
   const { sub, invoices, monthCommission } = await subscriptionFor(salon.id);
   const remaining = sub ? daysBetween(new Date(), sub.renewsAt) : 0;
   const paid = invoices.filter((i) => i.status !== "PENDING");
@@ -24,6 +27,8 @@ export default async function SubscriptionPage() {
           <h1 className="font-kufi text-[19px] font-bold"><T ar="الاشتراك والعمولة" /></h1>
           <div className="mt-1 text-[13px] font-semibold text-muted">{salon.name} · {salon.district}</div>
         </div>
+
+        <SignOut name={user.name} phone={user.phone} />
 
         <div className="mx-[22px] mt-3 overflow-hidden rounded-[24px] grad-rose p-4 text-white shadow-card">
           <div className="text-[13px] font-bold opacity-80"><T ar="اشتراكك الشهري" /></div>
@@ -52,6 +57,8 @@ export default async function SubscriptionPage() {
         <h1 className="font-kufi text-[19px] font-bold"><T ar="الاشتراك" /></h1>
         <div className="mt-1 text-[13px] font-semibold text-muted">{salon.name} · {salon.district}</div>
       </div>
+
+      <SignOut name={user.name} phone={user.phone} />
 
       <div className="mx-[22px] mt-3 overflow-hidden rounded-[24px] grad-rose p-4 text-white shadow-card">
         <div className="flex items-start justify-between">
@@ -85,7 +92,7 @@ export default async function SubscriptionPage() {
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconCard size={15} /></span>
           <div>
-            <div className="text-[13px] font-bold">{sub?.method ?? "فودافون كاش"} · 0101 ••• 4471</div>
+            <div className="text-[13px] font-bold">{sub?.method ?? "فودافون كاش"} · <span dir="ltr" className="num">0101 ••• 4471</span></div>
             <div className="text-[13px] font-semibold text-muted"><T ar="بتتخصم أوتوماتيك أول كل شهر" /></div>
           </div>
         </div>
@@ -112,7 +119,7 @@ export default async function SubscriptionPage() {
             <div className="min-w-0 flex-1">
               <div className="num text-[13px] font-bold"><ShortDate at={inv.dueDate} /></div>
               <div className="num truncate text-[13px] font-semibold text-muted">
-                {inv.number} · {inv.status === "PAID" ? <><T ar="مدفوعة" />{inv.method ? ` · ${inv.method}` : ""}</> : inv.status === "PAID_LATE" ? <T ar="مدفوعة متأخرة" /> : <T ar="لسه جاية" />}
+                <span dir="ltr" className="num">{inv.number}</span> · {inv.status === "PAID" ? <><T ar="مدفوعة" />{inv.method ? ` · ${inv.method}` : ""}</> : inv.status === "PAID_LATE" ? <T ar="مدفوعة متأخرة" /> : <T ar="لسه جاية" />}
               </div>
             </div>
             <div className="shrink-0 text-left">
@@ -126,6 +133,7 @@ export default async function SubscriptionPage() {
       </div>
 
       <div className="mx-[22px] mt-3 rounded-xl bg-blush2 p-2.5 text-[13px] font-semibold leading-relaxed text-soft"> <T ar="الاشتراك هو اللي بيخلّي بطاقتك تظهر في نتايج البحث. لو اتأخر أكتر من 7 أيام، البطاقة بتختفي لحد ما يتجدد." /> </div>
+
     </div>
   );
 }

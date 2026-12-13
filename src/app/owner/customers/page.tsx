@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { currentUser } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/lib/session";
 import { ownerCustomers, ownerSalon } from "@/lib/queries";
 import { Pill } from "@/components/ui";
 import { IconSearch, IconChevron } from "@/components/icons";
@@ -11,8 +12,9 @@ import { Avatar } from "@/components/avatar";
 import { Price } from "@/components/l10n";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const user = (await currentUser())!;
-  const salon = (await ownerSalon(user.id))!;
+  const user = await requireOwner();
+  const salon = await ownerSalon(user.id);
+  if (!salon) redirect("/welcome");
   const sp = await searchParams;
   const locale = await getLocale();
   const rows = await ownerCustomers(salon.id, sp.q);
