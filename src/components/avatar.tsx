@@ -1,3 +1,5 @@
+import { Photo } from "@/components/photo";
+
 /** One place for how a person's photo (or their default avatar) looks. */
 export function Avatar({
   url,
@@ -16,7 +18,7 @@ export function Avatar({
   const ringCls = ring ? "ring-[2.5px] ring-white shadow-soft" : "";
 
   if (url) {
-    return <img src={url} alt={name} style={dim} className={`shrink-0 rounded-full object-cover ${ringCls} ${className}`} />;
+    return <Photo src={url} alt={name} width={size} height={size} sizes={`${size}px`} className={`shrink-0 rounded-full object-cover ${ringCls} ${className}`} />;
   }
 
   return (

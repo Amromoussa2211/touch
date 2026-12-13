@@ -1,3 +1,4 @@
+import { Photo } from "@/components/photo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
@@ -54,7 +55,7 @@ export default async function Home() {
           </Link>
           <div className="h-11 w-11 overflow-hidden rounded-full border-[2.2px] border-white bg-gradient-to-br from-rosesoft to-rose shadow-[0_8px_16px_-9px_rgba(58,34,41,.6)]">
             {user.avatarUrl ? (
-              <img src={user.avatarUrl} alt={user.name} className="h-full w-full object-cover" />
+              <Photo src={user.avatarUrl} alt={user.name} width={44} height={44} sizes="44px" className="h-full w-full object-cover" />
             ) : (
               <span className="flex h-full w-full items-center justify-center font-kufi text-[16px] font-bold text-white">{user.name.slice(0, 1)}</span>
             )}
@@ -73,7 +74,7 @@ export default async function Home() {
           <Link key={p.id} href={`/shop/${p.id}`} className="w-[124px] shrink-0 overflow-hidden rounded-2xl bg-card shadow-soft">
             <div className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image} alt="" className="h-[92px] w-full object-cover" />
+              <Photo src={p.image} alt="" fill sizes="(max-width: 430px) 50vw, 215px" className="object-cover" />
               {p.stock <= 0 ? (
                 <span className="absolute inset-x-1 bottom-1 rounded-full bg-card/95 py-0.5 text-center text-[13px] font-bold text-ink"><T ar="غير متوفر" /></span>
               ) : null}

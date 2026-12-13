@@ -1,5 +1,6 @@
 "use client";
 
+import { Photo } from "@/components/photo";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "./t";
 
@@ -60,12 +61,16 @@ function Lightbox({ photos, index, onClose, onIndex }: { photos: string[]; index
 
       <div className="relative flex flex-1 items-center justify-center px-2" onClick={onClose}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={photos[index]}
-          alt=""
-          onClick={(e) => e.stopPropagation()}
-          className="max-h-full max-w-full rounded-2xl object-contain shadow-[0_20px_60px_rgba(0,0,0,.5)]"
-        />
+        <span onClick={(e) => e.stopPropagation()} className="flex max-h-full max-w-full items-center justify-center">
+          <Photo
+            src={photos[index]}
+            alt=""
+            width={900}
+            height={1200}
+            sizes="100vw"
+            className="max-h-full max-w-full rounded-2xl object-contain shadow-[0_20px_60px_rgba(0,0,0,.5)]"
+          />
+        </span>
         {photos.length > 1 ? (
           <>
             <button
@@ -112,7 +117,7 @@ export function PhotoStrip({ photos, className = "" }: { photos: string[]; class
         {photos.map((p, i) => (
           <button key={p + i} type="button" onClick={() => setOpen(i)} className="relative shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p} alt="" className="h-[112px] w-[92px] rounded-2xl object-cover shadow-soft" />
+            <Photo src={p} alt="" width={92} height={112} sizes="92px" className="h-[112px] w-[92px] rounded-2xl object-cover shadow-soft" />
             <span className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-black/5" />
           </button>
         ))}
@@ -131,7 +136,7 @@ export function PhotoHero({ src, photos, badge, className = "" }: { src: string;
     <>
       <button type="button" onClick={() => setOpen(start)} className={`relative block w-full ${className}`} aria-label="تكبير الصورة">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" className="h-full w-full object-cover" />
+        <Photo src={src} alt="" fill sizes="(max-width: 430px) 100vw, 430px" priority className="object-cover" />
         {badge ? (
           <span className="absolute bottom-3 right-3 rounded-full bg-[rgba(20,10,30,.62)] px-2.5 py-1 text-[13px] font-bold text-white">
             {badge}

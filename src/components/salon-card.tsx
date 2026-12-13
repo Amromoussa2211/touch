@@ -1,3 +1,4 @@
+import { Photo } from "@/components/photo";
 import Link from "next/link";
 import { Rate, Pill } from "./ui";
 import { IconHeart } from "./icons";
@@ -42,7 +43,7 @@ export function BigSalonCard({ salon }: { salon: CardSalon }) {
   return (
     <Link href={`/salon/${salon.slug}`} className="block rounded-[22px] bg-card shadow-soft">
       <div className="relative h-[100px] overflow-hidden rounded-t-[22px]">
-        <img src={face(salon)} alt={salon.name} className="absolute inset-0 h-full w-full object-cover" />
+        <Photo src={face(salon)} alt={salon.name} fill sizes="(max-width: 430px) 100vw, 430px" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.58)] via-[rgba(58,34,41,.12)] to-transparent" />
         <div className="absolute right-2.5 top-2 flex h-[25px] w-[25px] items-center justify-center rounded-full bg-white/90">
           <IconHeart size={12} />
@@ -89,7 +90,7 @@ export function CompactSalonCard({ salon }: { salon: CardSalon }) {
   return (
     <Link href={`/salon/${salon.slug}`} className="flex gap-3 rounded-[18px] bg-card p-2 shadow-soft">
       <div className="relative h-[64px] w-[64px] shrink-0 overflow-hidden rounded-xl">
-        <img src={face(salon)} alt={salon.name} className="h-full w-full object-cover" />
+        <Photo src={face(salon)} alt={salon.name} width={64} height={64} sizes="64px" className="h-full w-full object-cover" />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
@@ -112,7 +113,7 @@ export function ResultRow({ salon }: { salon: CardSalon }) {
   return (
     <Link href={`/salon/${salon.slug}`} className="flex gap-2.5 rounded-[19px] bg-card p-2 shadow-soft">
       <div className="h-[70px] w-[70px] shrink-0 overflow-hidden rounded-[14px] bg-blush2">
-        <img src={face(salon)} alt={salon.name} className="h-full w-full object-cover" />
+        <Photo src={face(salon)} alt={salon.name} width={70} height={70} sizes="70px" className="h-full w-full object-cover" />
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
         <div className="flex items-center gap-1.5">
