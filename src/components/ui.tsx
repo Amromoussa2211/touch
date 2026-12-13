@@ -140,8 +140,8 @@ export function TopBar({ title, sub, back, right }: { title: string; sub?: strin
   return (
     <div className="flex items-center gap-3 px-[22px] pt-3 pb-1">
       {back ? (
-        <Link href={back} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3A2229" strokeWidth="2.4" strokeLinecap="round">
+        <Link href={back} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-ink shadow-soft">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </Link>
@@ -149,7 +149,7 @@ export function TopBar({ title, sub, back, right }: { title: string; sub?: strin
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-[15px] font-bold"><T ar={title} /></h2>
         {sub ? (
-          <div className="truncate text-[13px] font-semibold text-muted">
+          <div className="truncate text-[13px] font-semibold text-soft">
             <T ar={sub} />
           </div>
         ) : null}

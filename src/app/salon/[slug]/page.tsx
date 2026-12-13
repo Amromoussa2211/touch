@@ -3,13 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { getSalon, customerLoyalty, nextFreeSlot } from "@/lib/queries";
 import { BtnLink, Rate, Pill } from "@/components/ui";
-import { waLink, telHref, demoNumber } from "@/lib/whatsapp";
+import { demoNumber, telHref, waLink } from "@/lib/whatsapp";
 import { IconBack, IconPin, IconClock, IconStar, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
-import { clock, shortDate, clockIn, longDateIn, shortDateIn } from "@/lib/format";
+import { clock, shortDate, clockIn, longDateIn, shortDateIn, prettyPhone } from "@/lib/format";
 import { T } from "@/components/t";
 import { SalonFlipCard } from "@/components/salon-flip-card";
-import { prettyPhone } from "@/lib/format";
+import { PhoneLink } from "@/components/phone-link";
 import { openUntilIn } from "@/lib/format";
 import { SERVICE_PLACE_LABEL } from "@/lib/config";
 import { Clock, Price } from "@/components/l10n";
@@ -161,9 +161,12 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
                 <IconWhatsApp size={12} /> <T ar="تواصلي على واتساب" />
               </a>
               {salon.phone ? (
-                <a href={telHref(salon.phone)} className="flex h-[36px] items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-ink2">
-                  <IconPin size={12} className={accentText} /> <span dir="ltr" className="num">{prettyPhone(demoNumber(salon.phone))}</span>
-                </a>
+                <PhoneLink
+                  href={telHref(salon.phone)}
+                  displayNumber={prettyPhone(demoNumber(salon.phone))}
+                  iconClassName={accentText}
+                  className="flex h-[36px] items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-ink2"
+                />
               ) : null}
             </div>
           </>
