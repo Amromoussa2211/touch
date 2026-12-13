@@ -115,21 +115,33 @@ export default async function Account() {
 
       <div className="mx-[22px] mt-3 overflow-hidden rounded-2xl bg-card shadow-soft">
         {[
-          { t: "بياناتي", s: <T ar="الاسم والموبايل" />, href: "/login" },
+          { t: "بياناتي", s: <><span>{user.name}</span> · <span dir="ltr" className="num">{prettyPhone(user.phone)}</span></> },
           { t: "الصالونات المفضلة", s: <><span className="num">{salons}</span> {locale === "en" ? (salons === 1 ? "salon" : "salons") : <T ar="صالون" />}</>, href: "/search" },
           { t: "حجوزاتي", s: <><span className="num">{bookings.length}</span> {locale === "en" ? (bookings.length === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
           { t: "المفضلة", s: <><span className="num">{favCount}</span> {locale === "en" ? (favCount === 1 ? "saved item" : "saved items") : <T ar="عنصر محفوظ" />}</>, href: "/favorites" },
           { t: "تقييماتي", s: <T ar="اللي كتبتيه بعد زياراتك" />, href: "/reviews" },
           { t: "المساعدة والدعم", s: <T ar="واتساب" />, href: supportHref },
-        ].map((r) => (
-          <Link key={r.t} href={r.href} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-0">
-            <div>
-              <div className="text-[13px] font-bold"><T ar={r.t} /></div>
-              <div className="text-[13px] font-semibold text-muted">{r.s}</div>
+        ].map((r) => {
+          const body = (
+            <>
+              <div>
+                <div className="text-[13px] font-bold"><T ar={r.t} /></div>
+                <div className="text-[13px] font-semibold text-muted">{r.s}</div>
+              </div>
+              {r.href ? <IconChevron size={12} className="text-muted" /> : null}
+            </>
+          );
+          // a row without an href is the person's own details, not a way out of the app
+          return r.href ? (
+            <Link key={r.t} href={r.href} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-0">
+              {body}
+            </Link>
+          ) : (
+            <div key={r.t} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-0">
+              {body}
             </div>
-            <IconChevron size={12} className="text-muted" />
-          </Link>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mx-[22px] mt-3 flex gap-2">

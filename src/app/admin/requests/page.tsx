@@ -78,7 +78,7 @@ export default async function AdminRequests({ searchParams }: { searchParams: Pr
                   </span>
                 </div>
                 <div className="truncate text-[13px] font-semibold text-white/45">
-                  {s.district} · {s.owner?.phone ?? "—"} · {SERVICE_PLACE_LABEL[s.servicePlace]}
+                  {s.district} · <span dir="ltr" className="num">{s.owner?.phone ?? "—"}</span> · {SERVICE_PLACE_LABEL[s.servicePlace]}
                 </div>
                 <div className="num mt-0.5 text-[13px] font-semibold text-white/40">
                   {s.services.length}
