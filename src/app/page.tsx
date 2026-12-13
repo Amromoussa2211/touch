@@ -15,6 +15,7 @@ import { getLocale } from "@/lib/locale";
 import { Clock, Price } from "@/components/l10n";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { db as dbx } from "@/lib/db";
+import { wheelOptions } from "@/lib/wheel";
 
 export default async function Home() {
   const locale = await getLocale();
@@ -24,7 +25,7 @@ export default async function Home() {
   if (!user) redirect("/welcome");
   if (user.role !== "CUSTOMER") redirect(user.role === "SUPER_ADMIN" ? "/admin" : "/owner");
 
-  const [salons, pending] = await Promise.all([listSalons({ take: 8 }), customerPendingCount(user.id)]);
+  const [salons, pending, wheel] = await Promise.all([listSalons({ take: 8 }), customerPendingCount(user.id), wheelOptions()]);
   const first = salons[0];
   const next = first ? await nextFreeSlot(first.id) : { slot: null, service: null };
   const hour = new Date().getHours();
@@ -118,6 +119,17 @@ export default async function Home() {
         ))}
       </div>
 
+      {wheel.length >= 2 ? (
+        <Link href="/spin" className="mx-[22px] mt-3 flex items-center gap-3 overflow-hidden rounded-[18px] bg-gradient-to-l from-[#F3D9D6] to-blush2 p-3 shadow-soft">
+          <MiniWheel />
+          <div className="min-w-0 flex-1">
+            <b className="block font-kufi text-[13px] font-bold text-ink"><T ar="مش عارفة تختاري؟" /></b>
+            <span className="mt-0.5 block text-[13px] font-semibold text-soft"><T ar="لفّي عجلة لمسة وهي تختارلك خدمة" /></span>
+          </div>
+          <span className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-card px-2.5 text-[13px] font-extrabold text-rosedeep"><T ar="لفّي" /></span>
+        </Link>
+      ) : null}
+
       <SectionHead title="صالونات قريبة منك" action="عرض الكل" href="/search" />
 
       <div className="space-y-2 px-[22px]">
@@ -128,5 +140,30 @@ export default async function Home() {
         ))}
       </div>
     </Shell>
+  );
+}
+
+/** the small wheel on the home banner: the same six slices, no animation */
+function MiniWheel() {
+  const colors = ["#BE5F72", "#9E4457", "#A9762A", "#6E7A55", "#55603F", "#7C4B69"];
+  const n = colors.length;
+  const r = 20;
+  const c = 22;
+  const step = (Math.PI * 2) / n;
+  return (
+    <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0 drop-shadow-[0_4px_6px_rgba(58,34,41,.18)]" aria-hidden>
+      <circle cx={c} cy={c} r={r + 2} fill="#FFFFFF" />
+      {colors.map((color, i) => {
+        const a0 = i * step - Math.PI / 2;
+        const a1 = a0 + step;
+        const x0 = c + r * Math.cos(a0);
+        const y0 = c + r * Math.sin(a0);
+        const x1 = c + r * Math.cos(a1);
+        const y1 = c + r * Math.sin(a1);
+        return <path key={i} d={`M ${c} ${c} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`} fill={color} stroke="#FFFFFF" strokeWidth="1" />;
+      })}
+      <circle cx={c} cy={c} r={6} fill="#FFFFFF" />
+      <circle cx={c} cy={c} r={2} fill="#BE5F72" />
+    </svg>
   );
 }

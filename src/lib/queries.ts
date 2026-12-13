@@ -2,6 +2,7 @@ import { db } from "./db";
 import { cairoParts, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
 import { getLocale } from "./locale";
+import { segmentByKey, serviceWhere } from "./wheel";
 
 export const CATS = [
   { key: "all", label: "الكل", labelEn: "All" },
@@ -66,13 +67,15 @@ export async function isEnglish() {
   return (await getLocale()) === "en";
 }
 
-export async function listSalons(opts: { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string } = {}) {
-  const { q, cat, sort = "rating", take = 20, who = "all" } = opts;
+export async function listSalons(opts: { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string } = {}) {
+  const { q, cat, sort = "rating", take = 20, who = "all", seg } = opts;
   // only approved pages are visible to customers: a pending or rejected stylist stays hidden
   const where: any = { hiddenFromSearch: false, isSuspended: false, status: "APPROVED", country: opts.country ?? "EG" };
   if (who === "individual") where.type = "INDIVIDUAL";
   if (who === "salon") where.type = { in: ["SALON", "SPA"] };
-  if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
+  const segDef = segmentByKey(seg);
+  if (segDef) where.services = { some: serviceWhere(segDef) };
+  else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
   if (q) {
     where.OR = [
       { name: { contains: q, mode: "insensitive" } },

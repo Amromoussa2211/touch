@@ -5,15 +5,18 @@ import { CATS, listSalons, customerPendingCount } from "@/lib/queries";
 import { ResultRow } from "@/components/salon-card";
 import { CustomerNav, Shell } from "@/components/nav";
 import { SearchField } from "@/components/search-field";
-import { IconBack, IconChevron, IconChevronLeft } from "@/components/icons";
+import { IconBack, IconChevron, IconChevronLeft, IconClose } from "@/components/icons";
 import { Empty } from "@/components/ui";
 import { T } from "@/components/t";
 import { COUNTRIES, countryOf } from "@/lib/countries";
+import { segmentByKey } from "@/lib/wheel";
+import { getLocale } from "@/lib/locale";
+import { translate } from "@/lib/i18n";
 
 export default async function Search({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; cat?: string; sort?: string; who?: string; country?: string }>;
+  searchParams: Promise<{ q?: string; cat?: string; sort?: string; who?: string; country?: string; seg?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
@@ -23,9 +26,11 @@ export default async function Search({
   const sort = sp.sort ?? "rating";
   const who = sp.who ?? "all";
   const country = countryOf(sp.country);
-  const salons = await listSalons({ q, cat, sort, who, take: 24, country: country.code });
+  const seg = segmentByKey(sp.seg);
+  const salons = await listSalons({ q, cat, sort, who, take: 24, country: country.code, seg: seg?.key });
   const pending = await customerPendingCount(user.id);
-  const activeLabel = CATS.find((c) => c.key === cat)?.label ?? "الكل";
+  const locale = await getLocale();
+  const activeLabel = seg ? (locale === "en" ? seg.en : seg.ar) : (CATS.find((c) => c.key === cat)?.label ?? "الكل");
 
   return (
     <Shell nav={<CustomerNav pending={pending} />}>
@@ -51,12 +56,21 @@ export default async function Search({
       </div>
 
       <div className="mt-3 flex gap-1.5 overflow-hidden px-[22px]">
+        {seg ? (
+          <Link
+            href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), sort }).toString()}`}
+            className="flex h-[33px] shrink-0 items-center gap-1.5 rounded-full bg-sel px-2.5 text-[13px] font-bold text-selfg"
+          >
+            {locale === "en" ? seg.en : seg.ar}
+            <IconClose size={10} />
+          </Link>
+        ) : null}
         {CATS.map((c) => (
           <Link
             key={c.key}
             href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(c.key !== "all" ? { cat: c.key } : {}), sort }).toString()}`}
             className={`flex h-[33px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-bold ${
-              c.key === cat ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
+              !seg && c.key === cat ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
             }`}
           >
             <T ar={c.label} />
@@ -84,7 +98,20 @@ export default async function Search({
 
       <div className="flex items-baseline justify-between px-[22px] pt-4 pb-2.5">
         <h3 className="text-[13px] font-bold">
-          <b className="num text-rosedeep">{salons.length}</b> <T ar="صالون" />{q ? <> <T ar="نتايج" /> <T ar="لـ" /> «{q}»</> : activeLabel ? <> <T ar="في قسم" /> «{activeLabel}»</> : null} <T ar="في" /> <T ar={user.district ?? "المعادي"} />
+          <b className="num text-rosedeep">{salons.length}</b>{" "}
+          {seg ? (
+            locale === "en" ? (
+              <>{salons.length === 1 ? "salon" : "salons"} in «{seg.en}» in {translate(locale, user.district ?? "المعادي")}</>
+            ) : (
+              <>صالون في قسم «{seg.ar}» في {translate(locale, user.district ?? "المعادي")}</>
+            )
+          ) : (
+            <>
+              <T ar="صالون" />
+              {q ? <> <T ar="نتايج" /> <T ar="لـ" /> «{q}»</> : activeLabel ? <> <T ar="في قسم" /> «{activeLabel}»</> : null}{" "}
+              <T ar="في" /> <T ar={user.district ?? "المعادي"} />
+            </>
+          )}
         </h3>
       </div>
 
