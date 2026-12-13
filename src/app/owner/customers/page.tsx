@@ -48,7 +48,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 {c.isVip ? <Pill tone="rose">VIP</Pill> : null}
               </div>
               <div className="num mt-0.5 truncate text-[13px] font-semibold text-muted">
-                {c.visits} <T ar="زيارة · آخر زيارة" /> {c.lastVisit ? shortDateIn(c.lastVisit, locale) : "—"} · {prettyPhone(c.phone)}
+                {c.visits} <T ar="زيارة · آخر زيارة" /> {c.lastVisit ? shortDateIn(c.lastVisit, locale) : "—"} · <span dir="ltr" className="num">{prettyPhone(c.phone)}</span>
               </div>
             </div>
             <div className="shrink-0 text-left">

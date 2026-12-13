@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { currentUser } from "@/lib/session";
-import { getSalon, customerLoyalty, nextFreeSlot } from "@/lib/queries";
+import { getSession } from "@/lib/session";
+import { salonPageData } from "@/lib/queries";
 import { BtnLink, Rate, Pill } from "@/components/ui";
 import { demoNumber, telHref, waLink } from "@/lib/whatsapp";
 import { IconBack, IconPin, IconClock, IconStar, IconWhatsApp } from "@/components/icons";
@@ -18,21 +18,20 @@ import { getLocale } from "@/lib/locale";
 import { translate } from "@/lib/i18n";
 import { FavoriteButton } from "@/components/favorite-button";
 import { PhotoHero, PhotoStrip } from "@/components/photo-gallery";
-import { db as dbc } from "@/lib/db";
 
 export default async function SalonPage({ params }: { params: Promise<{ slug: string }> }) {
-  const salonProducts = (await (async () => { const { slug } = await params; const s = await dbc.salon.findUnique({ where: { slug }, select: { id: true } }); return s ? dbc.product.findMany({ where: { salonId: s.id, isActive: true }, orderBy: [{ sortOrder: "asc" }], take: 6 }) : []; })());
+  const { slug } = await params;
   const locale = await getLocale();
   const t = (ar: string) => translate(locale, ar);
-  const user = await currentUser();
+  const session = await getSession();
+  if (!session) redirect("/welcome");
+
+  // the whole screen in two round-trips: the reader and the salon first, then
+  // everything keyed on the salon, instead of seven waits in a row
+  const { user, salon, saved, loyalty, next, products: salonProducts } = await salonPageData(slug, session.userId);
   if (!user) redirect("/welcome");
-  const { slug } = await params;
-  const salon = await getSalon(slug);
-  if (!salon) notFound();
+
   const favType = salon.type === "INDIVIDUAL" ? "STYLIST" : salon.type === "SPA" ? "SPA" : "SALON";
-  const saved = user
-    ? !!(await dbc.favorite.findFirst({ where: { userId: user.id, targetType: favType, targetId: salon.id } }))
-    : false;
   // a pending or rejected stylist page is only visible to her owner and to admins
   if (salon.status !== "APPROVED" && salon.ownerId !== user.id && user.role !== "SUPER_ADMIN") notFound();
 
@@ -41,8 +40,6 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const individual = salon.type === "INDIVIDUAL";
   const accentText = sage ? "text-sagedeep" : "text-rosedeep";
   const grad = sage ? "grad-sage" : "grad-rose";
-  const loyalty = await customerLoyalty(user.id);
-  const next = await nextFreeSlot(salon.id);
   const memberSince = new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric" }).format(new Date(2025, 5, 1));
 
   return (

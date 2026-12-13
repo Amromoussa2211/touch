@@ -58,7 +58,7 @@ export default async function OwnerOrders() {
                     </Pill>
                   </div>
                   <div className="num mt-1 text-[13px] font-semibold text-muted">
-                    <ShortDate at={o.createdAt} /> · {o.customer.name} · {prettyPhone(o.phone)}
+                    <ShortDate at={o.createdAt} /> · {o.customer.name} · <span dir="ltr" className="num">{prettyPhone(o.phone)}</span>
                   </div>
                 </div>
                 <OrderStatusSelect orderId={o.id} status={o.status} />

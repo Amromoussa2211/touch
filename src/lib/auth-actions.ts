@@ -22,6 +22,9 @@ export async function requestOtp(formData: FormData) {
   if (phone.length !== 11 || !phone.startsWith("01")) {
     redirect("/login?error=phone");
   }
+  // a new login starts from nobody: an abandoned or failed attempt must never
+  // leave the previous person signed in under the next one's phone number
+  await clearSession();
   const jar = await cookies();
   jar.set(PENDING, phone, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
 

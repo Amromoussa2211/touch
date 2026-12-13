@@ -60,7 +60,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
               <div className="min-w-0">
                 <div className="num text-[13px] font-extrabold">{o.number}</div>
                 <div className="num mt-1 text-[13px] font-semibold text-white/45">
-                  <ShortDate at={o.createdAt} /> · {o.customer.name} · {prettyPhone(o.phone)}
+                  <ShortDate at={o.createdAt} /> · {o.customer.name} · <span dir="ltr" className="num">{prettyPhone(o.phone)}</span>
                 </div>
                 <div className="mt-0.5 text-[13px] font-semibold text-white/45">
                   {o.salon?.name ?? <T ar="منتج المنصة" />}

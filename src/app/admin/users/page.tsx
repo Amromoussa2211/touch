@@ -32,7 +32,7 @@ export default async function UsersPage() {
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-bold">{u.name}</div>
               <div className="num truncate text-[13px] font-semibold text-white/45">
-                {prettyPhone(u.phone)} {u.salon ? `· ${pick(locale, u.salon.name, u.salon.nameEn)}` : ""}
+                <span dir="ltr" className="num">{prettyPhone(u.phone)}</span> {u.salon ? `· ${pick(locale, u.salon.name, u.salon.nameEn)}` : ""}
               </div>
             </div>
             <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-extrabold ${ROLE[u.role].c}`}><T ar={ROLE[u.role].l} /></span>

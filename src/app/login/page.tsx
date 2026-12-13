@@ -25,7 +25,6 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
             name="phone"
             inputMode="numeric"
             autoComplete="tel"
-            defaultValue="01000000003"
             placeholder="010 2345 6789"
             className="num h-full flex-1 bg-transparent text-[16px] font-bold tracking-wide outline-none placeholder:font-semibold placeholder:text-[#C0A9AF]"
           />

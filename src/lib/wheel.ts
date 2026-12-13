@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { db } from "./db";
 
 /**
@@ -64,25 +65,49 @@ export type WheelOption = WheelSegment & { salons: number; from: number };
  * approved, visible providers behind them. If a category loses providers it drops
  * off the wheel on its own, and comes back when enough of them return.
  */
-export async function wheelOptions(): Promise<WheelOption[]> {
-  const services = await db.service.findMany({
-    where: {
-      isActive: true,
-      salon: { status: "APPROVED", hiddenFromSearch: false, isSuspended: false, country: "EG" },
-    },
-    select: { salonId: true, category: true, name: true, price: true },
-  });
+const wheelOptionsCached = unstable_cache(
+  async () => {
+    const salonWhere = { status: "APPROVED" as const, hiddenFromSearch: false, isSuspended: false, country: "EG" as const };
+    const nameTerms = WHEEL_SEGMENTS.flatMap((s) => (s.match ?? []).map((m) => m));
+    // two aggregates, no service rows: per salon+category (salon count and the
+    // cheapest price) and the handful of name-matched services the wheel names
+    const [byCat, byName] = await Promise.all([
+      db.service.groupBy({
+        by: ["salonId", "category"],
+        where: { isActive: true, salon: salonWhere },
+        _min: { price: true },
+      }),
+      nameTerms.length
+        ? db.service.findMany({
+            where: { isActive: true, salon: salonWhere, OR: nameTerms.map((m) => ({ name: { contains: m, mode: "insensitive" as const } })) },
+            select: { salonId: true, name: true, category: true, price: true },
+          })
+        : Promise.resolve([] as { salonId: string; name: string; category: string; price: number }[]),
+    ]);
 
-  const out: WheelOption[] = [];
-  for (const seg of WHEEL_SEGMENTS) {
-    const hit = services.filter((s) => matchesSegment(seg, s));
-    const salons = new Set(hit.map((s) => s.salonId)).size;
-    if (salons < MIN_PROVIDERS) continue;
-    out.push({
-      ...seg,
-      salons,
-      from: Math.min(...hit.map((s) => s.price)),
-    });
-  }
-  return out;
+    const out: WheelOption[] = [];
+    for (const seg of WHEEL_SEGMENTS) {
+      let salons = 0;
+      let from = 0;
+      if (seg.match?.length) {
+        const hit = byName.filter((s) => matchesSegment(seg, s));
+        salons = new Set(hit.map((s) => s.salonId)).size;
+        if (hit.length) from = Math.min(...hit.map((s) => s.price));
+      } else if (seg.cat) {
+        const hit = byCat.filter((c) => c.category === seg.cat);
+        salons = new Set(hit.map((c) => c.salonId)).size;
+        const mins = hit.map((c) => c._min.price).filter((p): p is number => typeof p === "number");
+        if (mins.length) from = Math.min(...mins);
+      }
+      if (salons < MIN_PROVIDERS) continue;
+      out.push({ ...seg, salons, from });
+    }
+    return out;
+  },
+  ["wheel-options"],
+  { revalidate: 120, tags: ["salons"] },
+);
+
+export async function wheelOptions(): Promise<WheelOption[]> {
+  return wheelOptionsCached();
 }

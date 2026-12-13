@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { db } from "./db";
 import { cairoParts, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
@@ -67,33 +69,47 @@ export async function isEnglish() {
   return (await getLocale()) === "en";
 }
 
+const listSalonsCached = unstable_cache(
+  async (optsKey: string) => {
+    const opts = JSON.parse(optsKey) as { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string };
+    const { q, cat, sort = "rating", take = 20, who = "all", seg } = opts;
+    // only approved pages are visible to customers: a pending or rejected stylist stays hidden
+    const where: any = { hiddenFromSearch: false, isSuspended: false, status: "APPROVED", country: opts.country ?? "EG" };
+    if (who === "individual") where.type = "INDIVIDUAL";
+    if (who === "salon") where.type = { in: ["SALON", "SPA"] };
+    const segDef = segmentByKey(seg);
+    if (segDef) where.services = { some: serviceWhere(segDef) };
+    else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
+    if (q) {
+      where.OR = [
+        { name: { contains: q, mode: "insensitive" } },
+        { nameEn: { contains: q, mode: "insensitive" } },
+        { district: { contains: q, mode: "insensitive" } },
+        { districtEn: { contains: q, mode: "insensitive" } },
+        { services: { some: { name: { contains: q, mode: "insensitive" }, isActive: true } } },
+        { services: { some: { nameEn: { contains: q, mode: "insensitive" }, isActive: true } } },
+        { tagline: { contains: q, mode: "insensitive" } },
+        { taglineEn: { contains: q, mode: "insensitive" } },
+      ];
+    }
+    const orderBy =
+      sort === "distance" ? [{ distanceKm: "asc" as const }] : sort === "price" ? [{ priceFrom: "asc" as const }] : [{ rating: "desc" as const }];
+    const rows = await db.salon.findMany({ where, orderBy, take, include: salonInclude });
+    const stats = await reviewStats(rows.map((r) => r.id));
+    return rows.map((r) => applyStats(r, stats));
+  },
+  ["list-salons"],
+  { revalidate: 60, tags: ["salons"] },
+);
+
+/**
+ * The listing is shared by every reader, so the query result is cached for a
+ * minute; only the Arabic/English swap happens per request, after the cache.
+ */
 export async function listSalons(opts: { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string } = {}) {
-  const { q, cat, sort = "rating", take = 20, who = "all", seg } = opts;
-  // only approved pages are visible to customers: a pending or rejected stylist stays hidden
-  const where: any = { hiddenFromSearch: false, isSuspended: false, status: "APPROVED", country: opts.country ?? "EG" };
-  if (who === "individual") where.type = "INDIVIDUAL";
-  if (who === "salon") where.type = { in: ["SALON", "SPA"] };
-  const segDef = segmentByKey(seg);
-  if (segDef) where.services = { some: serviceWhere(segDef) };
-  else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
-  if (q) {
-    where.OR = [
-      { name: { contains: q, mode: "insensitive" } },
-      { nameEn: { contains: q, mode: "insensitive" } },
-      { district: { contains: q, mode: "insensitive" } },
-      { districtEn: { contains: q, mode: "insensitive" } },
-      { services: { some: { name: { contains: q, mode: "insensitive" }, isActive: true } } },
-      { services: { some: { nameEn: { contains: q, mode: "insensitive" }, isActive: true } } },
-      { tagline: { contains: q, mode: "insensitive" } },
-      { taglineEn: { contains: q, mode: "insensitive" } },
-    ];
-  }
-  const orderBy =
-    sort === "distance" ? [{ distanceKm: "asc" as const }] : sort === "price" ? [{ priceFrom: "asc" as const }] : [{ rating: "desc" as const }];
   const en = await isEnglish();
-  const rows = await db.salon.findMany({ where, orderBy, take, include: salonInclude });
-  const stats = await reviewStats(rows.map((r) => r.id));
-  return rows.map((r) => localized(applyStats(r, stats), en));
+  const rows = await listSalonsCached(JSON.stringify(opts));
+  return rows.map((r) => localized(r, en));
 }
 
 /** live numbers for the signup screens: approved providers and the countries they cover */
@@ -109,20 +125,41 @@ export async function pendingStylistCount() {
   return db.salon.count({ where: { type: "INDIVIDUAL", status: "PENDING" } });
 }
 
-export async function getSalon(slug: string) {
-  const row = await db.salon.findUnique({
-    where: { slug },
-    include: {
-      ...salonInclude,
-      staff: { orderBy: { sortOrder: "asc" } },
-      offers: { where: { isActive: true }, orderBy: { sortOrder: "asc" } },
-      reviews: { orderBy: { createdAt: "desc" }, take: 6, include: { customer: true } },
-      owner: true,
-    },
-  });
+/** the include the salon screen and its cache share */
+const salonPageInclude = {
+  ...salonInclude,
+  staff: { orderBy: { sortOrder: "asc" as const } },
+  offers: { where: { isActive: true }, orderBy: { sortOrder: "asc" as const } },
+  reviews: { orderBy: { createdAt: "desc" as const }, take: 6, include: { customer: true } },
+  owner: true,
+};
+
+/** the cache stores JSON, so the two dates a salon screen can touch come back as dates */
+function reviveSalon<T>(row: T): T {
   if (!row) return row;
-  const stats = await reviewStats([row.id]);
-  return localized(applyStats(row, stats), await isEnglish());
+  const any = row as any;
+  return {
+    ...any,
+    createdAt: any.createdAt ? new Date(any.createdAt) : any.createdAt,
+    reviews: any.reviews?.map((r: any) => ({ ...r, createdAt: r.createdAt ? new Date(r.createdAt) : r.createdAt })),
+  } as T;
+}
+
+const salonBySlugCached = unstable_cache(
+  async (slug: string) => {
+    const row = await db.salon.findUnique({ where: { slug }, include: salonPageInclude });
+    if (!row) return null;
+    const stats = await reviewStats([row.id]);
+    return applyStats(row, stats);
+  },
+  ["salon-by-slug"],
+  { revalidate: 60, tags: ["salons"] },
+);
+
+export async function getSalon(slug: string) {
+  const row = reviveSalon(await salonBySlugCached(slug));
+  if (!row) return row;
+  return localized(row, await isEnglish());
 }
 
 export function dayWindow(date = new Date(), tz = "Africa/Cairo") {
@@ -149,14 +186,9 @@ export async function customerLoyalty(userId: string) {
   return db.loyaltyCard.findFirst({ where: { customerId: userId }, include: { salon: true }, orderBy: { lastStampAt: "desc" } });
 }
 
-export async function nextFreeSlot(salonId: string) {
-  const now = new Date();
-  const booked = await db.booking.findMany({
-    where: { salonId, startsAt: { gte: now }, status: { in: ["PENDING", "CONFIRMED"] } },
-    select: { startsAt: true },
-  });
-  const taken = new Set(booked.map((b) => b.startsAt.toISOString()));
-  const service = await db.service.findFirst({ where: { salonId }, orderBy: { sortOrder: "asc" } });
+/** the slot rule, pure so a batched caller can reuse it without another query */
+export function pickNextSlot(booked: Date[], service: any, now = new Date()) {
+  const taken = new Set(booked.map((d) => d.toISOString()));
   for (let d = 0; d < 5; d++) {
     for (const h of [11, 12, 14, 16, 18, 19]) {
       const slot = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, h, 0, 0);
@@ -165,6 +197,58 @@ export async function nextFreeSlot(salonId: string) {
     }
   }
   return { slot: null, service };
+}
+
+export async function nextFreeSlot(salonId: string) {
+  const now = new Date();
+  const booked = await db.booking.findMany({
+    where: { salonId, startsAt: { gte: now }, status: { in: ["PENDING", "CONFIRMED"] } },
+    select: { startsAt: true },
+  });
+  const service = await db.service.findFirst({ where: { salonId }, orderBy: { sortOrder: "asc" } });
+  return pickNextSlot(booked.map((b) => b.startsAt), service, now);
+}
+
+/**
+ * Everything the salon screen renders, in two round-trips instead of seven: one
+ * batch for the reader and the salon row, one for everything keyed on the salon
+ * (live review stats, her favourite, the loyalty card, the next free slot, the
+ * shop strip). The per-user rows stay out of the data cache on purpose.
+ */
+export async function salonPageData(slug: string, userId: string | null) {
+  const noUser = userId ?? "__none__";
+  const [user, row] = await db.$transaction([
+    db.user.findUnique({ where: { id: noUser }, include: { salon: true } }),
+    db.salon.findUnique({ where: { slug }, include: salonPageInclude }),
+  ]);
+  // a slug that does not exist is a 404, so this path never returns a half-built object
+  if (!row) notFound();
+
+  const favType = row.type === "INDIVIDUAL" ? "STYLIST" : row.type === "SPA" ? "SPA" : "SALON";
+  const now = new Date();
+  // each query is built on its own line so Prisma keeps its argument types, then
+  // the batch sends them together as one round-trip
+  const statsQ = db.review.groupBy({ by: ["salonId"], where: { salonId: row.id }, _count: { _all: true }, _avg: { rating: true } });
+  const favoriteQ = db.favorite.findFirst({ where: { userId: noUser, targetType: favType, targetId: row.id }, select: { id: true } });
+  const loyaltyQ = db.loyaltyCard.findFirst({ where: { customerId: noUser }, include: { salon: true }, orderBy: { lastStampAt: "desc" } });
+  const bookedQ = db.booking.findMany({
+    where: { salonId: row.id, startsAt: { gte: now }, status: { in: ["PENDING", "CONFIRMED"] } },
+    select: { startsAt: true },
+  });
+  const serviceQ = db.service.findFirst({ where: { salonId: row.id }, orderBy: { sortOrder: "asc" } });
+  const productsQ = db.product.findMany({ where: { salonId: row.id, isActive: true }, orderBy: [{ sortOrder: "asc" }], take: 6 });
+  const [stats, favorite, loyalty, booked, firstService, products] = await db.$transaction([statsQ, favoriteQ, loyaltyQ, bookedQ, serviceQ, productsQ]);
+
+  const statMap = new Map(stats.map((s) => [s.salonId, { rating: s._avg.rating ?? 0, reviewCount: s._count._all }]));
+  const salon = localized(applyStats(row, statMap), await isEnglish());
+  return {
+    user,
+    salon,
+    saved: !!favorite,
+    loyalty,
+    next: pickNextSlot(booked.map((b) => b.startsAt), firstService, now),
+    products,
+  };
 }
 
 /* ---------------- owner ---------------- */
