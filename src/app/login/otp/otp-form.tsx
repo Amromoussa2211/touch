@@ -62,10 +62,10 @@ export function OtpForm({ demoCode, minutes, pretty }: { demoCode: string | null
         <div className="rounded-2xl border border-[#E7D2A8] bg-ambersoft px-3 py-2 text-center">
           <div className="text-[13px] font-extrabold text-warn"><T ar="كود ديمو · مفيش واتساب مربوط لسه" /></div>
           <div className="num mt-0.5 font-kufi text-[20px] font-bold tracking-[6px] text-ink">{demoCode}</div>
-          <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="صالح" /> <span className="num">{minutes}</span> <T ar="دقايق · بيتغير مع كل طلب" /></div>
+          <div className="mt-0.5 text-[13px] font-semibold text-soft"><T ar="صالح" /> <span className="num">{minutes}</span> <T ar="دقايق · بيتغير مع كل طلب" /></div>
         </div>
       ) : null}
-      <div className="text-center text-[13px] font-semibold text-muted">
+      <div className="text-center text-[13px] font-semibold text-soft">
         {left > 0 ? (
           <span><T ar="لو ماجالكش، تقدري تبعتي تاني بعد" /> <span className="num font-bold text-ink">0:{String(left).padStart(2, "0")}</span></span>
         ) : (
@@ -73,9 +73,9 @@ export function OtpForm({ demoCode, minutes, pretty }: { demoCode: string | null
         )}
       </div>
 
-      <div className="rounded-3xl border border-line bg-white/60 px-[clamp(14px,2vh,22px)] py-[clamp(12px,2.2vh,24px)] text-center">
+      <div className="rounded-3xl border border-line bg-card2 px-[clamp(14px,2vh,22px)] py-[clamp(12px,2.2vh,24px)] text-center">
         <div className="font-kufi text-[13px] font-bold text-ink"><T ar="ما وصلكش الكود؟" /></div>
-        <div className="mt-[clamp(4px,1vh,10px)] text-[13px] font-semibold leading-6 text-muted"><T ar="استني لحظة وجربي تاني، أو ارجعي خطوة لتعديل الرقم. الكود بيوصل على واتساب في ثواني." /></div>
+        <div className="mt-[clamp(4px,1vh,10px)] text-[13px] font-semibold leading-6 text-soft"><T ar="استني لحظة وجربي تاني، أو ارجعي خطوة لتعديل الرقم. الكود بيوصل على واتساب في ثواني." /></div>
       </div>
 
       <div className="relative min-h-[56px] flex-1 overflow-hidden rounded-3xl max-h-[34vh]">
@@ -89,7 +89,11 @@ export function OtpForm({ demoCode, minutes, pretty }: { demoCode: string | null
       <button
         type="submit"
         disabled={!filled}
-        className="grad-rose flex h-[clamp(50px,6vh,58px)] w-full items-center justify-center rounded-2xl font-kufi text-[14.5px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)] disabled:opacity-40"
+        className={`flex h-[clamp(50px,6vh,58px)] w-full items-center justify-center rounded-2xl font-kufi text-[14.5px] font-bold ${
+          filled
+            ? "grad-rose text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]"
+            : "border border-line bg-card2 text-soft"
+        }`}
       > <T ar="تأكيد" /> </button>
     </form>
   );

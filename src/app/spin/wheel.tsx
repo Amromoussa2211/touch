@@ -75,17 +75,21 @@ export function SpinWheel({ segments }: { segments: WheelOption[] }) {
 
   const labels = useMemo(
     () =>
-      segments.map((s, i) => {
+      segments.flatMap((s, i) => {
         const mid = (i + 0.5) * step;
         const rad = ((mid - 90) * Math.PI) / 180;
         const lx = CX + R * 0.62 * Math.cos(rad);
         const ly = CY + R * 0.62 * Math.sin(rad);
         const lines = locale === "en" ? s.enLines : s.arLines;
-        return (
+        // One <text> per line, never a <tspan>, and no letter-spacing: WebKit lays
+        // SVG text out glyph by glyph when letter-spacing is non-zero (and mangles
+        // nested tspans too), which drops bidi reordering and Arabic shaping
+        // (webkit.org/b/275313), so "مكياج" came out as reversed, unjoined letters.
+        return lines.map((line, idx) => (
           <text
-            key={s.key}
+            key={`${s.key}-${idx}`}
             x={lx}
-            y={ly}
+            y={ly + (idx - (lines.length - 1) / 2) * 14}
             textAnchor="middle"
             dominantBaseline="middle"
             fill="#FFFFFF"
@@ -93,20 +97,15 @@ export function SpinWheel({ segments }: { segments: WheelOption[] }) {
             fontWeight={700}
             style={{
               fontFamily: "var(--font-kufi)",
-              letterSpacing: "0.2px",
               transform: `rotate(${-rotation}deg)`,
               transformBox: "view-box",
               transformOrigin: `${lx.toFixed(2)}px ${ly.toFixed(2)}px`,
               transition: `transform ${duration}ms cubic-bezier(.14,.72,.06,1)`,
             }}
           >
-            {lines.map((line, idx) => (
-              <tspan key={idx} x={lx} y={ly + (idx - (lines.length - 1) / 2) * 14}>
-                {line}
-              </tspan>
-            ))}
+            {line}
           </text>
-        );
+        ));
       }),
     [segments, step, locale, rotation, duration],
   );
