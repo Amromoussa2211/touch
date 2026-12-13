@@ -8,8 +8,16 @@ import { NextResponse, type NextRequest } from "next/server";
 const PASSWORD = process.env.DEMO_GATE_PASSWORD;
 const USER = process.env.DEMO_GATE_USER ?? "touch";
 
+/**
+ * The one public door: the marketing page and the files it needs to render.
+ * Everything else still asks for the password.
+ */
+const OPEN = ["/landing", "/fonts", "/icons", "/manifest.webmanifest"];
+
 export function middleware(req: NextRequest) {
   if (!PASSWORD) return NextResponse.next();
+  const { pathname } = req.nextUrl;
+  if (OPEN.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
   const header = req.headers.get("authorization") ?? "";
   if (header.startsWith("Basic ")) {
     const decoded = atob(header.slice(6));

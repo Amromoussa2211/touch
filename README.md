@@ -19,13 +19,17 @@ message with the booking ready to send. The provider confirms or declines, marks
 or a no-show, records the payment and keeps a file on the customer. The platform admin manages
 providers, subscriptions, invoices, the commission ledger and users.
 
+There is also a spin-the-wheel screen (`/spin`): the customer spins a wheel whose segments are the
+service categories that exist in the catalogue right now, and Continue opens that category in the
+normal search listing. It is a way in, not an offer: no discounts, no codes, nothing that expires.
+
 **The customer pays the provider in full, on site.** Touch never takes or holds customer money.
 
 ## Roles
 
 | Role | Routes | What they do |
 |---|---|---|
-| Customer | `/`, `/search`, `/map`, `/salon/[slug]`, `/bookings`, `/favorites`, `/reviews`, `/account`, `/shop`, `/cart`, `/checkout`, `/orders` | Sign up with a phone number and a login code, find a provider, book, cancel up to two hours before, collect loyalty stamps, buy products, write a review after a completed visit |
+| Customer | `/`, `/spin`, `/search`, `/map`, `/salon/[slug]`, `/bookings`, `/favorites`, `/reviews`, `/account`, `/shop`, `/cart`, `/checkout`, `/orders` | Sign up with a phone number and a login code, find a provider, book, cancel up to two hours before, collect loyalty stamps, buy products, write a review after a completed visit |
 | Provider (salon, spa or independent stylist) | `/owner`, `/owner/card`, `/owner/customers`, `/owner/offers`, `/owner/products`, `/owner/orders`, `/owner/subscription` | Today / upcoming / done, new requests, attendance, cash and card payments with a WhatsApp receipt, the salon card, services, offers, team, products, customer notes, subscription and invoices |
 | Platform admin | `/admin`, `/admin/salons`, `/admin/users`, `/admin/requests`, `/admin/commissions`, `/admin/invoices`, `/admin/revenue`, `/admin/products`, `/admin/orders`, `/admin/model` | Providers and subscribers, stylist requests, subscription state, suspension, invoices, commission ledger, revenue, products and orders, users and roles |
 | Public | `/landing`, `/join`, `/welcome` | Marketing page, provider sign-up, onboarding |

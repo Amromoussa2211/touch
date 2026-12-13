@@ -7,7 +7,8 @@ import { Pill } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
 import { prettyPhone, shortDate, clock } from "@/lib/format";
 import { IconChevron, IconCheck, IconStamp, IconWhatsApp } from "@/components/icons";
-import { DEMO_SUPPORT_INTL } from "@/lib/whatsapp";
+import { supportLink } from "@/lib/whatsapp";
+import { translate } from "@/lib/i18n";
 import { T } from "@/components/t";
 import { getLocale } from "@/lib/locale";
 import { Avatar } from "@/components/avatar";
@@ -19,6 +20,7 @@ export default async function Account() {
   const locale = await getLocale();
   const user = await currentUser();
   if (!user) redirect("/welcome");
+  const supportHref = supportLink(translate(locale, "مساء الخير، محتاجة مساعدة في تطبيق Touch"));
   const favCount = await db.favorite.count({ where: { userId: user.id } });
   const [bookings, loyalty, pending] = await Promise.all([
     customerBookings(user.id),
@@ -118,7 +120,7 @@ export default async function Account() {
           { t: "حجوزاتي", s: <><span className="num">{bookings.length}</span> {locale === "en" ? (bookings.length === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
           { t: "المفضلة", s: <><span className="num">{favCount}</span> {locale === "en" ? (favCount === 1 ? "saved item" : "saved items") : <T ar="عنصر محفوظ" />}</>, href: "/favorites" },
           { t: "تقييماتي", s: <T ar="اللي كتبتيه بعد زياراتك" />, href: "/reviews" },
-          { t: "المساعدة والدعم", s: <T ar="واتساب" />, href: `https://wa.me/${DEMO_SUPPORT_INTL}` },
+          { t: "المساعدة والدعم", s: <T ar="واتساب" />, href: supportHref },
         ].map((r) => (
           <Link key={r.t} href={r.href} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-0">
             <div>
@@ -131,7 +133,7 @@ export default async function Account() {
       </div>
 
       <div className="mx-[22px] mt-3 flex gap-2">
-        <a href={`https://wa.me/${DEMO_SUPPORT_INTL}`} target="_blank" rel="noreferrer" className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white">
+        <a href={supportHref} target="_blank" rel="noreferrer" className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white">
           <IconWhatsApp size={14} /> <T ar="كلمي الدعم" /> </a>
         <form action={logout} className="flex-1">
           <button className="h-11 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-soft"><T ar="خروج" /></button>

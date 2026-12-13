@@ -32,8 +32,22 @@ export function bookingMessage(b: BookingMessageInput): string {
 /** the demo's own number block: 0100 000 0xxx locally, 2010 0000 xxxx in international form */
 const DEMO_EG_INTL = /^20100000\d{4}$/;
 
-/** the one number the demo falls back to: the support line, inside the demo block */
-export const DEMO_SUPPORT_INTL = "201000000099";
+/**
+ * The support line, in international form. It is not stored in the repo: the
+ * deploy sets SUPPORT_WHATSAPP. Every outbound number resolves to it, so one
+ * variable moves the whole demo onto the right phone.
+ *
+ * If the variable is missing the app falls back to the fake demo line rather
+ * than emitting an empty wa.me link; it never falls back to a real number.
+ */
+const SUPPORT_FROM_ENV = (process.env.SUPPORT_WHATSAPP ?? "").replace(/\D/g, "");
+const DEMO_FALLBACK_INTL = "201000000099";
+export const SUPPORT_INTL = SUPPORT_FROM_ENV || DEMO_FALLBACK_INTL;
+
+/** a WhatsApp link to the support line, with the reader's own first line already in the box */
+export function supportLink(text: string): string {
+  return `https://wa.me/${SUPPORT_INTL}?text=${encodeURIComponent(text)}`;
+}
 
 /**
  * The number in international form, country code kept.
@@ -55,10 +69,16 @@ export function isDemoNumber(intl: string): boolean {
   return DEMO_EG_INTL.test(intl);
 }
 
-/** the number a link may actually point at: the row's number when it is demo, support otherwise */
-export function demoNumber(phone: string): string {
-  const intl = toIntlDigits(phone);
-  return isDemoNumber(intl) ? intl : DEMO_SUPPORT_INTL;
+/**
+ * The number an outbound link opens.
+ *
+ * This is the demo build, so every row resolves to the support line: a tap on a
+ * salon's WhatsApp, a stylist's dial button, a booking confirmation, an owner's
+ * message to a customer or the help screen all reach Amr, and no other number is
+ * ever opened. One rule here covers every screen that links out.
+ */
+export function demoNumber(_phone: string): string {
+  return SUPPORT_INTL;
 }
 
 /** deep link the app opens; never emits a number outside the demo block */

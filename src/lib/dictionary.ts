@@ -171,6 +171,7 @@ export const EN: Record<string, string> = {
   "كاش في الصالون": "Cash in the salon",
   "كل الصالونات": "All salons",
   "كلمي الدعم": "Message support",
+  "مساء الخير، محتاجة مساعدة في تطبيق Touch": "Hi, I need help with the Touch app",
   "كم": "km",
   "كمّلي": "Continue",
   "كود الديف:": "Dev code:",
@@ -737,4 +738,25 @@ export const EN: Record<string, string> = {
 
   // popular searches
 
+
+  // spin the wheel
+  "عجلة لمسة": "Touch wheel",
+  "شوفي مودك إيه النهاردة": "See what your mood is today",
+  "مش عارفة تختاري؟": "Can't decide?",
+  "مش عارفة تختاري؟ سيبها على العجلة": "Can't decide? Let the wheel pick",
+  "لفّي عجلة لمسة وهي تختارلك خدمة": "Spin the Touch wheel and it picks a service for you",
+  "لفّي": "Spin",
+  "لفّي العجلة": "Spin the wheel",
+  "بتلف…": "Spinning…",
+  "طلعلك": "It landed on",
+  "صالون وسبا بيقدموها": "salons and spas offer it",
+  "شوفي الخدمات والصالونات": "See the services and salons",
+  "لفّي تاني": "Spin again",
+  "العجلة بتختار من الخدمات المتاحة عندنا دلوقتي": "The wheel picks from the services we have right now",
+  "مفيش خصومات ولا أكواد ولا جايزة، اختيار بس": "No discounts, no codes, no prize. Just a pick.",
+  "لسه مفيش خدمات كفاية للعجلة": "There aren't enough services for the wheel yet",
+  "ضوافر": "Nails",
+  "حمام كريم": "Cream bath",
+  "مساج": "Massage",
+  "بشرة": "Skin",
 };
