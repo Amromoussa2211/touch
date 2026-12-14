@@ -7,6 +7,7 @@ import { currentUser } from "./session";
 import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
 import { notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
 import { asLocalPhone, validateSalon } from "./admin-validate";
+import { isTeamPhoto } from "./photos";
 import type { FormState } from "./admin-crud";
 
 const EG_PHONE = /^01[0125]\d{8}$/;
@@ -115,6 +116,11 @@ export async function recordPayment(formData: FormData) {
 
   const booking = await db.booking.findUnique({ where: { id }, include: { service: true } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // recording the payment also records attendance, the stamp and the commission, so it waits
+  // for the appointment like attendance does: money is taken in the salon at the visit
+  if (booking.startsAt.getTime() > Date.now()) {
+    redirect(`/owner/customers/${booking.customerId}/pay?booking=${booking.id}&error=early`);
+  }
 
   const [existing, card] = await Promise.all([
     db.payment.findUnique({ where: { bookingId: id } }),
@@ -242,8 +248,12 @@ export async function addTeamMember(_prev: FormState, fd: FormData): Promise<For
   // page of her own stays the gated join flow, which never runs from here
   const user = existing ?? (await db.user.create({ data: { phone, name, role: "CUSTOMER" } }));
   const count = await db.staffMember.count({ where: { salonId: salon.id } });
+  // her photo, when she gave one: an upload this app stored, or one of the presets. Never a
+  // link from somewhere else.
+  const pickedPhoto = String(fd.get("photo") ?? "").trim();
+  const photo = pickedPhoto && (storedImage(pickedPhoto) || isTeamPhoto(pickedPhoto)) ? pickedPhoto : null;
   await db.staffMember.create({
-    data: { salonId: salon.id, userId: user.id, name, title: "عضوة فريق", sortOrder: count + 1 },
+    data: { salonId: salon.id, userId: user.id, name, title: "عضوة فريق", photo, sortOrder: count + 1 },
   });
   revalidatePath("/owner/card");
   revalidatePath(`/salon/${salon.slug}`);
@@ -251,8 +261,7 @@ export async function addTeamMember(_prev: FormState, fd: FormData): Promise<For
   return { ok: true };
 }
 
-/** switch a team member off: she leaves the bookable team, and her login with it */
-export async function setTeamMemberActive(fd: FormData) {
+/** switch a team member off: she leaves the bookable team, and her login with it */export async function setTeamMemberActive(fd: FormData) {
   const salon = await ownedSalon();
   const id = String(fd.get("id") ?? "");
   const active = String(fd.get("active") ?? "") === "1";
@@ -268,6 +277,21 @@ export async function setTeamMemberActive(fd: FormData) {
   revalidatePath(`/salon/${salon.slug}`);
   revalidatePath("/search");
   redirect(`/owner/card?done=${active ? "member-on" : "member-off"}`);
+}
+
+/** her photo, set or changed straight from her row */
+export async function setTeamMemberPhoto(fd: FormData) {
+  const salon = await ownedSalon();
+  const id = String(fd.get("id") ?? "");
+  const member = await db.staffMember.findUnique({ where: { id } });
+  // an owner only ever touches her own team
+  if (!member || member.salonId !== salon.id) redirect("/owner/card");
+  const picked = String(fd.get("photo") ?? "").trim();
+  const photo = picked && (storedImage(picked) || isTeamPhoto(picked)) ? picked : null;
+  await db.staffMember.update({ where: { id }, data: { photo } });
+  revalidatePath("/owner/card");
+  revalidatePath(`/salon/${salon.slug}`);
+  redirect("/owner/card?done=member-photo");
 }
 
 /** a cover is one of the stock photos the admin form offers, or a file this app stored */
