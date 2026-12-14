@@ -205,9 +205,8 @@ async function main() {
       tiktok: null,
       xHandle: null,
       facebook: null,
-      sourceUrl: row.source_url,
-      verifiedOn: row.verified_on,
-      importedAt: new Date(),
+      // sourceUrl and verifiedOn are not columns on Salon; they stay in the manifest file,
+      // which records both for every row
     };
 
     const services = SERVICES.slice(0, 3).map((s) => ({
