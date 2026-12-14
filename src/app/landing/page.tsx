@@ -61,6 +61,8 @@ export default async function LandingPage() {
   let rating = 4.8;
   let salon: CardSalon = SAMPLE;
   let samples: { name: string; area: string; from: number }[] = [];
+  // the map wants every seeded provider that carries coordinates
+  let pins: { slug: string; name: string; lat: number; lng: number; rating: number; area: string; country: string; price: string }[] = [];
 
   try {
     const [stats, agg] = await Promise.all([
@@ -81,6 +83,24 @@ export default async function LandingPage() {
       take: 12,
       select: { ...CARD_SELECT, priceFrom: true, area: true, city: true },
     });
+    const located = await db.salon.findMany({
+      where: { status: "APPROVED", hiddenFromSearch: false, isSuspended: false },
+      select: { slug: true, name: true, lat: true, lng: true, rating: true, district: true, area: true, country: true, priceFrom: true, currency: true },
+      take: 400,
+    });
+    pins = located
+      .filter((s) => s.lat != null && s.lng != null)
+      .map((s) => ({
+        slug: s.slug,
+        name: s.name,
+        lat: s.lat as number,
+        lng: s.lng as number,
+        rating: s.rating,
+        area: s.area ?? s.district ?? "",
+        country: s.country,
+        price: `${Math.round(s.priceFrom / 100)} ${s.currency}`,
+      }));
+
     if (rows.length) {
       const full = rows.find((r) => r.services.length > 0 && r.offers.length > 0) ?? rows[0];
       salon = full;
@@ -94,10 +114,12 @@ export default async function LandingPage() {
     // no database on this machine: the page still renders with the labelled sample above
   }
 
+
   return (
     <Landing
       salon={salon}
       samples={samples}
+      pins={pins}
       providers={providers}
       countries={countries}
       rating={rating}
