@@ -59,19 +59,46 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
           <IconBack size={15} />
         </Link>
       </div>
-      <div className="relative h-[210px] overflow-hidden">
-        <PhotoHero
-          src={salon.coverPhoto}
-          photos={[salon.coverPhoto, ...salon.photos.filter((x) => x !== salon.coverPhoto)]}
-          className="h-[210px]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />
+      <div className="relative h-[186px] overflow-hidden">
+        {salon.coverPhoto ? (
+          <>
+            <PhotoHero
+              src={salon.coverPhoto}
+              photos={[salon.coverPhoto, ...salon.photos.filter((x) => x !== salon.coverPhoto)]}
+              className="h-[186px]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />
+          </>
+        ) : (
+          // no photo published: the cover is drawn, not left as an empty gradient - the
+          // category, the initial and the name, in the brand's own colours
+          <div className={`relative h-[186px] ${grad}`}>
+            <span className="absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10" />
+            <span className="absolute -left-8 bottom-0 h-28 w-28 rounded-full bg-white/10" />
+            <div className="absolute inset-0 flex flex-col justify-between p-4">
+              <span className="w-fit rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-bold text-white backdrop-blur">
+                {individual ? <T ar="كوافيرة مستقلة" /> : sage ? <T ar="سبا نسائي" /> : <T ar="صالون نسائي" />}
+              </span>
+              <div className="flex items-end gap-3">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/25 font-kufi text-[24px] font-bold text-white backdrop-blur">
+                  {salon.logoLetter}
+                </span>
+                <span className="min-w-0 flex-1 pb-1 font-kufi text-[15px] font-bold text-white" dir="auto" style={{ overflowWrap: "anywhere" }}>
+                  {salon.name}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="absolute right-16 top-4">
           <FavoriteButton targetType={favType} targetId={salon.id} saved={saved} />
         </div>
-        <span className="absolute left-4 top-4 rounded-full bg-white/90 px-2 py-1 text-[13px] font-bold text-ink2">
-          <span className="num">{photoCount}</span> {locale === "en" ? (photoCount === 1 ? "photo" : "photos") : <T ar="صورة" />} </span>
+        {photoCount > 0 ? (
+          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-2 py-1 text-[13px] font-bold text-ink2">
+            <span className="num">{photoCount}</span> {locale === "en" ? (photoCount === 1 ? "photo" : "photos") : <T ar="صورة" />}{" "}
+          </span>
+        ) : null}
       </div>
 
       <SalonFlipCard
