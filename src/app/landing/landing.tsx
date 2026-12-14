@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { SalonFlipCard } from "@/components/salon-flip-card";
 import { SalonCardBack, SalonCardFront, type CardSalon } from "@/components/salon-card-faces";
 import { useLocale } from "@/components/t";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   IconCalendar, IconCard, IconCash, IconChart, IconCheck, IconClock, IconFlip,
-  IconHeart, IconPin, IconSearch, IconStamp, IconStar, IconStore, IconUsers, IconWhatsApp,
+  IconClose, IconHeart, IconPin, IconSearch, IconStamp, IconStar, IconStore, IconUsers, IconWhatsApp,
 } from "@/components/icons";
 import { QR_SVG, WHATSAPP_DEMO } from "./qr";
 import "./landing.css";
@@ -46,7 +47,13 @@ function useReveal() {
       { threshold: 0.16, rootMargin: "0px 0px -6% 0px" },
     );
     items.forEach((i) => io.observe(i));
-    return () => io.disconnect();
+    // and a timer puts everything back after two seconds whatever happens: a browser that
+    // never calls the observer must not leave the page half invisible
+    const safety = window.setTimeout(() => items.forEach((i) => i.classList.add("in")), 2200);
+    return () => {
+      io.disconnect();
+      window.clearTimeout(safety);
+    };
   }, []);
   return root;
 }
@@ -126,6 +133,20 @@ function Stat({ target, decimals = 0, suffix = "", label }: { target: number; de
   );
 }
 
+
+/** what each feature card opens: the real flow, not a teaser line */
+const SHEETS: Record<string, { title: string; lead: string; rows: [string, string][] }> = {
+  offers: { title: "العروض والخصومات", lead: "الصالون بتحط العرض من لوحة التحكم، وبيظهر على ظهر البطاقة وعلى شاشة الصالون، والعميلة بتشوفه قبل ما تحجز.", rows: [["بيظهر فين", "ظهر البطاقة + الصفحة + البحث"], ["مين بيكتبه", "صاحبة الصالون، وبتقدر تخفيه"], ["البادج", "نسبة أو كلمة: «-20%» أو «باقة»"]] },
+  calendar: { title: "مفيش تعارض في المواعيد", lead: "المواعيد الفاضية بس هي اللي بتتعرض. الميعاد المحجوز بيتشال من القايمة في نفس اللحظة، فمستحيل يتحجز مرتين.", rows: [["الميعاد", "بيتقفل لحظة الحجز، وبيتفتح لو اتلغي"], ["المدة", "بتتحسب من الخدمة، فالمواعيد بعدها بتتزحزح"], ["الكوافيرة", "كل واحدة ليها مواعيدها"]] },
+  whatsapp: { title: "التأكيد على واتساب", lead: "رسالة واحدة بتوصل للصالون فيها الخدمة والميعاد والكوافيرة، وردّ الصالون بيرجع للعميلة على نفس المحادثة.", rows: [["للصالون", "الاسم، الخدمة، الميعاد، الملاحظات"], ["للعميلة", "تأكيد أو اعتذار، وتذكير قبل الميعاد"], ["بعد الزيارة", "شكر وتقييم، والأختام بتتحدّث"]] },
+  pay: { title: "الدفع في المكان", lead: "مفيش دفع أونلاين ومفيش رسوم حجز على العميلة: بتدفعي في الصالون كاش أو كارت، والصالون بيسجل الدفعة.", rows: [["كاش", "من غير أي عمولة"], ["كارت", "1% على الصالون بس"], ["الإيصال", "بيتبعت على واتساب بعد التسجيل"]] },
+  stamps: { title: "كارت الأختام والمكافآت", lead: "كل زيارة ختم. لما الكارت يكمل، العميلة بتاخد الخدمة ببلاش، والصالون بيشوف مين قربت تكمّل.", rows: [["عدد الأختام", "10 أختام للكارت"], ["المكافأة", "خدمة ببلاش عند الاكتمال"], ["العداد", "ظاهر للعميلة وللصالون"]] },
+  wheel: { title: "عجلة الحظ", lead: "للعميلة اللي مش عارفة تختار: العجلة بتلف وبتوقف على خدمة أو عرض من خدمات الصالون نفسها.", rows: [["بتختار من إيه", "خدمات الصالون وعروضه"], ["بعد اللفة", "بتفتح الحجز على الخدمة"], ["الفايدة", "بتعرّفها خدمات مش بتطلبها"]] },
+  catalogue: { title: "كتالوج الخدمات بأسعارها", lead: "كل خدمة ليها سعر ومدة ومكان. العميلة بتشوف السعر النهائي قبل الحجز، والصالون بيعدّل من لوحته.", rows: [["السعر", "بالعملة المحلية للبلد"], ["المدة", "بتحدد المواعيد بعدها"], ["المكان", "في الصالون أو عند العميلة"]] },
+  search: { title: "البحث والترند", lead: "بحث بالخدمة أو باسم الصالون، وقايمة بأكتر الخدمات طلبًا حواليك، ومفضلة بترجع لها في أي وقت.", rows: [["البحث", "بالخدمة أو الاسم أو الحي"], ["الترند", "أكتر الخدمات طلبًا في منطقتك"], ["المفضلة", "المحفوظات في مكان واحد"]] },
+  dashboard: { title: "لوحة التحكم والتقارير", lead: "حجوزات اليوم، الإيراد، العمولات، والفريق — كله في شاشة واحدة لصاحبة الصالون، والأدمن بيشوف المنصة كلها.", rows: [["حجوزات اليوم", "قبول أو اعتذار بضغطة"], ["الإيراد", "كاش وكارت، والعمولة محسوبة"], ["الفريق", "كل كوافيرة وحجوزاتها"]] },
+};
+
 function Tick({ children }: { children: ReactNode }) {
   return (
     <div>
@@ -140,6 +161,8 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
   const root = useReveal();
   useParallax(root);
   const [tight, setTight] = useState(false);
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [spinning, setSpinning] = useState(false);
 
   useEffect(() => {
     const on = () => setTight(window.scrollY > 10);
@@ -165,9 +188,12 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
             <a href="#features">المميزات</a>
             <a href="#numbers">الأرقام</a>
           </nav>
-          <a className="btn btn-main" href={WHATSAPP_DEMO} target="_blank" rel="noreferrer" style={{ height: 44, padding: "0 18px", fontSize: 13.5 }}>
-            <IconWhatsApp size={15} /> احجز ديمو
-          </a>
+          <div className="flex items-center gap-2">
+            <ThemeToggle compact />
+            <a className="btn btn-main" href={WHATSAPP_DEMO} target="_blank" rel="noreferrer" style={{ height: 44, padding: "0 18px", fontSize: 13.5 }}>
+              <IconWhatsApp size={15} /> احجز ديمو
+            </a>
+          </div>
         </div>
       </header>
 
@@ -237,7 +263,11 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
             <div className="lp-float b">
               <div className="k">كارت الأختام</div>
               <div className="v">7 من 10</div>
-              <div className="lp-stamps"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
+              <div className="lp-stamps">
+                {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+                  <i key={i} style={{ animationDelay: i * 0.42 + "s" }} />
+                ))}
+              </div>
             </div>
             <div className="lp-float c">
               <div className="k">تقييم الصالون</div>
@@ -285,10 +315,23 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
               <h3>ابحثي على الخريطة</h3>
               <p>صالونات وكوافيرات حواليك بمسافة حقيقية، وتقييمات، وأسعار مكتوبة مش «على حسب».</p>
               <div className="lp-art">
-                <div className="lp-map">
-                  <span className="lp-pin p1" />
-                  <span className="lp-pin p2" />
-                  <span className="lp-pin p3" />
+                <div className="lp-mapart">
+                  <svg viewBox="0 0 300 134" preserveAspectRatio="none" aria-hidden>
+                    <rect className="water" x="212" y="0" width="88" height="134" />
+                    <rect className="block" x="14" y="16" width="58" height="40" rx="6" />
+                    <rect className="block" x="88" y="10" width="66" height="30" rx="6" />
+                    <rect className="block" x="14" y="76" width="70" height="42" rx="6" />
+                    <rect className="block" x="104" y="60" width="54" height="58" rx="6" />
+                    <rect className="block" x="176" y="24" width="26" height="40" rx="5" />
+                    <path className="street" d="M0 64 H300" />
+                    <path className="street main" d="M96 0 V134" />
+                    <path className="street" d="M0 108 H300" />
+                    <path className="street" d="M176 0 V134" />
+                    <path className="route" d="M40 118 L96 118 L96 64 L196 64 L196 34" />
+                    <g className="pin"><circle className="halo" cx="40" cy="118" r="7" /><circle className="core" cx="40" cy="118" r="3.6" /></g>
+                    <g className="pin"><circle className="halo" cx="96" cy="64" r="7" style={{ animationDelay: "0.6s" }} /><circle className="core" cx="96" cy="64" r="3.6" /></g>
+                    <g className="pin"><circle className="halo" cx="196" cy="34" r="7" style={{ animationDelay: "1.2s" }} /><circle className="core" cx="196" cy="34" r="3.6" /></g>
+                  </svg>
                 </div>
               </div>
             </div>
@@ -371,6 +414,37 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
         </div>
       </section>
 
+      {/* ---------------- the marketplace is more than salons ---------------- */}
+      <section className="lp-sec" id="more" style={{ paddingTop: 10 }}>
+        <div className="lp-wrap">
+          <div className="lp-sec-head" data-rv>
+            <span className="eyebrow"><IconStore size={12} /> أكتر من صالون</span>
+            <h2>كوافيرات البيت، وسبا، ومتجر منتجات</h2>
+            <p>لمسة مش صالونات وبس: كوافيرة تيجي لك البيت، سبا نسائي، ومنتجات العناية في متجر جوه التطبيق.</p>
+          </div>
+          <div className="lp-cats">
+            <div className="lp-cat" data-rv>
+              <span className="badge"><IconPin size={12} /> كوافيرة حرة</span>
+              <h3>بتيجي لك البيت</h3>
+              <p>كوافيرة مستقلة، من غير اشتراك شهري، بتحدد أسعارها ومواعيدها، وبتستقبل الحجز عندها أو في بيتك.</p>
+              <div className="art"><div className="home-visit"><span className="dotline"><i /><i /><i /></span></div></div>
+            </div>
+            <div className="lp-cat" data-rv style={{ "--d": "90ms" } as CSSProperties}>
+              <span className="badge"><IconHeart size={12} /> سبا نسائي</span>
+              <h3>سبا ومساج</h3>
+              <p>سبا نسائي بجلساته ومدده وسعره، بيتحجز بنفس الطريقة، والدفع في المكان زي الصالون.</p>
+              <div className="art"><div className="steam"><i /><i /><i /></div></div>
+            </div>
+            <div className="lp-cat" data-rv style={{ "--d": "180ms" } as CSSProperties}>
+              <span className="badge"><IconCard size={12} /> متجر</span>
+              <h3>منتجات العناية</h3>
+              <p>الصالون بيعرض منتجاته في متجره، والعميلة بتضيف للسلة وتستلم عند الزيارة أو بالتوصيل.</p>
+              <div className="art"><div className="shelf"><i /><i /><i /></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ---------------- plans ---------------- */}
       <section className="lp-sec" id="plans" style={{ paddingTop: 20 }}>
         <div className="lp-wrap">
@@ -429,21 +503,22 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
           </div>
           <div className="lp-feats">
             {[
-              { ic: <IconCard size={18} />, t: "كتالوج خدمات بأسعار", d: "كل خدمة بسعرها ومدتها، مفيش «على حسب» ولا مفاجآت في الآخر." },
-              { ic: <IconStamp size={18} />, t: "عروض وخصومات", d: "عروض الصالون بتظهر على ظهر البطاقة، وبادج واضح للخصم." },
-              { ic: <IconCalendar size={18} />, t: "مواعيد من غير تعارض", d: "المواعيد الفاضية بس هي اللي بتتعرض، فمفيش حجزين في نفس الوقت." },
-              { ic: <IconWhatsApp size={18} />, t: "تأكيد على واتساب", d: "رسالة واحدة للصالون فيها كل التفاصيل، والتأكيد بيرجعلك على نفس المحادثة." },
-              { ic: <IconCash size={18} />, t: "الدفع في المكان", d: "كاش أو كارت في الصالون. مفيش رسوم حجز على العميلة." },
-              { ic: <IconHeart size={18} />, t: "كارت أختام ومكافآت", d: "كل زيارة ختم، ولما الكارت يكمل تاخدي الخدمة ببلاش." },
-              { ic: <IconFlip size={18} />, t: "عجلة الحظ", d: "مش عارفة تختاري إيه؟ العجلة بتختارلك خدمة أو عرض من الصالون." },
-              { ic: <IconSearch size={18} />, t: "بحث وترند", d: "بحث بالخدمة أو الصالون، وأكثر الخدمات طلبًا حواليك." },
-              { ic: <IconUsers size={18} />, t: "لوحة تحكم وتقارير", d: "حجوزات، إيراد، عمولات، وفريق — كله في شاشة واحدة لصاحبة الصالون." },
+              { k: "catalogue", ic: <IconCard size={18} />, t: "كتالوج خدمات بأسعار", d: "كل خدمة بسعرها ومدتها، مفيش «على حسب» ولا مفاجآت في الآخر." },
+              { k: "offers", ic: <IconStamp size={18} />, t: "عروض وخصومات", d: "عروض الصالون بتظهر على ظهر البطاقة، وبادج واضح للخصم." },
+              { k: "calendar", ic: <IconCalendar size={18} />, t: "مواعيد من غير تعارض", d: "المواعيد الفاضية بس هي اللي بتتعرض، فمفيش حجزين في نفس الوقت." },
+              { k: "whatsapp", ic: <IconWhatsApp size={18} />, t: "تأكيد على واتساب", d: "رسالة واحدة للصالون فيها كل التفاصيل، والتأكيد بيرجعلك على نفس المحادثة." },
+              { k: "pay", ic: <IconCash size={18} />, t: "الدفع في المكان", d: "كاش أو كارت في الصالون. مفيش رسوم حجز على العميلة." },
+              { k: "stamps", ic: <IconHeart size={18} />, t: "كارت أختام ومكافآت", d: "كل زيارة ختم، ولما الكارت يكمل تاخدي الخدمة ببلاش." },
+              { k: "wheel", ic: <IconFlip size={18} />, t: "عجلة الحظ", d: "مش عارفة تختاري إيه؟ العجلة بتختارلك خدمة أو عرض من الصالون." },
+              { k: "search", ic: <IconSearch size={18} />, t: "بحث وترند", d: "بحث بالخدمة أو الصالون، وأكثر الخدمات طلبًا حواليك." },
+              { k: "dashboard", ic: <IconUsers size={18} />, t: "لوحة تحكم وتقارير", d: "حجوزات، إيراد، عمولات، وفريق — كله في شاشة واحدة لصاحبة الصالون." },
             ].map((f, i) => (
-              <div className="lp-feat" key={f.t} data-rv style={{ "--d": (i % 3) * 80 + "ms" } as CSSProperties}>
+              <button type="button" className="lp-feat" key={f.k} data-rv onClick={() => setSheet(f.k)} style={{ "--d": (i % 3) * 80 + "ms" } as CSSProperties}>
                 <span className="ic">{f.ic}</span>
                 <h3>{f.t}</h3>
                 <p>{f.d}</p>
-              </div>
+                <span className="more">شوفي إزاي بتشتغل ←</span>
+              </button>
             ))}
           </div>
         </div>
@@ -484,7 +559,13 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
             <div className="lp-screen-card" data-rv>
               <h3>عجلة الحظ</h3>
               <p>للحيرانة: العجلة بتختار خدمة أو عرض.</p>
-              <div className="lp-slot-art">
+              <button
+                type="button"
+                className="lp-slot-art"
+                onClick={() => { setSheet("wheel"); setSpinning(true); window.setTimeout(() => setSpinning(false), 2600); }}
+                style={{ width: "100%", border: 0, cursor: "pointer" }}
+                aria-label="جرّب عجلة الحظ"
+              >
                 <svg className="lp-wheel" viewBox="0 0 100 100" aria-hidden>
                   {[
                     "#8B5CF6", "#A78BFA", "#BE5F72", "#6D3FD6", "#C4B5FD", "#E4819A",
@@ -493,7 +574,7 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
                   ))}
                   <circle cx="50" cy="50" r="7" fill="#fff" />
                 </svg>
-              </div>
+              </button>
             </div>
             <div className="lp-screen-card" data-rv style={{ "--d": "90ms" } as CSSProperties}>
               <h3>لوحة التحكم</h3>
@@ -551,6 +632,42 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
         </div>
       </section>
 
+      {/* ---------------- the sheet a feature card opens ---------------- */}
+      {sheet ? (
+        <div className="lp-modal-back" role="dialog" aria-modal="true" onClick={() => setSheet(null)}>
+          <div className="lp-modal" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="close" onClick={() => setSheet(null)} aria-label="إغلاق">
+              <IconClose size={14} />
+            </button>
+            {SHEETS[sheet] ? (
+              <>
+                <h3>{SHEETS[sheet].title}</h3>
+                <p>{SHEETS[sheet].lead}</p>
+                <div className="demo">
+                  {SHEETS[sheet].rows.map((r) => (
+                    <div className="row" key={r[0]}><span>{r[0]}</span><span className="pill">{r[1]}</span></div>
+                  ))}
+                </div>
+                {sheet === "wheel" ? (
+                  <>
+                    <svg className="spinner" viewBox="0 0 100 100" aria-hidden style={spinning ? undefined : { animationPlayState: "paused" }}>
+                      {["#8B5CF6", "#A78BFA", "#BE5F72", "#6D3FD6", "#C4B5FD", "#E4819A"].map((c, i) => (
+                        <path key={c} d="M50 50 L50 4 A46 46 0 0 1 89.8 27 Z" fill={c} transform={"rotate(" + i * 60 + " 50 50)"} />
+                      ))}
+                      <circle cx="50" cy="50" r="7" fill="#fff" />
+                    </svg>
+                    <p style={{ textAlign: "center", fontWeight: 800 }}>العجلة بتلف… وهتوقف على خدمة من خدمات الصالون</p>
+                  </>
+                ) : null}
+                <a className="btn btn-main" href={WHATSAPP_DEMO} target="_blank" rel="noreferrer" style={{ marginTop: 18, width: "100%" }}>
+                  <IconWhatsApp size={16} /> عايز أشوفها في الديمو
+                </a>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <footer className="lp-foot">
         <div className="lp-wrap row">
           <div className="flex items-center gap-2.5">
@@ -563,4 +680,4 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
       </footer>
     </div>
   );
-}
+                      }
