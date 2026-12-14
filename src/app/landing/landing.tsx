@@ -5,6 +5,7 @@ import { SalonFlipCard } from "@/components/salon-flip-card";
 import { SalonCardBack, SalonCardFront, type CardSalon } from "@/components/salon-card-faces";
 import { useLocale } from "@/components/t";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { MapView } from "@/components/map-view";
 import {
   IconCalendar, IconCard, IconCash, IconChart, IconCheck, IconClock, IconFlip,
   IconClose, IconHeart, IconPin, IconSearch, IconStamp, IconStar, IconStore, IconUsers, IconWhatsApp,
@@ -16,6 +17,8 @@ type Props = {
   salon: CardSalon;
   /** up to three real providers from the database, for the phone on the first screen */
   samples: { name: string; area: string; from: number }[];
+  /** every approved provider that carries coordinates, for the map */
+  pins: { slug: string; name: string; lat: number; lng: number; rating: number; area: string; country: string; price: string }[];
   providers: number;
   countries: number;
   rating: number;
@@ -147,6 +150,40 @@ const SHEETS: Record<string, { title: string; lead: string; rows: [string, strin
   dashboard: { title: "لوحة التحكم والتقارير", lead: "حجوزات اليوم، الإيراد، العمولات، والفريق — كله في شاشة واحدة لصاحبة الصالون، والأدمن بيشوف المنصة كلها.", rows: [["حجوزات اليوم", "قبول أو اعتذار بضغطة"], ["الإيراد", "كاش وكارت، والعمولة محسوبة"], ["الفريق", "كل كوافيرة وحجوزاتها"]] },
 };
 
+
+const MARKETS = [
+  { code: "EG", label: "مصر", center: [30.0444, 31.2357] as [number, number], zoom: 10 },
+  { code: "AE", label: "الإمارات", center: [24.4539, 54.3773] as [number, number], zoom: 9 },
+  { code: "SA", label: "السعودية", center: [24.7136, 46.6753] as [number, number], zoom: 9 },
+  { code: "CY", label: "قبرص", center: [35.1856, 33.3823] as [number, number], zoom: 9 },
+];
+
+/** real, recognisable pro products a salon would stock. Names are theirs; the prices are
+ *  demo prices in the local currency, and the packaging is drawn, never photographed. */
+const WHEEL_PRIZES = ["منيكير مجاني", "خصم 20%", "باديكير -50%", "رموش 30%", "ماسك مجاني", "هدية"];
+const WHEEL_COLORS = ["#8B5CF6", "#A78BFA", "#BE5F72", "#6D3FD6", "#C4B5FD", "#E4819A"];
+
+/** one loyalty stamp: an eye with lashes, drawn inline so it stays crisp in both themes.
+ *  Empty is an outline with no pupil; filled is solid with the pupil in. */
+function Stamp() {
+  return (
+    <svg viewBox="0 0 24 24" className="stamp" aria-hidden>
+      <path className="lash" d="M6 5.5 L7.5 8 M12 4.2 L12 7 M18 5.5 L16.5 8" />
+      <path className="eye" d="M2.4 13.4 C5 9.2 8.4 7.4 12 7.4 C15.6 7.4 19 9.2 21.6 13.4 C19 17.4 15.6 19 12 19 C8.4 19 5 17.4 2.4 13.4 Z" />
+      <circle className="pupil" cx="12" cy="13.2" r="3.1" />
+    </svg>
+  );
+}
+
+const PRODUCTS = [
+  { brand: "Olaplex", name: "No.3 Hair Perfector", ar: "علاج منزلي لتقوية الشعر", price: 1950, c1: "#232323", c2: "#4a4a4a", fg: "#fff" },
+  { brand: "Kérastase", name: "Nutritive 8H Magic Night Serum", ar: "سيروم ليلي للشعر الجاف", price: 2400, c1: "#d8b45a", c2: "#8a6b12", fg: "#2b1f05" },
+  { brand: "ghd", name: "Platinum+ Styler", ar: "مكواة شعر احترافية", price: 9800, c1: "#141414", c2: "#3d3d3d", fg: "#fff" },
+  { brand: "OPI", name: "Nail Lacquer · Bubble Bath", ar: "طلاء أظافر ثابت", price: 620, c1: "#f6cfd9", c2: "#c98ba0", fg: "#5a2333" },
+  { brand: "CeraVe", name: "Moisturising Cream", ar: "كريم مرطب بحمض الهيالورونيك", price: 480, c1: "#2f6fb5", c2: "#123f73", fg: "#fff" },
+  { brand: "Benefit", name: "They're Real! Mascara", ar: "ماسكارا لتكثيف الرموش", price: 1250, c1: "#e4007c", c2: "#8e004e", fg: "#fff" },
+];
+
 function Tick({ children }: { children: ReactNode }) {
   return (
     <div>
@@ -156,13 +193,21 @@ function Tick({ children }: { children: ReactNode }) {
   );
 }
 
-export function Landing({ salon, samples, providers, countries, rating, salonPrice }: Props) {
+export function Landing({ salon, samples, pins, providers, countries, rating, salonPrice }: Props) {
   const locale = useLocale();
   const root = useReveal();
   useParallax(root);
   const [tight, setTight] = useState(false);
   const [sheet, setSheet] = useState<string | null>(null);
   const [spinning, setSpinning] = useState(false);
+  const busiest = (() => {
+    const c: Record<string, number> = {};
+    for (const p of pins) c[p.country] = (c[p.country] ?? 0) + 1;
+    return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "AE";
+  })();
+  const [market, setMarket] = useState(busiest);
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [wheelPrize, setWheelPrize] = useState<string | null>(null);
 
   useEffect(() => {
     const on = () => setTight(window.scrollY > 10);
@@ -170,6 +215,18 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
+
+  function spinWheel() {
+    const i = Math.floor(Math.random() * WHEEL_PRIZES.length);
+    setWheelPrize(null);
+    setWheelAngle((a) => a + 360 * 4 + (360 - i * 60 - (a % 360)));
+    window.setTimeout(() => setWheelPrize(WHEEL_PRIZES[i]), 3300);
+  }
+
+  const activeMarket = MARKETS.find((m) => m.code === market) ?? MARKETS[0];
+  const shownPins = pins
+    .filter((p) => p.country === market)
+    .map((p) => ({ slug: p.slug, name: p.name, lat: p.lat, lng: p.lng, rating: p.rating, area: p.area, priceLabel: p.price }));
 
   return (
     <div className="lp" dir="rtl" ref={root}>
@@ -265,7 +322,9 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
               <div className="v">7 من 10</div>
               <div className="lp-stamps">
                 {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-                  <i key={i} style={{ animationDelay: i * 0.42 + "s" }} />
+                  <span key={i} style={{ "--d": i * 0.42 + "s" } as CSSProperties}>
+                    <Stamp />
+                  </span>
                 ))}
               </div>
             </div>
@@ -414,6 +473,32 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
         </div>
       </section>
 
+      {/* ---------------- the real map ---------------- */}
+      <section className="lp-sec" id="map" style={{ paddingTop: 10 }}>
+        <div className="lp-wrap">
+          <div className="lp-sec-head" data-rv>
+            <span className="eyebrow"><IconPin size={12} /> على الخريطة</span>
+            <h2>{pins.length ? pins.length + " مزوّد خدمة على الخريطة" : "مزوّدين على الخريطة"}</h2>
+            <p>كل صالون وكوافيرة ليها دبوس في مكانها، والمسافة بتتحسب من مكانك. اختاري البلد وشوفي اللي حواليك.</p>
+          </div>
+          <div className="lp-market-row" data-rv>
+            {MARKETS.map((m) => (
+              <button key={m.code} type="button" className={"lp-market" + (market === m.code ? " on" : "")} onClick={() => setMarket(m.code)}>
+                {m.label}
+                <span className="n">{pins.filter((p) => p.country === m.code).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="lp-map-box" data-rv="zoom">
+            {shownPins.length ? (
+              <MapView key={market} pins={shownPins} center={activeMarket.center} zoom={activeMarket.zoom} />
+            ) : (
+              <div className="lp-map-empty">مفيش مزوّدين على الخريطة في {activeMarket.label} لحد دلوقتي</div>
+            )}
+          </div>
+        </div>
+      </section>
+
       {/* ---------------- the marketplace is more than salons ---------------- */}
       <section className="lp-sec" id="more" style={{ paddingTop: 10 }}>
         <div className="lp-wrap">
@@ -427,13 +512,54 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
               <span className="badge"><IconPin size={12} /> كوافيرة حرة</span>
               <h3>بتيجي لك البيت</h3>
               <p>كوافيرة مستقلة، من غير اشتراك شهري، بتحدد أسعارها ومواعيدها، وبتستقبل الحجز عندها أو في بيتك.</p>
-              <div className="art"><div className="home-visit"><span className="dotline"><i /><i /><i /></span></div></div>
+              <div className="art">
+                <svg className="lp-stylist" viewBox="0 0 200 96" aria-hidden>
+                  <circle className="glowdot" cx="150" cy="26" r="26" />
+                  <g className="hair">
+                    <path d="M58 78 C44 62 44 34 62 24 C78 15 100 18 108 34 C114 46 112 62 104 78 Z" fill="#2b1a3f" />
+                  </g>
+                  <path d="M64 78 C64 60 74 48 86 48 C98 48 108 60 108 78 Z" fill="#f3d7c4" />
+                  <circle cx="86" cy="38" r="17" fill="#f7e0cf" />
+                  <path d="M78 34 q5 -3 10 0" stroke="#2b1a3f" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+                  <path d="M92 34 q5 -3 10 0" stroke="#2b1a3f" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+                  <path d="M76 40 q4 3 8 0" stroke="#2b1a3f" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+                  <path d="M90 40 q4 3 8 0" stroke="#2b1a3f" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+                  <path d="M82 47 q4 3 8 0" stroke="#c96a7d" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+                  <g className="brush">
+                    <rect x="128" y="30" width="4" height="26" rx="2" fill="#6d3fd6" />
+                    <rect x="126" y="20" width="8" height="12" rx="4" fill="#c4b5fd" />
+                  </g>
+                  <circle className="spark" cx="140" cy="18" r="2.4" fill="#a78bfa" />
+                  <circle className="spark s2" cx="118" cy="12" r="1.8" fill="#e4819a" />
+                  <circle className="spark s3" cx="152" cy="48" r="1.6" fill="#8b5cf6" />
+                </svg>
+              </div>
             </div>
             <div className="lp-cat" data-rv style={{ "--d": "90ms" } as CSSProperties}>
               <span className="badge"><IconHeart size={12} /> سبا نسائي</span>
               <h3>سبا ومساج</h3>
               <p>سبا نسائي بجلساته ومدده وسعره، بيتحجز بنفس الطريقة، والدفع في المكان زي الصالون.</p>
-              <div className="art"><div className="steam"><i /><i /><i /></div></div>
+              <div className="art">
+                <svg className="lp-spa" viewBox="0 0 200 96" aria-hidden>
+                  <ellipse cx="100" cy="84" rx="52" ry="6" fill="rgba(139,92,246,.14)" />
+                  <g className="stones">
+                    <ellipse cx="78" cy="74" rx="18" ry="7" fill="#cdbdf0" />
+                    <ellipse cx="104" cy="66" rx="14" ry="6" fill="#b9a4e6" />
+                    <ellipse cx="96" cy="56" rx="10" ry="5" fill="#a78bfa" />
+                  </g>
+                  <g className="candle">
+                    <rect x="134" y="56" width="22" height="26" rx="4" fill="#f6e9ff" />
+                    <rect x="134" y="56" width="22" height="26" rx="4" fill="none" stroke="rgba(139,92,246,.35)" />
+                    <path className="flame" d="M145 54 C141 48 145 42 145 38 C147 43 151 47 148 54 Z" fill="#f7b267" />
+                    <path className="flame core" d="M145 52 C143 48 145 45 145 43 C146 46 148 48 146 52 Z" fill="#ffe6a7" />
+                  </g>
+                  <g className="steamlines" stroke="rgba(139,92,246,.55)" strokeWidth="2.4" strokeLinecap="round" fill="none">
+                    <path className="s1" d="M52 44 q6 -8 0 -16" />
+                    <path className="s2" d="M64 40 q6 -8 0 -16" />
+                    <path className="s3" d="M42 40 q6 -8 0 -16" />
+                  </g>
+                </svg>
+              </div>
             </div>
             <div className="lp-cat" data-rv style={{ "--d": "180ms" } as CSSProperties}>
               <span className="badge"><IconCard size={12} /> متجر</span>
@@ -441,6 +567,32 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
               <p>الصالون بيعرض منتجاته في متجره، والعميلة بتضيف للسلة وتستلم عند الزيارة أو بالتوصيل.</p>
               <div className="art"><div className="shelf"><i /><i /><i /></div></div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------- the shop ---------------- */}
+      <section className="lp-sec" id="shop" style={{ paddingTop: 10 }}>
+        <div className="lp-wrap">
+          <div className="lp-sec-head" data-rv>
+            <span className="eyebrow"><IconCard size={12} /> المتجر</span>
+            <h2>منتجات الصالون، بنفس اللي بيستخدموه</h2>
+            <p>منتجات احترافية حقيقية تعرضها الصالونات في متجرها جوه التطبيق. الأسعار هنا أسعار تجريبية للديمو، مش أسعار السوق.</p>
+          </div>
+          <div className="lp-shop">
+            {PRODUCTS.map((p, i) => (
+              <div className="lp-product" key={p.brand + p.name} data-rv style={{ "--d": (i % 3) * 70 + "ms" } as CSSProperties}>
+                <div className="pack" style={{ background: `linear-gradient(150deg, ${p.c1}, ${p.c2})`, color: p.fg }}>
+                  <span className="brand">{p.brand}</span>
+                  <span className="bottle" aria-hidden />
+                  <span className="nm">{p.name}</span>
+                </div>
+                <div className="meta">
+                  <span className="ar">{p.ar}</span>
+                  <span className="price num">{p.price} ج.م</span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -559,22 +711,24 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
             <div className="lp-screen-card" data-rv>
               <h3>عجلة الحظ</h3>
               <p>للحيرانة: العجلة بتختار خدمة أو عرض.</p>
-              <button
-                type="button"
-                className="lp-slot-art"
-                onClick={() => { setSheet("wheel"); setSpinning(true); window.setTimeout(() => setSpinning(false), 2600); }}
-                style={{ width: "100%", border: 0, cursor: "pointer" }}
-                aria-label="جرّب عجلة الحظ"
-              >
-                <svg className="lp-wheel" viewBox="0 0 100 100" aria-hidden>
-                  {[
-                    "#8B5CF6", "#A78BFA", "#BE5F72", "#6D3FD6", "#C4B5FD", "#E4819A",
-                  ].map((c, i) => (
-                    <path key={c} d="M50 50 L50 4 A46 46 0 0 1 89.8 27 Z" fill={c} transform={"rotate(" + i * 60 + " 50 50)"} />
+              <div className="lp-wheel-wrap">
+                <svg className="lp-wheel-big" viewBox="0 0 100 100" style={{ transform: `rotate(${wheelAngle}deg)` }} aria-hidden>
+                  {WHEEL_PRIZES.map((prize, i) => (
+                    <g key={prize}>
+                      <path d="M50 50 L50 4 A46 46 0 0 1 89.8 27 Z" fill={WHEEL_COLORS[i]} transform={"rotate(" + i * 60 + " 50 50)"} />
+                      <text x="50" y="21" textAnchor="middle" fontSize="5.6" fontWeight="800" fill="#fff" transform={"rotate(" + (i * 60 + 30) + " 50 50)"}>
+                        {prize}
+                      </text>
+                    </g>
                   ))}
-                  <circle cx="50" cy="50" r="7" fill="#fff" />
+                  <circle cx="50" cy="50" r="7.5" fill="#fff" />
+                  <circle cx="50" cy="50" r="3" fill="#6D3FD6" />
                 </svg>
-              </button>
+                <button type="button" className="lp-spin" onClick={() => spinWheel()}>
+                  <IconFlip size={14} /> لفي العجلة
+                </button>
+                <p className="lp-prize">{wheelPrize ? "وقفت على: " + wheelPrize : "اضغطي ولفي، والعجلة تختارلك"}</p>
+              </div>
             </div>
             <div className="lp-screen-card" data-rv style={{ "--d": "90ms" } as CSSProperties}>
               <h3>لوحة التحكم</h3>
@@ -593,7 +747,9 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
               <div className="lp-slot-art">
                 <div className="lp-stampgrid">
                   {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
-                    <i key={i} style={{ animationDelay: i * 0.12 + "s" }} />
+                    <span key={i} style={{ "--d": i * 0.3 + "s" } as CSSProperties}>
+                      <Stamp />
+                    </span>
                   ))}
                 </div>
               </div>
@@ -680,4 +836,4 @@ export function Landing({ salon, samples, providers, countries, rating, salonPri
       </footer>
     </div>
   );
-                      }
+}
