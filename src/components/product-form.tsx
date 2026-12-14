@@ -16,6 +16,8 @@ export function ProductForm({ mode, values, salons }: { mode: "new" | "edit"; va
   const [state, action, pending] = useActionState<ShopState, FormData>(saveProduct, {});
   const [image, setImage] = useState(values?.image ?? PHOTOS[0]);
   const [active, setActive] = useState(values?.isActive ?? true);
+  // the admin form lists salons (so it can also make a platform product); the owner form never does
+  const adminForm = salons.length > 0;
   const e = state.errors ?? {};
 
   const field = "mt-1 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[13px] font-semibold text-ink outline-none placeholder:text-muted focus:border-rose";
@@ -41,12 +43,12 @@ export function ProductForm({ mode, values, salons }: { mode: "new" | "edit"; va
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
           <span className={label}><T ar="السعر (جنيه)" /></span>
-          <input name="price" inputMode="decimal" defaultValue={values?.price ? values.price / 100 : ""} className={`${field} num`} placeholder="1200" />
+          <input name="price" inputMode="decimal" defaultValue={values?.price ? values.price / 100 : ""} onFocus={(e) => e.currentTarget.select()} className={`${field} num`} placeholder="1200" />
           {e.price ? <span className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">{e.price}</span> : null}
         </label>
         <label className="block">
           <span className={label}><T ar="المخزون" /></span>
-          <input name="stock" inputMode="numeric" defaultValue={values?.stock ?? 0} className={`${field} num`} />
+          <input name="stock" inputMode="numeric" defaultValue={values?.stock ?? ""} placeholder="0" onFocus={(e) => e.currentTarget.select()} className={`${field} num`} />
           {e.stock ? <span className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">{e.stock}</span> : null}
         </label>
       </div>
@@ -97,7 +99,7 @@ export function ProductForm({ mode, values, salons }: { mode: "new" | "edit"; va
       </div>
 
       <button type="button" onClick={() => setActive((a) => !a)} className="flex w-full items-center justify-between rounded-xl border border-line bg-card px-3 py-2.5">
-        <span className="text-[13px] font-bold text-ink"><T ar="ظاهر في المتجر" /></span>
+        <span className="text-[13px] font-bold text-ink">{adminForm ? <T ar="ظاهر في المتجر" /> : <T ar="ظاهر في صفحة صالونك" />}</span>
         <span className={`h-6 w-11 rounded-full p-0.5 transition-colors ${active ? "bg-rose" : "bg-line"}`}>
           <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${active ? "-translate-x-5" : ""}`} />
         </span>

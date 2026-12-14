@@ -123,7 +123,7 @@ export function SpinWheel({ segments }: { segments: WheelOption[] }) {
 
   return (
     <div className="px-[22px]">
-      <div className="relative mx-auto h-[348px] w-[348px]">
+      <div className="relative mx-auto aspect-square w-full max-w-[348px]">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full drop-shadow-[0_18px_30px_rgba(58,34,41,.16)]" role="img" aria-label={locale === "en" ? "Touch wheel" : "عجلة لمسة"}>
           <circle cx={CX} cy={CY} r={R + 12} fill="var(--color-card)" />
           <circle cx={CX} cy={CY} r={R + 9} fill="none" stroke="var(--color-gold)" strokeOpacity={0.45} strokeWidth={1.4} />

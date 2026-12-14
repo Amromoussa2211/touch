@@ -12,7 +12,7 @@ const USER = process.env.DEMO_GATE_USER ?? "touch";
  * The one public door: the marketing page and the files it needs to render.
  * Everything else still asks for the password.
  */
-const OPEN = ["/landing", "/fonts", "/icons", "/manifest.webmanifest"];
+const OPEN = ["/landing", "/fonts", "/icons", "/manifest.webmanifest", "/api/notifications/dispatch"];
 
 export function middleware(req: NextRequest) {
   if (!PASSWORD) return NextResponse.next();
@@ -33,5 +33,7 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // the door only guards pages: the build output, the fonts, the icons and the manifest are
+  // already public (see OPEN), so they skip the function entirely instead of entering it
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/|icons/|manifest.webmanifest).*)"],
 };

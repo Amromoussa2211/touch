@@ -93,7 +93,7 @@ export function BtnLink({
 }
 
 export function Chip({ children, active, href }: { children: ReactNode; active?: boolean; href?: string }) {
-  const cls = `flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-bold ${
+  const cls = `tap44 flex h-[34px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-bold ${
     active ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
   }`;
   if (href) {
@@ -138,9 +138,9 @@ export function Empty({ text }: { text: string }) {
 
 export function TopBar({ title, sub, back, right }: { title: string; sub?: string; back?: string; right?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 px-[22px] pt-3 pb-1">
+    <div className="sticky top-0 z-[500] flex items-center gap-3 bg-blush/95 px-[22px] pt-3 pb-1 backdrop-blur">
       {back ? (
-        <Link href={back} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-ink shadow-soft">
+        <Link href={back} className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-ink shadow-soft">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
             <path d="M15 5l-7 7 7 7" />
           </svg>
@@ -149,7 +149,7 @@ export function TopBar({ title, sub, back, right }: { title: string; sub?: strin
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-[15px] font-bold"><T ar={title} /></h2>
         {sub ? (
-          <div className="truncate text-[13px] font-semibold text-soft">
+          <div className="text-[13px] font-semibold text-soft">
             <T ar={sub} />
           </div>
         ) : null}

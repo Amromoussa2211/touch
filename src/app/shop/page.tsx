@@ -9,23 +9,31 @@ import { Price } from "@/components/l10n";
 import { type ProductCategoryName } from "@/lib/shop";
 import { CATEGORY_LABEL, PRODUCT_CATEGORIES } from "@/lib/shop";
 import { getLocale } from "@/lib/locale";
+import { Photo } from "@/components/photo";
 
 export const dynamic = "force-dynamic";
 
-export default async function Shop({ searchParams }: { searchParams: Promise<{ cat?: string; salon?: string }> }) {
+export default async function Shop({ searchParams }: { searchParams: Promise<{ cat?: string; salon?: string; source?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
-  const { cat, salon } = await searchParams;
+  const { cat, salon, source } = await searchParams;
   const locale = await getLocale();
   const pending = await customerPendingCount(user.id);
 
   const seller = salon ? await db.salon.findUnique({ where: { slug: salon }, select: { id: true, name: true, nameEn: true } }) : null;
+  // the shop is the platform store: products Touch itself sells. A salon's or stylist's own
+  // products live on her page (and in her own store view /shop?salon=slug).
+  const view: "platform" | "salons" = !seller && source === "salons" ? "salons" : "platform";
   const where = {
     isActive: true,
     ...(cat && PRODUCT_CATEGORIES.includes(cat as ProductCategoryName) ? { category: cat as ProductCategoryName } : {}),
-    ...(seller ? { salonId: seller.id } : {}),
+    ...(seller ? { salonId: seller.id } : view === "salons" ? { salonId: { not: null } } : { salonId: null }),
   };
-  const rows = await db.product.findMany({ where, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  const rows = await db.product.findMany({
+    where,
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    include: { salon: { select: { name: true, nameEn: true } } },
+  });
   // wigs stay available but never lead the shop
   const products = [...rows].sort((a, b) => Number(a.category === "WIGS") - Number(b.category === "WIGS"));
 
@@ -40,13 +48,34 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
           {seller ? <>{locale === "en" && seller.nameEn ? seller.nameEn : seller.name} · <T ar="المتجر" /></> : <T ar="المتجر" />}
         </h1>
         <p className="mt-1 text-[13px] font-semibold text-muted">
-          <T ar="منتجات من صالونات وسبا Touch — الدفع كاش عند الاستلام." />
+          {seller || view === "salons" ? (
+            <T ar="منتجات من صالونات وسبا وكوافيرات Touch — الدفع كاش عند الاستلام." />
+          ) : (
+            <T ar="منتجات من Touch — الدفع كاش عند الاستلام." />
+          )}
         </p>
       </div>
 
+      {seller ? null : (
+        <div className="mt-3 flex gap-2 px-[22px]">
+          <Link
+            href={cat ? `/shop?cat=${cat}` : "/shop"}
+            className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold ${view === "platform" ? "bg-sel text-selfg" : "bg-card text-ink2 shadow-soft"}`}
+          >
+            <T ar="من Touch" />
+          </Link>
+          <Link
+            href={cat ? `/shop?cat=${cat}&source=salons` : "/shop?source=salons"}
+            className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold ${view === "salons" ? "bg-sel text-selfg" : "bg-card text-ink2 shadow-soft"}`}
+          >
+            <T ar="منتجات الصالونات" />
+          </Link>
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2 px-[22px] pb-1">
         <Link
-          href={seller ? `/shop?salon=${salon}` : "/shop"}
+          href={seller ? `/shop?salon=${salon}` : view === "salons" ? "/shop?source=salons" : "/shop"}
           className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold ${!cat ? "bg-sel text-selfg" : "bg-card text-ink2 shadow-soft"}`}
         >
           <T ar="الكل" />
@@ -54,7 +83,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
         {PRODUCT_CATEGORIES.map((c) => (
           <Link
             key={c}
-            href={`/shop?cat=${c}${salon ? `&salon=${salon}` : ""}`}
+            href={`/shop?cat=${c}${seller ? `&salon=${salon}` : view === "salons" ? "&source=salons" : ""}`}
             className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-bold ${cat === c ? "bg-sel text-selfg" : "bg-card text-ink2 shadow-soft"}`}
           >
             {catLabel(c)}
@@ -71,8 +100,9 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
           {products.map((p) => (
             <Link key={p.id} href={`/shop/${p.id}`} className="overflow-hidden rounded-2xl bg-card shadow-soft">
               <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.image} alt="" className="h-[132px] w-full object-cover" />
+                <div className="relative h-[132px] w-full">
+                  <Photo src={p.image} fill sizes="(max-width: 430px) 45vw, 200px" className="object-cover" />
+                </div>
                 {p.stock <= 0 ? (
                   <div className="absolute inset-0 flex items-center justify-center bg-[rgba(20,10,30,.55)]">
                     <span className="rounded-full bg-card px-3 py-1 text-[13px] font-bold text-ink"><T ar="غير متوفر" /></span>
@@ -87,6 +117,11 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
                     {catLabel(p.category as ProductCategoryName)}
                   </span>
                 </div>
+                {view === "salons" && p.salon ? (
+                  <div className="mt-1 truncate text-[13px] font-semibold text-muted">
+                    {locale === "en" && p.salon.nameEn ? p.salon.nameEn : p.salon.name}
+                  </div>
+                ) : null}
               </div>
             </Link>
           ))}

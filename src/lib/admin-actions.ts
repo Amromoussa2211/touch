@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
+import { notifySalonOwner } from "./notifications";
 
 async function requireAdmin() {
   const user = await currentUser();
@@ -39,6 +40,10 @@ export async function markInvoicePaid(formData: FormData) {
     data: { status: "ACTIVE", renewsAt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1) },
   });
   await db.salon.update({ where: { id: inv.salonId }, data: { hiddenFromSearch: false } });
+
+  // the salon is told its subscription is settled; the admin did this herself
+  await notifySalonOwner(inv.salonId, "INVOICE_PAID", { period: inv.period, amount: inv.amount });
+
   revalidatePath("/admin");
   revalidatePath("/admin/invoices");
   redirect("/admin/invoices?done=paid");

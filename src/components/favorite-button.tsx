@@ -32,7 +32,7 @@ export function FavoriteButton({
           setOn(!!r.saved);
         });
       }}
-      className={`grid h-9 w-9 place-items-center rounded-full bg-card/90 text-[15px] shadow-soft transition-transform active:scale-90 ${className}`}
+      className={`grid tap44 h-9 w-9 place-items-center rounded-full bg-card/90 text-[15px] shadow-soft transition-transform active:scale-90 ${className}`}
     >
       <span className={on ? "text-rose" : "text-soft"}>{on ? "♥" : "♡"}</span>
     </button>

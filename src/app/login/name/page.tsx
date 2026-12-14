@@ -4,15 +4,17 @@ import { completeSignup } from "@/lib/auth-actions";
 import { Btn, TopBar } from "@/components/ui";
 import { T } from "@/components/t";
 import { AvatarPicker } from "@/components/avatar-picker";
-import { providerStats } from "@/lib/queries";
-
-const DISTRICTS = ["المعادي", "زهراء المعادي", "دجلة", "حدائق المعادي", "الرحاب", "مدينتي"];
+import { providerStats, districtsFor } from "@/lib/queries";
+import { COUNTRY_COOKIE } from "@/lib/country-pref";
 
 export default async function NamePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const jar = await cookies();
   const stats = await providerStats();
   if (!jar.get("touch_pending_phone")?.value) redirect("/login");
+  // the market she signed in from: the same areas the filter offers there, not a shorter list
+  const market = jar.get(COUNTRY_COOKIE)?.value ?? "EG";
+  const areas = (await districtsFor({ country: market })).map((d) => d.name);
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="اسمك ومنطقتك" sub="عشان نوريكي الصالونات القريبة منك الأول." back="/login/otp" />
@@ -23,7 +25,7 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
         <input
           name="name"
           defaultValue=""
-          placeholder="سلمى حسن"
+          placeholder="الاسم بالكامل"
           className="mt-2 h-[clamp(48px,6.4vh,64px)] w-full rounded-2xl bg-card px-4 text-[14px] font-bold shadow-soft outline-none"
         />
         {error === "name" ? <div className="mt-2 text-[13px] font-bold text-danger"><T ar="اكتبي اسمك (3 حروف على الأقل)" /></div> : null}
@@ -32,11 +34,11 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
         <div>
         <label className="text-[13px] font-bold text-soft"><T ar="منطقتك" /></label>
         <div className="mt-2 flex flex-wrap gap-2">
-          {DISTRICTS.map((d, i) => (
+          {areas.map((d, i) => (
             <label key={d} className="cursor-pointer">
               <input type="radio" name="district" value={d} defaultChecked={i === 0} className="peer sr-only" />
               <span className="flex h-[34px] items-center rounded-full border border-line bg-card px-3 text-[13px] font-bold text-soft peer-checked:border-ink peer-checked:bg-sel peer-checked:text-selfg">
-                {d}
+                <T ar={d} />
               </span>
             </label>
           ))}

@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { salonPageData } from "@/lib/queries";
 import { BtnLink, Rate, Pill } from "@/components/ui";
-import { demoNumber, telHref, waLink } from "@/lib/whatsapp";
-import { IconBack, IconPin, IconClock, IconStar, IconWhatsApp } from "@/components/icons";
+import { contactIntl, supportLink, telHrefFor, waLinkFor } from "@/lib/whatsapp";
+import { IconBack, IconPin, IconStore, IconClock, IconStar, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
 import { clock, shortDate, clockIn, longDateIn, shortDateIn, prettyPhone } from "@/lib/format";
 import { T } from "@/components/t";
@@ -19,6 +19,8 @@ import { translate } from "@/lib/i18n";
 import { FavoriteButton } from "@/components/favorite-button";
 import { Photo } from "@/components/photo";
 import { PhotoHero, PhotoStrip } from "@/components/photo-gallery";
+import { CustomerNav } from "@/components/nav";
+import { customerPendingCount } from "@/lib/queries";
 
 export default async function SalonPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -30,21 +32,32 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   // the whole screen in two round-trips: the reader and the salon first, then
   // everything keyed on the salon, instead of seven waits in a row
   const { user, salon, saved, loyalty, next, products: salonProducts } = await salonPageData(slug, session.userId);
+  const pending = user ? await customerPendingCount(user.id) : 0;
   if (!user) redirect("/welcome");
 
   const favType = salon.type === "INDIVIDUAL" ? "STYLIST" : salon.type === "SPA" ? "SPA" : "SALON";
   // a pending or rejected stylist page is only visible to her owner and to admins
-  if (salon.status !== "APPROVED" && salon.ownerId !== user.id && user.role !== "SUPER_ADMIN") notFound();
+  const ownerBlocked = !!salon.owner && !salon.owner.isActive;
+  if ((salon.status !== "APPROVED" || ownerBlocked) && salon.ownerId !== user.id && user.role !== "SUPER_ADMIN") notFound();
 
   const photoCount = (salon.coverPhoto ? 1 : 0) + salon.photos.filter((x) => x !== salon.coverPhoto).length;
   const sage = salon.type === "SPA";
   const individual = salon.type === "INDIVIDUAL";
+  // the contact chips read what the row actually carries: a salon with no number of its
+  // own is offered the Touch line instead of a chip that would open a chat with nobody
+  const hasNumber = Boolean((salon.whatsapp ?? "").trim() || (salon.phone ?? "").trim());
   const accentText = sage ? "text-sagedeep" : "text-rosedeep";
   const grad = sage ? "grad-sage" : "grad-rose";
   const memberSince = new Intl.DateTimeFormat("ar-EG", { month: "long", year: "numeric" }).format(new Date(2025, 5, 1));
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[120px]">
+    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[calc(196px+env(safe-area-inset-bottom))]">
+      {/* stays put while the page scrolls: the arrow in the hero used to scroll away with it */}
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-[500] mx-auto flex w-full max-w-[430px] justify-start px-4">
+        <Link href="/" aria-label="رجوع" className="pointer-events-auto flex tap44 h-9 w-9 items-center justify-center rounded-full bg-card/95 shadow-soft backdrop-blur">
+          <IconBack size={15} />
+        </Link>
+      </div>
       <div className="relative h-[210px] overflow-hidden">
         <PhotoHero
           src={salon.coverPhoto}
@@ -52,9 +65,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
           className="h-[210px]"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />
-        <Link href="/" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-card/95 shadow-soft">
-          <IconBack size={15} />
-        </Link>
+
         <div className="absolute right-16 top-4">
           <FavoriteButton targetType={favType} targetId={salon.id} saved={saved} />
         </div>
@@ -63,6 +74,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
       </div>
 
       <SalonFlipCard
+        kind={individual ? "stylist" : "salon"}
         front={
           <>
             <div className="flex items-start gap-3">
@@ -86,7 +98,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
                     <span className="font-extrabold text-rosedeep"><T ar="جديدة على Touch" /></span>
                   )}
                   <span className="inline-block h-[3px] w-[3px] rounded-full bg-[#D6C0C4]" />
-                  <span>{salon.district}</span>
+                  <span><T ar={salon.district} /></span>
                   <span className="num">· {salon.distanceKm} <T ar="كم" /></span>
                 </div>
               </div>
@@ -98,15 +110,19 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
               <Pill tone={sage ? "sage" : "rose"}>
                 {individual ? <T ar="كوافيرة مستقلة" /> : sage ? <T ar="سبا نسائي" /> : <T ar="صالون نسائي" />}
               </Pill>
-              <Pill tone="grey"><T ar="الدفع في الصالون" /></Pill>
+              <Pill tone="grey">
+                {individual ? <T ar="الدفع للكوافيرة في الآخر" /> : <T ar="الدفع في الصالون" />}
+              </Pill>
               {individual ? <Pill tone="grey"><T ar={SERVICE_PLACE_LABEL[salon.servicePlace]} /></Pill> : null}
               {individual && salon.status !== "APPROVED" ? (
                 <Pill tone="rose">{salon.status === "PENDING" ? <T ar="قيد المراجعة" /> : <T ar="محتاج تعديل" />}</Pill>
               ) : null}
             </div>
             <div className="mt-2 flex items-center gap-1 text-[13px] font-semibold text-muted">
-              <IconPin size={11} className={accentText} />
-              {salon.address}
+              {/* a salon's address is somewhere the customer goes; a freelance stylist travels,
+                  so hers is her base, marked as a place rather than a destination */}
+              {individual ? <IconStore size={11} className={accentText} /> : <IconPin size={11} className={accentText} />}
+              {individual ? <><T ar="مقرها" /> · {salon.address}</> : salon.address}
             </div>
             {salon.services.length ? (
               <div className="mt-2.5 space-y-1 rounded-xl bg-blush px-2.5 py-2">
@@ -150,25 +166,12 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             )}
 
             <div className="mt-2.5 space-y-1.5">
-              <a
-                href={waLink(salon.whatsapp, t("أهلاً، عايزة أستفسر عن الخدمات"))}
-                target="_blank"
-                rel="noreferrer"
-                className="flex h-[36px] items-center justify-center gap-1.5 rounded-xl bg-oksoft text-[13px] font-bold text-ok"
-              >
-                <IconWhatsApp size={12} /> <T ar="تواصلي على واتساب" />
-              </a>
-              {salon.phone ? (
-                <PhoneLink
-                  href={telHref(salon.phone)}
-                  displayNumber={prettyPhone(demoNumber(salon.phone))}
-                  iconClassName={accentText}
-                  className="flex h-[36px] items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-ink2"
-                />
-              ) : null}
+              {/* the WhatsApp and phone chips are drawn under the card, where they are on
+                  screen without a tap: they used to live here, on the back face, and nothing
+                  renders a flip card's back until someone taps it */}
               <SocialLinks
                 salon={{
-                  whatsappHref: waLink(salon.whatsapp, t("أهلاً، عايزة أستفسر عن الخدمات")),
+                  whatsappHref: waLinkFor(salon.type, salon.whatsapp || salon.phone || "", t("أهلاً، عايزة أستفسر عن الخدمات")),
                   email: salon.email,
                   website: salon.website,
                   instagram: salon.instagram,
@@ -181,6 +184,36 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
           </>
         }
       />
+
+      <div className="mx-[clamp(8px,2.6vw,28px)] mt-2 flex gap-1.5">
+        {hasNumber ? (
+          <a
+            href={waLinkFor(salon.type, salon.whatsapp || salon.phone || "", t("أهلاً، عايزة أستفسر عن الخدمات"))}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-oksoft text-[13px] font-bold text-ok"
+          >
+            <IconWhatsApp size={13} /> <T ar="تواصلي على واتساب" />
+          </a>
+        ) : (
+          <a
+            href={supportLink(t("أهلاً، عايزة أستفسر عن الخدمات"))}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-oksoft text-[13px] font-bold text-ok"
+          >
+            <IconWhatsApp size={13} /> <T ar="كلّمي Touch على واتساب" />
+          </a>
+        )}
+        {salon.phone ? (
+          <PhoneLink
+            href={telHrefFor(salon.type, salon.phone)}
+            displayNumber={prettyPhone(contactIntl(salon.type, salon.phone))}
+            iconClassName={accentText}
+            className="flex h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-ink2"
+          />
+        ) : null}
+      </div>
 
       {individual && (salon.bio || salon.specialties.length) ? (
         <div className="mx-[22px] mt-3 rounded-[20px] bg-card p-3.5 shadow-soft">
@@ -210,7 +243,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
       {salonProducts.length ? (
         <>
           <div className="mt-5 flex items-baseline justify-between px-[22px]">
-            <h2 className="text-[15px] font-bold"><T ar="منتجات الصالون" /></h2>
+            <h2 className="text-[15px] font-bold">{individual ? <T ar="منتجات الكوافيرة" /> : <T ar="منتجات الصالون" />}</h2>
             <Link href={`/shop?salon=${salon.slug}`} className="text-[13px] font-bold text-rosedeep"><T ar="عرض الكل" /></Link>
           </div>
           <div className="mt-2 flex gap-2.5 overflow-x-auto px-[22px] pb-1">
@@ -224,7 +257,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
                   ) : null}
                 </div>
                 <div className="p-2">
-                  <div className="line-clamp-1 text-[13px] font-bold text-ink">{locale === "en" && p.nameEn ? p.nameEn : p.name}</div>
+                  <div className="text-[13px] leading-tight font-bold text-ink">{locale === "en" && p.nameEn ? p.nameEn : p.name}</div>
                   <div className="mt-0.5 text-[13px] font-bold text-rosedeep"><Price p={p.price} /></div>
                 </div>
               </Link>
@@ -243,7 +276,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             {salon.offers.map((o) => (
               <div key={o.id} className="w-[230px] shrink-0 rounded-2xl bg-card p-3 shadow-soft">
                 <span className="rounded-full bg-rosesoft px-2 py-0.5 text-[13px] font-extrabold text-rosedeep">{locale === "en" && o.badgeEn ? o.badgeEn : <T ar={o.badge} />}</span>
-                <div className="mt-1.5 line-clamp-1 text-[13px] font-bold text-ink">{locale === "en" && o.titleEn ? o.titleEn : <T ar={o.title} />}</div>
+                <div className="mt-1.5 text-[13px] leading-tight font-bold text-ink">{locale === "en" && o.titleEn ? o.titleEn : <T ar={o.title} />}</div>
                 <div className="mt-0.5 line-clamp-2 text-[13px] font-semibold text-muted">{locale === "en" && o.subtitleEn ? o.subtitleEn : <T ar={o.subtitle} />}</div>
               </div>
             ))}
@@ -321,13 +354,13 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         </>
       ) : null}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-line bg-card/95 p-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-[calc(74px+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-[430px] border-t border-line bg-card/95 p-3">
         <div className="flex items-center gap-3">
-          <div className="max-w-[118px] min-w-0 shrink-0">
+          <div className="min-w-0 max-w-[45%] shrink-0">
             <div className="num text-[14px] font-extrabold text-rosedeep"><T ar="من" /> <Price p={salon.priceFrom} currency={salon.currency as any} /></div>
-            <div className="flex items-center gap-1 truncate text-[13px] font-semibold text-muted">
-              <IconClock size={10} />
-              {next.slot ? `${t("أقرب ميعاد")} ${clockIn(next.slot, locale)}` : t("المواعيد بتتأكد على واتساب")}
+            <div className="flex items-center gap-1 text-[13px] font-semibold text-muted">
+              <span className="shrink-0"><IconClock size={10} /></span>
+              <span className="truncate">{next.slot ? `${t("أقرب ميعاد")} ${clockIn(next.slot, locale)}` : t("المواعيد بتتأكد على واتساب")}</span>
             </div>
           </div>
           <div className="min-w-0 flex-1">
@@ -336,6 +369,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
           </div>
         </div>
       </div>
+      <CustomerNav pending={pending} />
     </div>
   );
 }

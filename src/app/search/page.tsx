@@ -1,22 +1,24 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
-import { CATS, listSalons, customerPendingCount } from "@/lib/queries";
+import { CATS, listSalons, districtsFor, customerPendingCount } from "@/lib/queries";
 import { ResultRow } from "@/components/salon-card";
 import { CustomerNav, Shell } from "@/components/nav";
 import { SearchField } from "@/components/search-field";
 import { IconBack, IconChevron, IconChevronLeft, IconClose } from "@/components/icons";
+import { DistrictPicker } from "@/components/district-picker";
 import { Empty } from "@/components/ui";
 import { T } from "@/components/t";
 import { COUNTRIES, countryOf } from "@/lib/countries";
 import { segmentByKey } from "@/lib/wheel";
 import { getLocale } from "@/lib/locale";
-import { translate } from "@/lib/i18n";
+import { preferredCountry } from "@/lib/country-pref";
+import { chooseMarket } from "@/lib/country-actions";
 
 export default async function Search({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; cat?: string; sort?: string; who?: string; country?: string; seg?: string }>;
+  searchParams: Promise<{ q?: string; cat?: string; sort?: string; who?: string; country?: string; seg?: string; area?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
@@ -25,42 +27,58 @@ export default async function Search({
   const q = sp.q ?? "";
   const sort = sp.sort ?? "rating";
   const who = sp.who ?? "all";
-  const country = countryOf(sp.country);
+  // the market on screen: the one in the URL when there is one, else the one this device picked
+  const pref = await preferredCountry();
+  const country = countryOf(sp.country ?? pref.code);
   const seg = segmentByKey(sp.seg);
-  const salons = await listSalons({ q, cat, sort, who, take: 24, country: country.code, seg: seg?.key });
+  // the area is a filter of its own, picked from the districts this market's salons sit in
+  const area = (sp.area ?? "").trim();
+  const salons = await listSalons({ q, cat, sort, who, take: 24, country: country.code, seg: seg?.key, area: area || undefined });
+  const districts = await districtsFor({ country: country.code, q, cat, who, seg: seg?.key });
+  // the count in the header is the count under the filters, not the 24 rows we render
+  const matched = area ? districts.find((d) => d.name === area)?.count ?? salons.length : districts.reduce((n, d) => n + d.count, 0) || salons.length;
   const pending = await customerPendingCount(user.id);
   const locale = await getLocale();
   const activeCat = CATS.find((c) => c.key === cat);
+  // with the stylists chip on the results are people, not venues
+  const noun = who === "individual" ? "كوافيرة" : "صالون";
   const activeLabel = seg ? (locale === "en" ? seg.en : seg.ar) : (locale === "en" ? activeCat?.labelEn ?? "All" : activeCat?.label ?? "الكل");
 
   return (
     <Shell nav={<CustomerNav pending={pending} />}>
       <div className="flex items-center gap-2.5 px-[22px] pt-4">
-        <Link href="/" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
+        <Link href="/" className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
           <IconBack size={15} />
         </Link>
         <SearchField initial={q} />
       </div>
 
-      <div className="mt-2 flex gap-1.5 overflow-hidden px-[22px]">
+      <div className="mt-2 flex flex-wrap gap-x-1.5 gap-y-3.5 px-[22px]">
         {COUNTRIES.map((c) => (
-          <Link
-            key={c.code}
-            href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat !== "all" ? { cat } : {}), ...(who !== "all" ? { who } : {}), ...(c.code !== "EG" ? { country: c.code } : {}), sort }).toString()}`}
-            className={`flex h-[28px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-extrabold ${
-              c.code === country.code ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
-            }`}
-          >
-            <T ar={c.label} />
-          </Link>
+          <form key={c.code} action={chooseMarket}>
+            <input type="hidden" name="code" value={c.code} />
+            <input
+              type="hidden"
+              name="to"
+              value={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat !== "all" ? { cat } : {}), ...(who !== "all" ? { who } : {}), ...(c.code !== "EG" ? { country: c.code } : {}), sort }).toString()}`}
+            />
+            <button
+              type="submit"
+              className={`flex h-[28px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-extrabold ${
+                c.code === country.code ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
+              }`}
+            >
+              <T ar={c.label} />
+            </button>
+          </form>
         ))}
       </div>
 
-      <div className="mt-3 flex gap-1.5 overflow-hidden px-[22px]">
+      <div className="mt-3 flex flex-wrap gap-x-1.5 gap-y-3.5 px-[22px]">
         {seg ? (
           <Link
             href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), sort }).toString()}`}
-            className="flex h-[33px] shrink-0 items-center gap-1.5 rounded-full bg-sel px-2.5 text-[13px] font-bold text-selfg"
+            className="tap44 flex h-[33px] shrink-0 items-center gap-1.5 rounded-full bg-sel px-2.5 text-[13px] font-bold text-selfg"
           >
             {locale === "en" ? seg.en : seg.ar}
             <IconClose size={10} />
@@ -70,7 +88,7 @@ export default async function Search({
           <Link
             key={c.key}
             href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(c.key !== "all" ? { cat: c.key } : {}), sort }).toString()}`}
-            className={`flex h-[33px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-bold ${
+            className={`tap44 flex h-[33px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-bold ${
               !seg && c.key === cat ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
             }`}
           >
@@ -79,7 +97,7 @@ export default async function Search({
         ))}
       </div>
 
-      <div className="mt-2 flex gap-1.5 px-[22px]">
+      <div className="mt-3.5 flex flex-wrap gap-x-1.5 gap-y-3.5 px-[22px]">
         {[
           { k: "all", l: "الكل" },
           { k: "salon", l: "صالونات وسبا" },
@@ -88,7 +106,7 @@ export default async function Search({
           <Link
             key={w.k}
             href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat !== "all" ? { cat } : {}), ...(w.k !== "all" ? { who: w.k } : {}), sort }).toString()}`}
-            className={`flex h-[31px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-extrabold ${
+            className={`tap44 flex h-[31px] shrink-0 items-center rounded-full px-2.5 text-[13px] font-extrabold ${
               w.k === who ? "bg-rosedeep text-rosefg" : "border border-[rgba(139,92,246,.3)] bg-card text-rosedeep"
             }`}
           >
@@ -99,22 +117,43 @@ export default async function Search({
 
       <div className="flex items-baseline justify-between px-[22px] pt-4 pb-2.5">
         <h3 className="text-[13px] font-bold">
-          <b className="num text-rosedeep">{salons.length}</b>{" "}
+          <b className="num text-rosedeep">{matched}</b>{" "}
           {seg ? (
-            locale === "en" ? (
-              <>{salons.length === 1 ? "salon" : "salons"} in «{seg.en}» in {translate(locale, user.district ?? "المعادي")}</>
-            ) : (
-              <>صالون في قسم «{seg.ar}» في {translate(locale, user.district ?? "المعادي")}</>
-            )
+            <>
+              <T ar={noun} /> <T ar="في قسم" /> «{locale === "en" ? seg.en : seg.ar}» <T ar="في" /> {area ? <b className="font-extrabold text-ink"><T ar={area} /></b> : <T ar={country.label} />}
+            </>
           ) : (
             <>
-              <T ar="صالون" />
-              {q ? <> <T ar="نتايج" /> <T ar="لـ" /> «{q}»</> : activeLabel ? <> <T ar="في قسم" /> «{activeLabel}»</> : null}{" "}
-              <T ar="في" /> <T ar={user.district ?? "المعادي"} />
+              <T ar={noun} />
+              {q ? (
+                <> <T ar="نتايج" /> <T ar="لـ" /> «{q}»</>
+              ) : cat !== "all" && activeLabel ? (
+                <> <T ar="في قسم" /> «{activeLabel}»</>
+              ) : null}
+              {/* the list is not cut to the customer's own district, so the header never names it */}
+              <> <T ar="في" /> {area ? <b className="font-extrabold text-ink"><T ar={area} /></b> : <T ar={country.label} />}</>
             </>
           )}
         </h3>
       </div>
+
+      <DistrictPicker
+        active={area}
+        items={[{ name: "", count: districts.reduce((n, d) => n + d.count, 0) }, ...districts].map((d) => ({
+          name: d.name,
+          count: d.count,
+          on: d.name ? d.name === area : !area,
+          href: `/search?${new URLSearchParams({
+            ...(q ? { q } : {}),
+            ...(cat !== "all" ? { cat } : {}),
+            ...(who !== "all" ? { who } : {}),
+            ...(country.code !== "EG" ? { country: country.code } : {}),
+            ...(seg ? { seg: seg.key } : {}),
+            ...(d.name ? { area: d.name } : {}),
+            sort,
+          }).toString()}`,
+        }))}
+      />
 
       <div className="flex gap-1.5 px-[22px] pb-3">
         {[
@@ -148,10 +187,10 @@ export default async function Search({
       ) : null}
 
       <div className="px-[22px] pt-4">
-        <div className="mb-2 flex items-center gap-1 text-[13px] font-extrabold text-soft"><T ar="بحوث شائعة في" /> <T ar={user.district ?? "المعادي"} /></div>
-        <div className="flex gap-1.5 overflow-hidden">
-          {["حمام مغربي", "مساج استرخاء", "فيشل", "ساونا"].map((t) => (
-            <Link key={t} href={`/search?q=${encodeURIComponent(t)}`} className="flex h-[31px] shrink-0 items-center rounded-[10px] border border-line bg-card px-2.5 text-[13px] font-bold text-soft">
+        <div className="mb-2 flex items-center gap-1 text-[13px] font-extrabold text-soft"><T ar="بحوث شائعة في" /> <T ar={country.label} /></div>
+        <div className="flex flex-wrap gap-x-1.5 gap-y-3.5">
+          {country.popular.map((t) => (
+            <Link key={t} href={`/search?q=${encodeURIComponent(t)}`} className="tap44 flex h-[31px] shrink-0 items-center rounded-[10px] border border-line bg-card px-2.5 text-[13px] font-bold text-soft">
               <T ar={t} />
             </Link>
           ))}

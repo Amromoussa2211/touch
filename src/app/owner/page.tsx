@@ -16,6 +16,9 @@ import { getLocale } from "@/lib/locale";
 import { translate } from "@/lib/i18n";
 import { Clock, LongDate, Price, ShortDate } from "@/components/l10n";
 import { PendingButton } from "@/components/pending-button";
+import { NotificationBell } from "@/components/notification-bell";
+import { PushPrompt } from "@/components/push-prompt";
+import { hasPushSubscription, unreadCount } from "@/lib/notifications";
 
 const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
   PENDING: { l: "بانتظار الرد", tone: "amber" },
@@ -42,19 +45,25 @@ export default async function OwnerHome({
   const tab: Tab = sp.tab === "upcoming" || sp.tab === "done" ? sp.tab : "today";
 
   const tz = salon.timezone;
-  const [stats, lists] = await Promise.all([ownerStats(salon.id, tz), ownerLists(salon.id, tz)]);
+  // one round: the stats, the lists and the two shop counts together
+  const [stats, lists, shopProducts, shopOrders] = await Promise.all([
+    ownerStats(salon.id, tz),
+    ownerLists(salon.id, tz),
+    db.product.count({ where: { salonId: salon.id } }),
+    db.order.count({ where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED", "READY"] } } }),
+  ]);
   const { today, tomorrow, upcoming, done, missed, now } = lists;
 
   const pendingList = today.filter((b) => b.status === "PENDING" && b.startsAt > now);
   // a request for tomorrow still needs an answer today
   const laterPending = [...tomorrow, ...upcoming].filter((b) => b.status === "PENDING");
   const active = today.filter((b) => b.status === "CONFIRMED" && b.startsAt > now);
-  const expected = today.filter((b) => b.status === "CONFIRMED" || b.status === "COMPLETED").reduce((a, b) => a + b.price, 0);
+  // one filter behind both numbers in the header: confirmed, still to come, nothing collected
+  // yet. A finished or paid booking is not "متوقع" any more, so a done day reads 0 · 0.
+  const stillDue = today.filter((b) => b.status === "CONFIRMED" && !b.payment);
+  const expected = stillDue.reduce((a, b) => a + b.price, 0);
   const renewDays = salon.subscription ? daysBetween(new Date(), salon.subscription.renewsAt) : 0;
-  const [shopProducts, shopOrders] = await Promise.all([
-    db.product.count({ where: { salonId: salon.id } }),
-    db.order.count({ where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED", "READY"] } } }),
-  ]);
+  const [unread, pushOn] = await Promise.all([unreadCount(user.id), hasPushSubscription(user.id)]);
 
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: "today", label: "النهاردة", count: today.length },
@@ -72,22 +81,25 @@ export default async function OwnerHome({
     <>
       <div className="px-[22px] pt-5">
         <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-rosesoft to-rosedeep font-kufi text-[17px] font-bold text-white">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rosesoft to-rosedeep font-kufi text-[17px] font-bold text-white">
               {salon.logoLetter}
             </div>
-            <div>
-              <h1 className="font-kufi text-[16px] font-bold"><T ar="لوحة" /> {" "}{salon.name.replace("صالون ", "")}</h1>
+            <div className="min-w-0">
+              <h1 className="font-kufi text-[16px] font-bold leading-tight"><T ar="لوحة" /> {" "}{salon.name.replace("صالون ", "")}</h1>
               <div className="text-[13px] font-semibold text-muted">
                 {salon.district} · {salon.type === "INDIVIDUAL" ? <T ar="كوافيرة مستقلة" /> : salon.type === "SPA" ? <T ar="سبا" /> : <T ar="صالون" />}
               </div>
             </div>
           </div>
+          <NotificationBell count={unread} compact />
           <LocaleSwitch locale={locale} back="/owner" />
           <Link href="/owner/subscription" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
             {salon.isSuspended ? <T ar="موقوف" /> : salon.type === "INDIVIDUAL" ? <T ar="من غير اشتراك" /> : <T ar={salon.subscription?.plan ?? "باقة النمو"} />}
           </Link>
         </div>
+
+        <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
 
         {salon.isSuspended ? (
           <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"> <T ar="الصالون موقوف مؤقتاً من إدارة المنصة — مش بيظهر في البحث ومش بياخد حجوزات جديدة" /> </div>
@@ -140,12 +152,12 @@ export default async function OwnerHome({
               <div className="mt-2 flex items-center gap-2.5">
                 <Avatar url={b.customer.avatarUrl} name={b.customer.name} size={36} ring={false} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
-                  <div className="num truncate text-[13px] font-semibold text-muted">
+                  <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                  <div className="num text-[13px] leading-tight font-semibold text-muted">
                     {b.service.name} · {b.durationMin} <T ar="دقيقة ·" /><Clock at={b.startsAt} tz={tz} />
                   </div>
                   {b.address ? (
-                    <div className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-extrabold text-rosedeep">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[13px] leading-tight font-extrabold text-rosedeep">
                       <T ar="بيتي ·" /> {b.address}
                     </div>
                   ) : null}
@@ -166,7 +178,7 @@ export default async function OwnerHome({
                   href={waLink(b.customer.phone, `${t("أهلاً")} ${b.customer.name}، ${t("بخصوص حجز")} ${b.service.name} ${t("يوم")} ${longDateIn(b.startsAt, locale, tz)} ${t("الساعة")} ${clockIn(b.startsAt, locale, tz)}`)}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-wa text-white"
+                  className="flex tap44 h-9 w-9 items-center justify-center rounded-xl bg-wa text-white"
                 >
                   <IconWhatsApp size={14} />
                 </a>
@@ -177,7 +189,7 @@ export default async function OwnerHome({
           <div className="mt-3 flex items-baseline justify-between px-[22px]">
             <h2 className="text-[13.5px] font-bold"><T ar="حجوزات النهاردة" /></h2>
             <span className="num text-[13px] font-bold text-muted">
-              <LongDate at={now} /> · {active.length} <T ar="مؤكدة ·" /><Price p={expected} /> متوقع
+              <LongDate at={now} /> · {stillDue.length} <T ar="مؤكدة ·" /><Price p={expected} /> متوقع
             </span>
           </div>
 
@@ -196,11 +208,11 @@ export default async function OwnerHome({
                         <div className="font-kufi text-[13px] font-bold"><Clock at={b.startsAt} tz={tz} /></div>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
-                        <div className="num truncate text-[13px] font-semibold text-muted">
+                        <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                        <div className="num text-[13px] leading-tight font-semibold text-muted">
                           {b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
                         {b.address ? (
-                          <div className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-extrabold text-rosedeep">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[13px] leading-tight font-extrabold text-rosedeep">
                             <T ar="بيتي ·" /> {b.address}
                           </div>
                         ) : null}
@@ -232,11 +244,11 @@ export default async function OwnerHome({
                   </div>
                   <div className="h-9 w-[1px] bg-line" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
-                    <div className="num truncate text-[13px] font-semibold text-muted">
+                    <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                    <div className="num text-[13px] leading-tight font-semibold text-muted">
                       {b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
                     {b.address ? (
-                      <div className="mt-0.5 flex items-center gap-1 truncate text-[13px] font-extrabold text-rosedeep">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[13px] leading-tight font-extrabold text-rosedeep">
                         <T ar="بيتي ·" /> {b.address}
                       </div>
                     ) : null}
@@ -292,10 +304,10 @@ export default async function OwnerHome({
                   <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
                     <IconClock size={14} className="shrink-0 text-danger" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
-                      <div className="num truncate text-[13px] font-semibold text-muted">
+                      <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                      <div className="num text-[13px] leading-tight font-semibold text-muted">
                         {b.service.name} · <ShortDate at={b.startsAt} tz={tz} /> · <Clock at={b.startsAt} tz={tz} />
-                        {b.address ? <span className="block truncate text-[13px] font-extrabold text-rosedeep"><T ar="بيتي ·" /> {b.address}</span> : null}
+                        {b.address ? <span className="block text-[13px] leading-tight font-extrabold text-rosedeep"><T ar="بيتي ·" /> {b.address}</span> : null}
                       </div>
                     </div>
                     <span className="rounded-md bg-dangersoft px-1.5 py-0.5 text-[13px] font-extrabold text-danger"><T ar="فات" /></span>
@@ -346,8 +358,8 @@ export default async function OwnerHome({
                       <div className="num text-[13px] font-bold leading-tight"><Clock at={b.startsAt} tz={tz} /></div>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
-                      <div className="num truncate text-[13px] font-semibold text-muted">{b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
+                      <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                      <div className="num text-[13px] leading-tight font-semibold text-muted">{b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
                     </div>
                     <div className="shrink-0 text-left">
                       <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
@@ -369,8 +381,8 @@ export default async function OwnerHome({
                 <div className="text-[13px] font-bold"><ShortDate at={b.startsAt} tz={tz} /></div>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-bold">{b.customer.name}</div>
-                <div className="num truncate text-[13px] font-semibold text-muted">{b.service.name} · <Clock at={b.startsAt} tz={tz} /></div>
+                <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                <div className="num text-[13px] leading-tight font-semibold text-muted">{b.service.name} · <Clock at={b.startsAt} tz={tz} /></div>
               </div>
               <div className="shrink-0 text-left">
                 <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
@@ -383,7 +395,7 @@ export default async function OwnerHome({
       ) : null}
 
       <Link href="/owner/card" className="mx-[22px] mt-3 flex items-center gap-2.5 rounded-2xl bg-card p-3 shadow-soft">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconStore size={16} /></span>
+        <span className="flex tap44 h-9 w-9 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconStore size={16} /></span>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-bold"><T ar="بطاقتك · الوجه اللي بيشوفه العميل" /></div>
           <div className="text-[13px] font-semibold text-muted">
@@ -393,7 +405,7 @@ export default async function OwnerHome({
       </Link>
 
       <Link href="/owner/products" className="mx-[22px] mt-3 flex items-center gap-2.5 rounded-2xl bg-card p-3 shadow-soft">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconStore size={16} /></span>
+        <span className="flex tap44 h-9 w-9 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconStore size={16} /></span>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-bold"><T ar="متجرك · منتجات وطلبات" /></div>
           <div className="text-[13px] font-semibold text-muted">

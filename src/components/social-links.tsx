@@ -83,24 +83,30 @@ export function SocialLinks({ salon }: { salon: SalonContact }) {
     <div className="mt-3">
       <div className="mb-2 text-[13px] font-bold text-muted">تابعيها</div>
       <div className="space-y-2.5">
-        {chips.map((c) => (
-          <a
-            key={c.key}
-            href={c.href}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink2"
-          >
-            <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${c.brand ? "text-white" : "bg-ink text-blush"}`}
-              style={c.brand ? { backgroundColor: c.brand } : undefined}
+        {chips.map((c) => {
+          const Mark = c.icon;
+          return (
+            <a
+              key={c.key}
+              href={c.href}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink2"
             >
-              {c.icon({ size: 15 })}
-            </span>
-            <span dir="ltr" className="truncate">{c.label}</span>
-          </a>
-        ))}
+              {/* the mark is painted explicitly, not inherited: a missing utility class in
+                  a given build used to leave it brand-coloured on a brand-coloured badge */}
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${c.brand ? "" : "bg-ink"}`}
+                style={c.brand ? { backgroundColor: c.brand, color: "#fff" } : { color: "var(--color-blush)" }}
+                aria-hidden="true"
+              >
+                <Mark size={16} />
+              </span>
+              <span dir="ltr" className="truncate">{c.label}</span>
+            </a>
+          );
+        })}
       </div>
     </div>
   );

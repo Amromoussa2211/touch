@@ -2,10 +2,15 @@ import { requestOtp } from "@/lib/auth-actions";
 import { Btn, TopBar } from "@/components/ui";
 import { T } from "@/components/t";
 import { providerStats } from "@/lib/queries";
+import { COUNTRIES } from "@/lib/countries";
+import { PhoneField } from "@/components/phone-field";
+import { PHONE_RULES } from "@/lib/phone";
+import { preferredCountry } from "@/lib/country-pref";
 
 export default async function LoginPhone({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const stats = await providerStats();
+  const country = await preferredCountry();
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="رقم موبايلك" sub="هنبعتلك كود تفعيل على الواتساب عشان نتأكد إنه رقمك." back="/welcome" />
@@ -18,20 +23,20 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
             <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="من غير رسايل SMS ومن غير كلمة سر" /></div>
           </div>
 
-        <label className="text-[13px] font-bold text-soft"><T ar="رقم الموبايل" /></label>
-        <div className="mt-2 flex h-[54px] items-center gap-2 rounded-2xl bg-card px-3 shadow-soft">
-          <span className="num rounded-xl bg-blush px-2 py-1 text-[13px] font-bold text-ink2">+20</span>
-          <input
-            name="phone"
-            inputMode="numeric"
-            autoComplete="tel"
-            placeholder="010 2345 6789"
-            className="num h-full flex-1 bg-transparent text-[16px] font-bold tracking-wide outline-none placeholder:font-semibold placeholder:text-[#C0A9AF]"
-          />
-        </div>
-        <div className="mt-2 text-[13px] font-semibold text-muted"><T ar="رقم مصري · 11 رقم" /></div>
-        {error === "phone" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="اكتبي رقم مصري صحيح (11 رقم ويبدأ بـ 01)" /></div> : null}
+        <PhoneField
+          initial={country.code}
+          options={COUNTRIES.map((c) => ({
+            code: c.code,
+            label: c.label,
+            labelEn: c.labelEn,
+            dial: c.dial,
+            hint: PHONE_RULES[c.code].hint,
+            placeholder: PHONE_RULES[c.code].placeholder,
+          }))}
+        />
+        {error === "phone" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="اكتبي رقم صحيح للدولة المختارة" /></div> : null}
         {error === "rate" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="بعتنالك كود كذا مرة — استني ربع ساعة وجربي تاني" /></div> : null}
+        {error === "blocked" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده موقوف. كلّمي الدعم لو ده مش صح." /></div> : null}
 
         <p className="text-[13px] leading-relaxed font-semibold text-muted"> <T ar="أوافق على" /> <span className="font-bold text-rosedeep"><T ar="الشروط والأحكام" /></span> <T ar="و" /> <span className="font-bold text-rosedeep"> <T ar="سياسة الخصوصية" /></span><T ar="، وإن الصالون ياخد رقمي عشان يرد عليّ." /> </p>
 

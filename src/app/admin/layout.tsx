@@ -4,11 +4,15 @@ import { AdminNav } from "@/components/nav";
 import { logout } from "@/lib/auth-actions";
 import { T } from "@/components/t";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { NotificationBell } from "@/components/notification-bell";
+import { hasPushSubscription, unreadCount } from "@/lib/notifications";
+import { PushPrompt } from "@/components/push-prompt";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
   if (user.role !== "SUPER_ADMIN") redirect(user.role === "SALON_OWNER" ? "/owner" : "/");
+  const [unread, pushOn] = await Promise.all([unreadCount(user.id), hasPushSubscription(user.id)]);
   return (
     <div className="dark-bg mx-auto min-h-dvh w-full max-w-[430px] pb-[92px] text-white">
       {/* a clear way out of the admin account: Amr switches to a customer to test */}
@@ -17,14 +21,16 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <T ar="داخلة كـ" /> {user.name}
         </span>
         <div className="flex items-center gap-2">
+        <NotificationBell count={unread} dark />
         <ThemeToggle compact />
         <form action={logout}>
-          <button className="flex h-[40px] items-center gap-1.5 rounded-xl bg-white/10 px-3 text-[13px] font-bold text-white/80">
+          <button className="tap44 flex h-[40px] items-center gap-1.5 rounded-xl bg-white/10 px-3 text-[13px] font-bold text-white/80">
             <T ar="تسجيل الخروج" />
           </button>
         </form>
         </div>
       </div>
+      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
       {children}
       <AdminNav />
     </div>

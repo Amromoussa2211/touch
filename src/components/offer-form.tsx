@@ -61,7 +61,7 @@ export function OfferRowActions({ id, isActive }: { id: string; isActive: boolea
         type="button"
         disabled={pending}
         onClick={() => start(() => void toggleOffer(id))}
-        className={`h-[30px] rounded-lg px-2 text-[13px] font-bold ${isActive ? "bg-neutralsoft text-soft" : "bg-oksoft text-ok"}`}
+        className={`tap44 h-[30px] rounded-lg px-2 text-[13px] font-bold ${isActive ? "bg-neutralsoft text-soft" : "bg-oksoft text-ok"}`}
       >
         {isActive ? <T ar="إخفاء" /> : <T ar="إظهار" />}
       </button>
@@ -72,7 +72,7 @@ export function OfferRowActions({ id, isActive }: { id: string; isActive: boolea
           if (!window.confirm("تحذفي العرض ده خالص؟")) return;
           start(() => void deleteOffer(id));
         }}
-        className="h-[30px] rounded-lg bg-dangersoft px-2 text-[13px] font-bold text-danger"
+        className="tap44 h-[30px] rounded-lg bg-dangersoft px-2 text-[13px] font-bold text-danger"
       >
         <T ar="حذف" />
       </button>

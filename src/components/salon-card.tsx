@@ -1,7 +1,9 @@
 import { Photo } from "@/components/photo";
 import Link from "next/link";
 import { Rate, Pill } from "./ui";
-import { IconHeart } from "./icons";
+import { IconHeart, IconWhatsApp } from "./icons";
+import { prettyPhone } from "@/lib/format";
+import { telHrefFor, waLinkFor } from "@/lib/whatsapp";
 import { formatEGP } from "@/lib/money";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
@@ -19,6 +21,8 @@ export type CardSalon = {
   distanceKm: number;
   priceFrom: number;
   currency?: string;
+  phone?: string | null;
+  whatsapp?: string | null;
   openUntil: string;
   services: { name: string; category: string }[];
 };
@@ -30,6 +34,16 @@ const catLabel: Record<string, string> = {
   MAKEUP: "مكياج",
   SPA: "سبا",
 };
+
+/** only a freelance stylist shows her own number, and only when she has one */
+function contact(salon: CardSalon) {
+  if (salon.type !== "INDIVIDUAL") return null;
+  // one number per stylist: the printed number and the button read the same field
+  const number = salon.whatsapp || salon.phone;
+  if (!number) return null;
+  // her own line, decided by the record's type rather than by what the number looks like
+  return { phone: number, wa: waLinkFor(salon.type, number, "أهلاً، عايزة أستفسر عن الخدمات") };
+}
 
 /** a person's own photo when she has one, the venue cover otherwise */
 function face(salon: CardSalon) {
@@ -95,14 +109,14 @@ export function CompactSalonCard({ salon }: { salon: CardSalon }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5">
-            <h4 className="truncate text-[13px] font-bold">{salon.name}</h4>
+            <h4 className="text-[13px] leading-tight font-bold">{salon.name}</h4>
             <Rate value={salon.rating} size={9} />
           </div>
           <b className="shrink-0 whitespace-nowrap text-[13px] font-extrabold text-rosedeep"><T ar="من" /> <Price p={salon.priceFrom} currency={(salon.currency ?? "EGP") as any} /></b>
         </div>
         <div className="mt-1.5 truncate text-[13px] font-semibold text-muted">
           {cats.map((c) => <span key={c}><T ar={catLabel[c] ?? c} /> · </span>)}
-          {salon.district} · {salon.distanceKm} <T ar="كم" /></div>
+          <T ar={salon.district} /> · {salon.distanceKm} <T ar="كم" /></div>
       </div>
     </Link>
   );
@@ -110,27 +124,29 @@ export function CompactSalonCard({ salon }: { salon: CardSalon }) {
 
 export function ResultRow({ salon }: { salon: CardSalon }) {
   const cats = [...new Set(salon.services.map((s) => s.category))].slice(0, 3);
+  const reach = contact(salon);
   return (
-    <Link href={`/salon/${salon.slug}`} className="flex gap-2.5 rounded-[19px] bg-card p-2 shadow-soft">
+    <div className="flex gap-2.5 rounded-[19px] bg-card p-2 shadow-soft">
+    <Link href={`/salon/${salon.slug}`} className="flex min-w-0 flex-1 gap-2.5">
       <div className="h-[70px] w-[70px] shrink-0 overflow-hidden rounded-[14px] bg-blush2">
         <Photo src={face(salon)} alt={salon.name} width={70} height={70} sizes="70px" className="h-full w-full object-cover" />
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
         <div className="flex items-center gap-1.5">
-          <b className="truncate text-[13px] font-bold">{salon.name}</b>
+          <b className="text-[13px] leading-tight font-bold">{salon.name}</b>
           {salon.reviewCount > 0 ? <Rate value={salon.rating} size={10} /> : null}
         </div>
         <div className="mt-0.5 truncate text-[13px] font-semibold text-muted">{cats.map((c) => <span key={c}><T ar={catLabel[c] ?? c} /> · </span>)}</div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1 truncate text-[13px] font-semibold text-muted">
+          <span className="flex flex-wrap items-center gap-1 text-[13px] leading-tight font-semibold text-muted">
             {salon.type === "INDIVIDUAL" ? (
               <>
                 <Pill tone="rose"><T ar="بتيجي لك البيت" /></Pill>
-                {salon.district}
+                <T ar={salon.district} />
               </>
             ) : (
               <>
-                {salon.district} · <span className="num">{salon.distanceKm}</span> <T ar="كم" /> <Pill tone="green"><T ar="مفتوح" /></Pill>
+                <T ar={salon.district} /> · <span className="num">{salon.distanceKm}</span> <T ar="كم" /> <Pill tone="green"><T ar="مفتوح" /></Pill>
               </>
             )}
           </span>
@@ -138,5 +154,22 @@ export function ResultRow({ salon }: { salon: CardSalon }) {
         </div>
       </div>
     </Link>
+    {reach ? (
+      <div className="flex shrink-0 flex-col justify-center gap-1">
+        <a
+          href={reach.wa}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="WhatsApp"
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-xl bg-oksoft text-ok"
+        >
+          <IconWhatsApp size={13} />
+        </a>
+        <a href={telHrefFor(salon.type, reach.phone)} dir="ltr" className="num flex h-[30px] items-center justify-center rounded-xl bg-blush px-1 text-[11px] font-bold text-ink2">
+          {prettyPhone(reach.phone)}
+        </a>
+      </div>
+    ) : null}
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { EN } from "./dictionary";
+import { COUNTRY_EN } from "./dictionary-country";
 
 export type Locale = "ar" | "en";
 export const LOCALE_COOKIE = "touch_locale";
@@ -8,7 +9,7 @@ export const I18N_READY = process.env.NEXT_PUBLIC_I18N_READY === "1";
 
 export function translate(locale: Locale, ar: string): string {
   if (locale === "ar") return ar;
-  const hit = EN[ar] ?? EN[ar.trim()];
+  const hit = EN[ar] ?? EN[ar.trim()] ?? COUNTRY_EN[ar] ?? COUNTRY_EN[ar.trim()];
   return hit ?? ar;
 }
 

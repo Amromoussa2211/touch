@@ -5,21 +5,51 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
+import { notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
+import { asLocalPhone, validateSalon } from "./admin-validate";
+import type { FormState } from "./admin-crud";
+
+const EG_PHONE = /^01[0125]\d{8}$/;
 
 async function ownedSalon() {
   const user = await currentUser();
   if (!user) redirect("/login");
-  const salon = await db.salon.findUnique({ where: { ownerId: user.id } });
-  if (!salon) redirect("/");
-  return salon;
+  // currentUser() already carries her salon row, so this used to be a round trip for nothing
+  if (!user.salon) redirect("/");
+  return user.salon;
 }
 
 export async function confirmBooking(formData: FormData) {
   const salon = await ownedSalon();
   const id = String(formData.get("id"));
-  const booking = await db.booking.findUnique({ where: { id } });
+  const booking = await db.booking.findUnique({
+    where: { id },
+    include: { service: { select: { name: true, nameEn: true } } },
+  });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
   await db.booking.update({ where: { id }, data: { status: "CONFIRMED" } });
+
+  // the answer she is waiting for, then the two reminders her appointment needs
+  await notify(booking.customerId, "BOOKING_CONFIRMED", {
+    salon: salon.name,
+    salonEn: salon.nameEn ?? salon.name,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn ?? booking.service.name,
+    startsAt: booking.startsAt,
+    tz: salon.timezone,
+    bookingId: booking.id,
+  });
+  await scheduleBookingReminders({
+    bookingId: booking.id,
+    customerId: booking.customerId,
+    startsAt: booking.startsAt,
+    salon: salon.name,
+    salonEn: salon.nameEn,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn,
+    tz: salon.timezone,
+  });
+
   revalidatePath("/owner");
   revalidatePath("/bookings");
   redirect("/owner?done=confirmed");
@@ -28,9 +58,23 @@ export async function confirmBooking(formData: FormData) {
 export async function declineBooking(formData: FormData) {
   const salon = await ownedSalon();
   const id = String(formData.get("id"));
-  const booking = await db.booking.findUnique({ where: { id } });
+  const booking = await db.booking.findUnique({
+    where: { id },
+    include: { service: { select: { name: true, nameEn: true } } },
+  });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
   await db.booking.update({ where: { id }, data: { status: "DECLINED" } });
+
+  await notify(booking.customerId, "BOOKING_DECLINED", {
+    salon: salon.name,
+    salonEn: salon.nameEn ?? salon.name,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn ?? booking.service.name,
+    startsAt: booking.startsAt,
+    tz: salon.timezone,
+    bookingId: booking.id,
+  });
+
   revalidatePath("/owner");
   revalidatePath("/bookings");
   redirect("/owner?done=declined");
@@ -72,49 +116,53 @@ export async function recordPayment(formData: FormData) {
   const booking = await db.booking.findUnique({ where: { id }, include: { service: true } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
 
-  const existing = await db.payment.findUnique({ where: { bookingId: id } });
+  const [existing, card] = await Promise.all([
+    db.payment.findUnique({ where: { bookingId: id } }),
+    db.loyaltyCard.findUnique({ where: { salonId_customerId: { salonId: salon.id, customerId: booking.customerId } } }),
+  ]);
   if (!existing) {
-    await db.payment.create({
-      data: { bookingId: id, amount: booking.price, method, receiptSent: receipt },
-    });
-    await db.booking.update({
-      where: { id },
-      data: { status: "COMPLETED", paymentMethod: method, paidAt: new Date() },
-    });
-    // loyalty: one stamp per visit
-    const card = await db.loyaltyCard.findUnique({
-      where: { salonId_customerId: { salonId: salon.id, customerId: booking.customerId } },
-    });
-    if (card) {
-      // a full card stops at the limit and waits for the reward to be spent; it never counts past it
-      const next = Math.min(card.stamps + 1, card.total);
-      await db.loyaltyCard.update({
-        where: { id: card.id },
-        data: { stamps: next, lastStampAt: new Date() },
-      });
-    } else {
-      await db.loyaltyCard.create({
-        data: {
-          salonId: salon.id,
-          customerId: booking.customerId,
-          stamps: 1,
-          total: CONFIG.loyaltyStampsRequired,
-          lastStampAt: new Date(),
-        },
-      });
-    }
+    const now = new Date();
+    // a full card stops at the limit and waits for the reward to be spent; it never counts past it
+    const next = card ? Math.min(card.stamps + 1, card.total) : 1;
     // commission is its own ledger line, and only card payments carry it — never merged onto the booking price
     const commission = commissionForPayment(booking.price, salon.type, method);
+    // one batch: the payment, the booking, the stamp and the commission line all land together
+    await db.$transaction([
+      db.payment.create({ data: { bookingId: id, amount: booking.price, method, receiptSent: receipt } }),
+      db.booking.update({ where: { id }, data: { status: "COMPLETED", paymentMethod: method, paidAt: now } }),
+      card
+        ? db.loyaltyCard.update({ where: { id: card.id }, data: { stamps: next, lastStampAt: now } })
+        : db.loyaltyCard.create({
+            data: {
+              salonId: salon.id,
+              customerId: booking.customerId,
+              stamps: 1,
+              total: CONFIG.loyaltyStampsRequired,
+              lastStampAt: now,
+            },
+          }),
+      ...(commission > 0
+        ? [
+            db.ledgerEntry.create({
+              data: {
+                salonId: salon.id,
+                kind: "COMMISSION" as const,
+                amount: commission,
+                bookingId: booking.id,
+                description: `عمولة ${Math.round(commissionRateFor(salon.type) * 100)}% (كارت) · حجز ${booking.service.name}`,
+                occurredAt: now,
+              },
+            }),
+          ]
+        : []),
+    ]);
+
+    // a payout event for the platform: the admin is told, the salon already knows
     if (commission > 0) {
-      await db.ledgerEntry.create({
-        data: {
-          salonId: salon.id,
-          kind: "COMMISSION",
-          amount: commission,
-          bookingId: booking.id,
-          description: `عمولة ${Math.round(commissionRateFor(salon.type) * 100)}% (كارت) · حجز ${booking.service.name}`,
-          occurredAt: new Date(),
-        },
+      await notifyAdmins("COMMISSION_EARNED", {
+        salon: salon.name,
+        salonEn: salon.nameEn ?? salon.name,
+        amount: commission,
       });
     }
   }
@@ -167,4 +215,190 @@ export async function addManualBooking(formData: FormData) {
   });
   revalidatePath("/owner");
   redirect("/owner?done=added");
+}
+
+/** an owner staffs her own salon: a name, a phone, and a login she can switch off */
+export async function addTeamMember(_prev: FormState, fd: FormData): Promise<FormState> {
+  // her own page posts here with intent=profile: the save rides on an action this
+  // route already ships, so the deployment does not gain a server action for it
+  if (String(fd.get("intent") ?? "") === "profile") return saveSalonProfile(fd);
+  const salon = await ownedSalon();
+  const name = String(fd.get("name") ?? "").trim();
+  const phone = asLocalPhone(String(fd.get("phone") ?? ""));
+  const errors: Record<string, string> = {};
+  if (name.length < 3) errors.name = "الاسم ٣ حروف على الأقل";
+  if (!EG_PHONE.test(phone)) errors.phone = "رقم مصري صحيح (١١ رقم ويبدأ بـ 01)";
+  if (Object.keys(errors).length) return { errors };
+
+  const existing = await db.user.findUnique({ where: { phone }, include: { salon: true } });
+  if (existing?.salon) return { errors: { phone: "الرقم ده لصاحبة صفحة، مش ينفع يتضاف كعضوة فريق" } };
+  if (existing) {
+    const elsewhere = await db.staffMember.findFirst({ where: { userId: existing.id } });
+    if (elsewhere) {
+      return { errors: { phone: elsewhere.salonId === salon.id ? "العضوة دي في فريقك بالفعل" : "العضوة دي في فريق صالون تاني" } };
+    }
+  }
+  // she signs in with her own phone and lands in the customer app; the only path to a
+  // page of her own stays the gated join flow, which never runs from here
+  const user = existing ?? (await db.user.create({ data: { phone, name, role: "CUSTOMER" } }));
+  const count = await db.staffMember.count({ where: { salonId: salon.id } });
+  await db.staffMember.create({
+    data: { salonId: salon.id, userId: user.id, name, title: "عضوة فريق", sortOrder: count + 1 },
+  });
+  revalidatePath("/owner/card");
+  revalidatePath(`/salon/${salon.slug}`);
+  revalidatePath("/search");
+  return { ok: true };
+}
+
+/** switch a team member off: she leaves the bookable team, and her login with it */
+export async function setTeamMemberActive(fd: FormData) {
+  const salon = await ownedSalon();
+  const id = String(fd.get("id") ?? "");
+  const active = String(fd.get("active") ?? "") === "1";
+  const member = await db.staffMember.findUnique({ where: { id }, include: { user: { include: { salon: true } } } });
+  // an owner only ever acts on her own team
+  if (!member || member.salonId !== salon.id) redirect("/owner/card");
+  await db.staffMember.update({ where: { id }, data: { isActive: active } });
+  // her account follows only when this team is all she has: never take down a salon she owns
+  if (member.userId && !member.user?.salon) {
+    await db.user.update({ where: { id: member.userId }, data: { isActive: active } });
+  }
+  revalidatePath("/owner/card");
+  revalidatePath(`/salon/${salon.slug}`);
+  revalidatePath("/search");
+  redirect(`/owner/card?done=${active ? "member-on" : "member-off"}`);
+}
+
+/** a cover is one of the stock photos the admin form offers, or a file this app stored */
+const STOCK_COVER = /^\/photos\/[a-z0-9_-]+\.jpg$/;
+
+/**
+ * A photo this app stored: a file under /uploads, or an object in the Supabase bucket.
+ * Written out here rather than imported from the storage module, because this module is
+ * already part of the owner route's function and the deployment is at its function cap.
+ */
+function storedImage(url: string): boolean {
+  if (url.startsWith("/uploads/")) return true;
+  const base = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+  if (!base) return false;
+  const bucket = process.env.SUPABASE_BUCKET ?? process.env.SUPABASE_STORAGE_BUCKET ?? "uploads";
+  return url.startsWith(`${base}/storage/v1/object/public/${bucket}/`);
+}
+
+/** one JSON array of strings from a form field, trimmed, empty ones dropped, capped */
+function listField(fd: FormData, key: string, max: number): string[] {
+  try {
+    const raw: unknown = JSON.parse(String(fd.get(key) ?? "[]"));
+    if (!Array.isArray(raw)) return [];
+    return raw.map((v) => String(v).trim()).filter(Boolean).slice(0, max);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Her own page, edited by her. It is reached through addTeamMember's profile branch
+ * below rather than exported on its own, so the deployment gains no server action.
+ *
+ * Hers to own: the two names, the tagline, the description and specialties (a free
+ * stylist's page draws those), her phone and WhatsApp, her address and pin, her
+ * cover photo, and the hour she closes.
+ *
+ * Never read from this form, always taken from the row: the plan and commission
+ * (money), the approval status and suspension (platform), the venue type, and the
+ * district - the district is the search facet that decides which customers find
+ * her, so moving her belongs to the admin.
+ */
+async function saveSalonProfile(fd: FormData): Promise<FormState> {
+  const salon = await ownedSalon();
+  const txt = (k: string) => String(fd.get(k) ?? "").trim();
+
+  const v = {
+    name: txt("name"),
+    nameEn: txt("nameEn"),
+    type: salon.type,
+    // the admin's field: passed through unchanged so the shared rules see the real value
+    district: salon.district,
+    districtEn: salon.districtEn ?? "",
+    address: txt("address"),
+    addressEn: txt("addressEn"),
+    phone: txt("phone"),
+    tagline: txt("tagline"),
+    taglineEn: txt("taglineEn"),
+    coverPhoto: txt("coverPhoto"),
+    openUntil: txt("openUntil"),
+    lat: txt("lat") || String(salon.lat),
+    lng: txt("lng") || String(salon.lng),
+  };
+
+  // the admin form's own rules: a hand-made POST cannot slip past what the screen shows
+  const errors = validateSalon(v, "update");
+
+  // an empty or invisible name must never blank the card and the public page. Counted on
+  // the letters that actually show, so spaces or zero-width marks do not pass as a name
+  const visibleName = v.name.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
+  if (visibleName.length < 2) errors.name = "اسم الصالون مطلوب (حرفين على الأقل)";
+
+  const bio = txt("bio");
+  const bioEn = txt("bioEn");
+  if (bio.length > 600) errors.bio = "الوصف طويل — خليه ٦٠٠ حرف أو أقل";
+
+  const whatsappInput = txt("whatsapp");
+  if (whatsappInput && !EG_PHONE.test(asLocalPhone(whatsappInput))) {
+    errors.whatsapp = "رقم واتساب مصري صحيح (١١ رقم ويبدأ بـ 01)";
+  }
+
+  // a cover has to be a photo this app stored, or one of the stock photos: never a URL a POST names
+  if (v.coverPhoto && !storedImage(v.coverPhoto) && !STOCK_COVER.test(v.coverPhoto)) {
+    errors.coverPhoto = "ارفعي صورة أو اختاري واحدة من الصور";
+  }
+
+  // a free stylist's page is the only one that draws a description and specialties,
+  // so those two are only read from her form; a salon keeps whatever it has
+  const individual = salon.type === "INDIVIDUAL";
+  const picked = individual ? listField(fd, "specialties", 5) : [];
+  // the English copy rides along from the same chips, so the two arrays stay in step
+  const pickedEn = individual ? listField(fd, "specialtiesEn", 5) : [];
+
+  if (Object.keys(errors).length) return { errors };
+
+  const phone = v.phone ? asLocalPhone(v.phone) : null;
+  // the WhatsApp number follows the phone unless she gave a different one
+  const waLocal = whatsappInput ? asLocalPhone(whatsappInput) : phone;
+
+  await db.salon.update({
+    where: { id: salon.id },
+    data: {
+      name: v.name,
+      nameEn: v.nameEn || null,
+      // the letter on the card is the first letter of the name, so it follows a rename
+      logoLetter: v.name.trim().slice(0, 1),
+      tagline: v.tagline || salon.tagline,
+      taglineEn: v.taglineEn || null,
+      address: v.address || salon.address,
+      addressEn: v.addressEn || null,
+      phone,
+      whatsapp: waLocal ? waLocal.replace(/^0/, "20") : salon.whatsapp,
+      coverPhoto: v.coverPhoto || salon.coverPhoto,
+      openUntil: v.openUntil || salon.openUntil,
+      lat: Number.isFinite(Number(v.lat)) && v.lat ? Number(v.lat) : salon.lat,
+      lng: Number.isFinite(Number(v.lng)) && v.lng ? Number(v.lng) : salon.lng,
+      ...(individual
+        ? {
+            bio: bio || null,
+            bioEn: bioEn || null,
+            specialties: picked,
+            specialtiesEn: picked.map((sp, i) => pickedEn[i] || sp),
+          }
+        : {}),
+    },
+  });
+
+  revalidatePath("/owner/card");
+  revalidatePath("/owner");
+  revalidatePath("/search");
+  revalidatePath("/map");
+  revalidatePath(`/salon/${salon.slug}`);
+  return { ok: true };
 }

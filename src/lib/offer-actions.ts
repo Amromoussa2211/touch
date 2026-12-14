@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
+import { notifySalonFollowers } from "./notifications";
 
 export type OfferState = { errors?: Record<string, string>; ok?: boolean };
 
@@ -46,6 +47,8 @@ export async function saveOffer(_prev: OfferState, fd: FormData): Promise<OfferS
   if (badge.length > 12) errors.badge = "البادج ١٢ حرف كحد أقصى.";
   if (Object.keys(errors).length) return { errors };
 
+  // only a brand-new offer is news; editing one is not
+  let created = false;
   if (id) {
     // an owner may only edit her own offers
     const owned = await db.offer.findFirst({ where: { id, salonId: salon.id }, select: { id: true } });
@@ -56,9 +59,23 @@ export async function saveOffer(_prev: OfferState, fd: FormData): Promise<OfferS
     await db.offer.create({
       data: { salonId: salon.id, title, subtitle, badge, isActive, sortOrder: (last._max.sortOrder ?? 0) + 1 },
     });
+    created = true;
   }
 
-  const s = await db.salon.findUnique({ where: { id: salon.id }, select: { slug: true } });
+  const s = await db.salon.findUnique({ where: { id: salon.id }, select: { slug: true, name: true, nameEn: true } });
+
+  // the customers who saved this salon asked to hear from it; the owner made the
+  // offer, so she is not told about her own
+  if (created && isActive && s) {
+    await notifySalonFollowers(salon.id, "OFFER_FROM_FAVORITE", {
+      salon: s.name,
+      salonEn: s.nameEn ?? s.name,
+      slug: s.slug,
+      offer: title,
+      subtitle,
+    });
+  }
+
   revalidateOffers(s?.slug);
   redirect("/owner/offers?saved=1");
 }

@@ -1,44 +1,95 @@
-import { BtnLink } from "@/components/ui";
-import { IconBell, IconCalendar, IconStamp } from "@/components/icons";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { currentUser, homeFor } from "@/lib/session";
+import { customerPendingCount } from "@/lib/queries";
+import { hasPushSubscription, listNotifications, unreadCount } from "@/lib/notifications";
+import { markAllRead } from "@/lib/notification-actions";
+import { db } from "@/lib/db";
+import { AdminNav, CustomerNav, OwnerNav } from "@/components/nav";
+import { NotificationList, type NotificationItem } from "@/components/notification-list";
+import { PushPrompt } from "@/components/push-prompt";
 import { T } from "@/components/t";
 
-export default function NotificationsPage() {
+export const dynamic = "force-dynamic";
+
+/**
+ * The notifications list: what happened, who it was about and when, newest first.
+ * Opening a row marks it read and goes where it points; the bell in the header
+ * counts exactly what is still unread here.
+ */
+export default async function NotificationsPage() {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+
+  const dark = user.role === "SUPER_ADMIN";
+  const [rows, unread, pushOn] = await Promise.all([
+    listNotifications(user.id).catch(() => []),
+    unreadCount(user.id),
+    hasPushSubscription(user.id),
+  ]);
+
+  const items: NotificationItem[] = rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    titleEn: r.titleEn,
+    body: r.body,
+    bodyEn: r.bodyEn,
+    href: r.href,
+    icon: r.icon,
+    readAt: r.readAt ? r.readAt.toISOString() : null,
+    sortAt: r.sortAt.toISOString(),
+  }));
+
+  // the bottom nav is the same one the rest of the app shows, with its own badge
+  const nav =
+    user.role === "SUPER_ADMIN" ? (
+      <AdminNav />
+    ) : user.role === "SALON_OWNER" ? (
+      <OwnerNav
+        pending={await db.booking.count({ where: { salon: { ownerId: user.id }, status: "PENDING" } })}
+      />
+    ) : (
+      <CustomerNav pending={await customerPendingCount(user.id)} />
+    );
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-6 pb-8">
-      <div className="flex flex-1 flex-col items-center justify-start pt-[clamp(16px,3vh,30px)]">
-        <div className="flex h-[88px] w-[88px] items-center justify-center rounded-[30px] bg-card text-rosedeep shadow-soft">
-          <IconBell size={38} />
-        </div>
-        <h2 className="mt-5 text-center font-kufi text-[19px] font-bold"><T ar="فعّلي الإشعارات" /></h2>
-        <p className="mt-2 max-w-[300px] text-center text-[13px] font-semibold leading-relaxed text-muted"> <T ar="عشان تعرفي أول ما يبقى فيه ميعاد فاضي عند صالون قريب منك." /> </p>
-        <div className="mt-[clamp(12px,2.4vh,24px)] w-full space-y-[clamp(10px,1.8vh,18px)]">
-          {[
-            { i: <IconCalendar size={17} />, t: "تأكيد الحجز", s: "أول ما الصالون يرد عليكي" },
-            { i: <IconBell size={17} />, t: "مواعيد فاضية قريبة", s: "لما حد يلغي في منطقتك" },
-            { i: <IconStamp size={17} />, t: "عروض وأختام", s: "زيارة ببلاش لما تكمّلي الكارت" },
-          ].map((r) => (
-            <div key={r.t} className="flex items-center gap-3.5 rounded-2xl bg-card p-4 shadow-soft">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blush text-rosedeep">{r.i}</div>
-              <div className="min-w-0">
-                <div className="text-[13px] font-bold"><T ar={r.t} /></div>
-                <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar={r.s} /></div>
-              </div>
-            </div>
-          ))}
-        </div>
+    <div
+      className={`mx-auto min-h-dvh w-full max-w-[430px] pb-[108px] ${dark ? "dark-bg text-white" : ""}`}
+    >
+      <div className="flex items-center gap-3 px-[22px] pt-4">
+        <Link
+          href={homeFor(user.role)}
+          aria-label="رجوع"
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-soft ${dark ? "bg-white/10 text-white" : "bg-card text-ink"}`}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </Link>
+        <h1 className="min-w-0 flex-1 truncate font-kufi text-[19px] font-bold">
+          <T ar="الإشعارات" />
+          {unread > 0 ? (
+            <span className="num mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose px-1 align-middle text-[13px] font-extrabold text-rosefg">
+              {unread}
+            </span>
+          ) : null}
+        </h1>
+        {unread > 0 ? (
+          <form action={markAllRead}>
+            <button className={`shrink-0 text-[13px] font-bold ${dark ? "text-white/70" : "text-rosedeep"}`}>
+              <T ar="علّمي الكل كمقروء" />
+            </button>
+          </form>
+        ) : null}
       </div>
-      <div className="relative mt-[clamp(10px,1.8vh,18px)] min-h-[56px] flex-1 overflow-hidden rounded-3xl">
-        <img src="/photos/nails.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-4 pb-3 pt-8 text-right">
-          <div className="text-[13px] font-bold text-white"><T ar="خليكي أول واحدة تعرف" /></div>
-          <div className="text-[13px] font-semibold text-white/80"><T ar="مواعيد فاضية وعروض قريبة منك" /></div>
-        </div>
+
+      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} />
+
+      <div className="mt-3">
+        <NotificationList items={items} />
       </div>
-      <div className="mt-[clamp(14px,2.2vh,22px)] space-y-3">
-        <p className="text-center text-[13px] font-semibold text-muted"><T ar="تقدري توقفيها في أي وقت من حسابك" /></p>
-        <BtnLink href="/"><T ar="اسمحي بالإشعارات" /></BtnLink>
-        <a href="/" className="block text-center text-[13px] font-bold text-muted"><T ar="مش دلوقتي" /></a>
-      </div>
+
+      {nav}
     </div>
   );
 }

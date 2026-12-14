@@ -21,13 +21,13 @@ export function CartRow({
         <div className="line-clamp-2 text-[13px] font-bold leading-snug text-ink">{item.product.name}</div>
         <div className="mt-0.5 text-[13px] font-bold text-rosedeep"><Price p={item.product.price} /></div>
         <div className="mt-1.5 flex items-center gap-2">
-          <button type="button" onClick={() => step(item.qty - 1)} disabled={pending} className="h-[30px] w-[30px] rounded-lg bg-blush2 text-[15px] font-bold text-ink">−</button>
+          <button type="button" onClick={() => step(item.qty - 1)} disabled={pending} className="tap44 h-[30px] w-[30px] rounded-lg bg-blush2 text-[15px] font-bold text-ink">−</button>
           <span className="num w-7 text-center text-[13px] font-bold text-ink">{item.qty}</span>
-          <button type="button" onClick={() => step(item.qty + 1)} disabled={pending || item.qty >= item.product.stock} className="h-[30px] w-[30px] rounded-lg bg-blush2 text-[15px] font-bold text-ink disabled:text-muted">+</button>
+          <button type="button" onClick={() => step(item.qty + 1)} disabled={pending || item.qty >= item.product.stock} className="tap44 h-[30px] w-[30px] rounded-lg bg-blush2 text-[15px] font-bold text-ink disabled:text-muted">+</button>
           {item.qty >= item.product.stock ? <span className="text-[13px] font-semibold text-muted"><T ar="آخر قطع" /></span> : null}
         </div>
       </div>
-      <button type="button" onClick={() => start(() => void removeCartItem(item.id))} disabled={pending} className="shrink-0 self-start rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-bold text-danger">
+      <button type="button" onClick={() => start(() => void removeCartItem(item.id))} disabled={pending} className="tap44 shrink-0 self-start rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-bold text-danger">
         <T ar="شيل" />
       </button>
     </div>

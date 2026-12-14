@@ -5,6 +5,7 @@ import { cairoParts, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
 import { getLocale } from "./locale";
 import { segmentByKey, serviceWhere } from "./wheel";
+import { districtsForCountry } from "./districts";
 
 export const CATS = [
   { key: "all", label: "الكل", labelEn: "All" },
@@ -71,8 +72,8 @@ export async function isEnglish() {
 
 const listSalonsCached = unstable_cache(
   async (optsKey: string) => {
-    const opts = JSON.parse(optsKey) as { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string };
-    const { q, cat, sort = "rating", take = 20, who = "all", seg } = opts;
+    const opts = JSON.parse(optsKey) as { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string; area?: string };
+    const { q, cat, sort = "rating", take = 20, who = "all", seg, area } = opts;
     // only approved pages are visible to customers: a pending or rejected stylist stays hidden
     const where: any = { hiddenFromSearch: false, isSuspended: false, status: "APPROVED", country: opts.country ?? "EG" };
     if (who === "individual") where.type = "INDIVIDUAL";
@@ -80,18 +81,24 @@ const listSalonsCached = unstable_cache(
     const segDef = segmentByKey(seg);
     if (segDef) where.services = { some: serviceWhere(segDef) };
     else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
+    // a page whose owner account is deactivated is out of search, exactly like a hidden one
+    const and: any[] = [{ OR: [{ ownerId: null }, { owner: { isActive: true } }] }];
+    // the box looks for a service, a salon or a stylist. The area is a filter of its own,
+    // picked from the districts the salons in this market actually sit in.
     if (q) {
-      where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { nameEn: { contains: q, mode: "insensitive" } },
-        { district: { contains: q, mode: "insensitive" } },
-        { districtEn: { contains: q, mode: "insensitive" } },
-        { services: { some: { name: { contains: q, mode: "insensitive" }, isActive: true } } },
-        { services: { some: { nameEn: { contains: q, mode: "insensitive" }, isActive: true } } },
-        { tagline: { contains: q, mode: "insensitive" } },
-        { taglineEn: { contains: q, mode: "insensitive" } },
-      ];
+      and.push({
+        OR: [
+          { name: { contains: q, mode: "insensitive" } },
+          { nameEn: { contains: q, mode: "insensitive" } },
+          { services: { some: { name: { contains: q, mode: "insensitive" }, isActive: true } } },
+          { services: { some: { nameEn: { contains: q, mode: "insensitive" }, isActive: true } } },
+          { tagline: { contains: q, mode: "insensitive" } },
+          { taglineEn: { contains: q, mode: "insensitive" } },
+        ],
+      });
     }
+    if (area) and.push({ district: area });
+    where.AND = and;
     const orderBy =
       sort === "distance" ? [{ distanceKm: "asc" as const }] : sort === "price" ? [{ priceFrom: "asc" as const }] : [{ rating: "desc" as const }];
     const rows = await db.salon.findMany({ where, orderBy, take, include: salonInclude });
@@ -106,16 +113,62 @@ const listSalonsCached = unstable_cache(
  * The listing is shared by every reader, so the query result is cached for a
  * minute; only the Arabic/English swap happens per request, after the cache.
  */
-export async function listSalons(opts: { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string } = {}) {
+export async function listSalons(opts: { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string; area?: string } = {}) {
   const en = await isEnglish();
   const rows = await listSalonsCached(JSON.stringify(opts));
   return rows.map((r) => localized(r, en));
 }
 
+/**
+ * The areas this market offers, with how many results each one has under the filters
+ * already on.
+ *
+ * The list itself comes from src/lib/districts.ts, the same list the signup area step
+ * and her profile screen offer, so the filter can never show an area she cannot pick or
+ * miss one she can. The counts come from the rows, and a district an admin typed by hand
+ * is appended after the list rather than dropped.
+ */
+export async function districtsFor(opts: { country: string; q?: string; cat?: string; who?: string; seg?: string }) {
+  const { q, cat, who = "all", seg } = opts;
+  const where: any = { hiddenFromSearch: false, isSuspended: false, status: "APPROVED", country: opts.country };
+  if (who === "individual") where.type = "INDIVIDUAL";
+  if (who === "salon") where.type = { in: ["SALON", "SPA"] };
+  const segDef = segmentByKey(seg);
+  if (segDef) where.services = { some: serviceWhere(segDef) };
+  else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
+  const and: any[] = [{ OR: [{ ownerId: null }, { owner: { isActive: true } }] }];
+  if (q) {
+    and.push({
+      OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        { nameEn: { contains: q, mode: "insensitive" } },
+        { services: { some: { name: { contains: q, mode: "insensitive" }, isActive: true } } },
+        { services: { some: { nameEn: { contains: q, mode: "insensitive" }, isActive: true } } },
+        { tagline: { contains: q, mode: "insensitive" } },
+        { taglineEn: { contains: q, mode: "insensitive" } },
+      ],
+    });
+  }
+  where.AND = and;
+  const rows = await db.salon.groupBy({ by: ["district"], where, _count: { _all: true }, orderBy: { _count: { district: "desc" } } });
+  const counts = new Map(
+    rows.filter((r) => (r.district ?? "").trim().length > 0).map((r) => [r.district as string, r._count._all]),
+  );
+  const known = districtsForCountry(opts.country);
+  const out = known.map((name) => ({ name, count: counts.get(name) ?? 0 }));
+  for (const [name, count] of counts) if (!known.includes(name)) out.push({ name, count });
+  return out;
+}
+
 /** live numbers for the signup screens: approved providers and the countries they cover */
 export async function providerStats() {
   const rows = await db.salon.findMany({
-    where: { status: "APPROVED", hiddenFromSearch: false, isSuspended: false },
+    where: {
+      status: "APPROVED",
+      hiddenFromSearch: false,
+      isSuspended: false,
+      OR: [{ ownerId: null }, { owner: { isActive: true } }],
+    },
     select: { country: true },
   });
   return { providers: rows.length, countries: new Set(rows.map((r) => r.country)).size };
@@ -128,7 +181,8 @@ export async function pendingStylistCount() {
 /** the include the salon screen and its cache share */
 const salonPageInclude = {
   ...salonInclude,
-  staff: { orderBy: { sortOrder: "asc" as const } },
+  // a customer only ever sees the team she can actually book
+  staff: { where: { isActive: true }, orderBy: { sortOrder: "asc" as const } },
   offers: { where: { isActive: true }, orderBy: { sortOrder: "asc" as const } },
   reviews: { orderBy: { createdAt: "desc" as const }, take: 6, include: { customer: true } },
   owner: true,
@@ -279,12 +333,18 @@ export async function ownerLists(salonId: string, tz = "Africa/Cairo") {
   const now = new Date();
   const { start, end } = dayWindow(now, tz);
   const tomorrowEnd = new Date(end.getTime() + 86400000);
-  const include = { customer: true, service: true, staff: true, payment: true } as const;
+  // only what the dashboard draws: the customer's name, phone and avatar, the service
+  // name, and whether a payment exists plus its method
+  const include = {
+    customer: { select: { name: true, phone: true, avatarUrl: true } },
+    service: { select: { name: true } },
+    payment: { select: { method: true } },
+  } as const;
   const open = ["PENDING", "CONFIRMED"] as const;
 
-  const [today, tomorrow, upcoming, done, missed] = await Promise.all([
-    db.booking.findMany({ where: { salonId, startsAt: { gte: start, lt: end } }, orderBy: { startsAt: "asc" }, include }),
-    db.booking.findMany({ where: { salonId, startsAt: { gte: end, lt: tomorrowEnd } }, orderBy: { startsAt: "asc" }, include }),
+  // today and tomorrow are one contiguous window: one round trip, split here
+  const [twoDays, upcoming, done, missed] = await Promise.all([
+    db.booking.findMany({ where: { salonId, startsAt: { gte: start, lt: tomorrowEnd } }, orderBy: { startsAt: "asc" }, include }),
     db.booking.findMany({ where: { salonId, startsAt: { gte: tomorrowEnd }, status: { in: [...open] } }, orderBy: { startsAt: "asc" }, take: 30, include }),
     db.booking.findMany({ where: { salonId, status: { in: ["COMPLETED", "NO_SHOW", "DECLINED", "CANCELLED"] } }, orderBy: { startsAt: "desc" }, take: 20, include }),
     db.booking.findMany({
@@ -294,22 +354,28 @@ export async function ownerLists(salonId: string, tz = "Africa/Cairo") {
       include,
     }),
   ]);
+  const today = twoDays.filter((b) => b.startsAt < end);
+  const tomorrow = twoDays.filter((b) => b.startsAt >= end);
   return { today, tomorrow, upcoming, done, missed, start, end, now };
 }
 
 export async function ownerStats(salonId: string, tz = "Africa/Cairo") {
   const p = partsIn(new Date(), tz);
   const monthStart = utcFromZoned(tz, p.y, p.m, 1, 0, 0);
-  // month-to-date: only what already happened counts as revenue
+  const monthEnd = utcFromZoned(tz, p.y, p.m + 1, 1, 0, 0);
+  // "حجز الشهر ده" is the whole month, so a confirmed booking for tomorrow counts.
+  // Revenue stays month-to-date: money not collected yet is not revenue.
   const dayEnd = utcFromZoned(tz, p.y, p.m, p.d + 1, 0, 0);
-  const month = await db.booking.findMany({
-    where: { salonId, startsAt: { gte: monthStart, lt: dayEnd }, status: { in: ["CONFIRMED", "COMPLETED"] } },
-    select: { price: true, status: true },
-  });
-  const pending = await db.booking.count({ where: { salonId, status: "PENDING" } });
+  const [month, pending] = await Promise.all([
+    db.booking.findMany({
+      where: { salonId, startsAt: { gte: monthStart, lt: monthEnd }, status: { in: ["CONFIRMED", "COMPLETED"] } },
+      select: { price: true, status: true, startsAt: true },
+    }),
+    db.booking.count({ where: { salonId, status: "PENDING" } }),
+  ]);
   return {
     monthCount: month.length,
-    monthRevenue: month.reduce((a, b) => a + b.price, 0),
+    monthRevenue: month.filter((b) => b.startsAt < dayEnd).reduce((a, b) => a + b.price, 0),
     pending,
   };
 }
@@ -340,20 +406,23 @@ export async function ownerCustomers(salonId: string, q?: string) {
 }
 
 export async function customerProfile(salonId: string, customerId: string) {
-  const customer = await db.user.findUnique({ where: { id: customerId } });
+  // none of these four depends on the customer row, so they all go in one round
+  const [customer, bookings, note, loyalty, redemptions] = await Promise.all([
+    db.user.findUnique({ where: { id: customerId } }),
+    db.booking.findMany({
+      where: { salonId, customerId },
+      orderBy: { startsAt: "desc" },
+      include: { service: true, staff: true, payment: true },
+    }),
+    db.customerNote.findUnique({ where: { salonId_customerId: { salonId, customerId } } }),
+    db.loyaltyCard.findUnique({ where: { salonId_customerId: { salonId, customerId } } }),
+    db.loyaltyRedemption.findMany({
+      where: { salonId, customerId },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+  ]);
   if (!customer) return null;
-  const bookings = await db.booking.findMany({
-    where: { salonId, customerId },
-    orderBy: { startsAt: "desc" },
-    include: { service: true, staff: true, payment: true },
-  });
-  const note = await db.customerNote.findUnique({ where: { salonId_customerId: { salonId, customerId } } });
-  const loyalty = await db.loyaltyCard.findUnique({ where: { salonId_customerId: { salonId, customerId } } });
-  const redemptions = await db.loyaltyRedemption.findMany({
-    where: { salonId, customerId },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-  });
   const done = bookings.filter((b) => b.status === "COMPLETED");
   // the next visit, not the last one: bookings come back newest-first
   const future = bookings
@@ -397,15 +466,21 @@ export async function platformStats() {
   const p = cairoParts(now);
   const monthStart = new Date(Date.UTC(p.y, p.m - 1, 1, -2, 0, 0));
 
-  const [subs, invoices, commissions, commissionRows, monthBookings, salons, cardPaid, cashPaid] = await Promise.all([
-    db.salonSubscription.findMany({ include: { salon: true } }),
-    db.invoice.findMany({ include: { salon: true }, orderBy: { dueDate: "desc" } }),
+  const [subs, invoices, commissions, commissionRows, monthBookings, salons, paidByMethod] = await Promise.all([
+    db.salonSubscription.findMany({ include: { salon: { select: { name: true, nameEn: true, type: true } } } }),
+    db.invoice.findMany({
+      select: { id: true, status: true, dueDate: true, amount: true, salon: { select: { name: true, nameEn: true } } },
+      orderBy: { dueDate: "desc" },
+    }),
     db.ledgerEntry.aggregate({ where: { kind: "COMMISSION", occurredAt: { gte: monthStart } }, _sum: { amount: true } }),
     db.ledgerEntry.findMany({ where: { kind: "COMMISSION", occurredAt: { gte: monthStart } }, orderBy: { occurredAt: "desc" }, take: 12, include: { salon: true, booking: { include: { service: true } } } }),
     db.booking.groupBy({ by: ["salonId"], where: { startsAt: { gte: monthStart } }, _count: { _all: true }, _sum: { price: true } }),
-    db.salon.findMany({ include: { subscription: true, owner: true }, orderBy: { rating: "desc" } }),
-    db.payment.aggregate({ where: { method: "CARD", createdAt: { gte: monthStart } }, _sum: { amount: true } }),
-    db.payment.aggregate({ where: { method: "CASH", createdAt: { gte: monthStart } }, _sum: { amount: true } }),
+    db.salon.findMany({
+      select: { id: true, name: true, nameEn: true, district: true, districtEn: true, type: true, status: true, subscription: { select: { plan: true } } },
+      orderBy: { rating: "desc" },
+    }),
+    // one pass over the month's payments instead of one per method
+    db.payment.groupBy({ by: ["method"], where: { createdAt: { gte: monthStart } }, _sum: { amount: true } }),
   ]);
 
   // salon subscriptions are one number; individual stylists pay no subscription; commissions are their own lines
@@ -424,8 +499,8 @@ export async function platformStats() {
     .slice(0, 4);
 
   // what the customer paid, split by method: the salon keeps the service price, Touch keeps only card commission
-  const collectedCard = cardPaid._sum.amount ?? 0;
-  const collectedCash = cashPaid._sum.amount ?? 0;
+  const collectedCard = paidByMethod.find((r) => r.method === "CARD")?._sum.amount ?? 0;
+  const collectedCash = paidByMethod.find((r) => r.method === "CASH")?._sum.amount ?? 0;
   const platformRevenue = mrr + individualMrr + commissionTotal;
 
   return {
@@ -449,9 +524,16 @@ export async function platformStats() {
 }
 
 export async function monthlyRevenue() {
-  const rows = await db.ledgerEntry.findMany({ select: { kind: true, amount: true, occurredAt: true } });
-  const buckets = new Map<string, { sub: number; comm: number }>();
   const now = new Date();
+  // the chart covers six months; anything older was read and thrown away before
+  const first = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 5, 1));
+  // one grouped read: the database does the summing, and only for the window drawn
+  const rows = await db.ledgerEntry.groupBy({
+    by: ["kind", "occurredAt"],
+    where: { occurredAt: { gte: first } },
+    _sum: { amount: true },
+  });
+  const buckets = new Map<string, { sub: number; comm: number }>();
   for (let i = 5; i >= 0; i--) {
     const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1));
     buckets.set(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`, { sub: 0, comm: 0 });
@@ -460,21 +542,31 @@ export async function monthlyRevenue() {
     const key = `${r.occurredAt.getUTCFullYear()}-${String(r.occurredAt.getUTCMonth() + 1).padStart(2, "0")}`;
     const b = buckets.get(key);
     if (!b) continue;
-    if (r.kind === "SUBSCRIPTION") b.sub += r.amount;
-    else b.comm += r.amount;
+    if (r.kind === "SUBSCRIPTION") b.sub += r._sum.amount ?? 0;
+    else b.comm += r._sum.amount ?? 0;
   }
   return [...buckets.entries()].map(([k, v]) => ({ key: k, month: Number(k.slice(5)), ...v, total: v.sub + v.comm }));
 }
 
 export async function adminUsers() {
-  // role order is SUPER_ADMIN, SALON_OWNER, CUSTOMER, so a hard cap here silently cut every customer off the page
-  return db.user.findMany({ orderBy: [{ role: "asc" }, { createdAt: "desc" }], take: 300, include: { salon: true } });
+  // role order is SUPER_ADMIN, SALON_OWNER, CUSTOMER, so a hard cap here silently cut every customer off the page;
+  // newest first, and a deactivated account never sinks out of reach at the bottom
+  return db.user.findMany({ orderBy: [{ isActive: "asc" }, { createdAt: "desc" }], take: 300, include: { salon: true } });
 }
 
-/** real totals per role: the list is capped, so counting its rows undercounts whoever sorts last */
+/** real totals per role: the list is capped, so counting its rows undercounts whoever sorts last; a page of
+ *  rows must not make the header lie either, so the counts come from the table itself */
 export async function adminUserCounts() {
-  const rows = await db.user.groupBy({ by: ["role"], _count: { _all: true } });
-  return rows.reduce<Record<string, number>>((a, r) => ({ ...a, [r.role]: r._count._all }), {});
+  const [byRole, blocked, stylists] = await Promise.all([
+    db.user.groupBy({ by: ["role"], _count: { _all: true } }),
+    db.user.count({ where: { isActive: false } }),
+    // a freelance stylist is a SALON_OWNER row whose page is her own: the header counts
+    // the roles the rows show, so the two numbers can never disagree
+    db.user.count({ where: { role: "SALON_OWNER", salon: { type: "INDIVIDUAL" } } }),
+  ]);
+  const counts: Record<string, number> = {};
+  for (const r of byRole) counts[r.role] = r._count._all;
+  return { counts, blocked, stylists, salonOwners: (counts.SALON_OWNER ?? 0) - stylists };
 }
 
 export { commissionFor };

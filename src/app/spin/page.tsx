@@ -23,7 +23,7 @@ export default async function SpinPage() {
     <Shell nav={<CustomerNav pending={pending} />}>
       <div className="flex min-h-[calc(100dvh-120px)] flex-col">
       <div className="flex items-center justify-between px-[22px] pt-4">
-        <Link href="/" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
+        <Link href="/" className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
           <IconBack size={15} />
         </Link>
         <LocaleSwitch locale={locale} back="/spin" />

@@ -32,7 +32,7 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
                 type="button"
                 aria-label={locale === "en" ? "less" : "أقل"}
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
-                className="h-[34px] w-[34px] rounded-xl bg-blush2 text-[16px] font-bold text-ink"
+                className="tap44 h-[34px] w-[34px] rounded-xl bg-blush2 text-[16px] font-bold text-ink"
               >
                 −
               </button>
@@ -41,7 +41,7 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
                 type="button"
                 aria-label={locale === "en" ? "more" : "أكتر"}
                 onClick={() => setQty((q) => Math.min(stock, q + 1))}
-                className="h-[34px] w-[34px] rounded-xl bg-blush2 text-[16px] font-bold text-ink"
+                className="tap44 h-[34px] w-[34px] rounded-xl bg-blush2 text-[16px] font-bold text-ink"
               >
                 +
               </button>

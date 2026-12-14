@@ -5,6 +5,7 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { isStoredImage } from "./storage";
+import { notify, notifyAdmins } from "./notifications";
 
 async function requireAdmin() {
   const user = await currentUser();
@@ -115,6 +116,15 @@ export async function submitStylistApplication(formData: FormData) {
   });
   await db.staffMember.create({ data: { salonId, name, title: "كوافيرة مستقلة", photo: photos[0], rating: 0, sortOrder: 0 } });
 
+  // the platform is the one that has to look at this; the applicant is not told
+  // about her own submission, she is already on the status screen
+  const venue = await db.salon.findUnique({ where: { id: salonId }, select: { type: true } });
+  if (venue?.type === "INDIVIDUAL") {
+    await notifyAdmins("STYLIST_APPLICATION", { name, district });
+  } else if (venue) {
+    await notifyAdmins("SALON_REQUEST", { name, district });
+  }
+
   revalidatePath("/admin/requests");
   redirect("/join/stylist/status?sent=1");
 }
@@ -132,6 +142,8 @@ export async function approveStylist(formData: FormData) {
   });
   if (salon.ownerId) {
     await db.user.update({ where: { id: salon.ownerId }, data: { role: "SALON_OWNER" } });
+    // the answer she has been waiting for
+    await notify(salon.ownerId, "STYLIST_APPROVED", {});
   }
   revalidatePath("/admin/requests");
   revalidatePath("/search");
@@ -151,6 +163,7 @@ export async function rejectStylist(formData: FormData) {
     where: { id },
     data: { status: "REJECTED", hiddenFromSearch: true, rejectionReason: reason },
   });
+  if (salon.ownerId) await notify(salon.ownerId, "STYLIST_REJECTED", { reason });
   revalidatePath("/admin/requests");
   redirect("/admin/requests?done=rejected");
 }

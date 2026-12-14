@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
+import { notifySalonOwner } from "./notifications";
 
 const MAX_TEXT = 400;
 
@@ -28,7 +29,7 @@ export async function createReview(fd: FormData) {
 
   const booking = await db.booking.findFirst({
     where: { id: bookingId, customerId: user.id },
-    include: { salon: { select: { slug: true } }, review: true },
+    include: { salon: { select: { slug: true, ownerId: true } }, review: true },
   });
   if (!booking) redirect("/bookings");
 
@@ -41,6 +42,14 @@ export async function createReview(fd: FormData) {
     data: { salonId: booking.salonId, customerId: user.id, bookingId: booking.id, rating, text },
   });
   await syncSalonStats(booking.salonId);
+
+  // the salon reads the review; the customer wrote it, so she is not told about it
+  await notifySalonOwner(booking.salonId, "REVIEW_RECEIVED", {
+    customer: user.name,
+    rating,
+    snippet: text.slice(0, 80),
+    customerId: user.id,
+  });
 
   revalidatePath(`/salon/${booking.salon.slug}`);
   revalidatePath(`/salon/${booking.salon.slug}/reviews`);

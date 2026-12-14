@@ -51,7 +51,7 @@ export default async function OwnerOffers({ searchParams }: { searchParams: Prom
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13px] font-bold">{locale === "en" && o.titleEn ? o.titleEn : <T ar={o.title} />}</span>
+                    <span className="text-[13px] leading-tight font-bold">{locale === "en" && o.titleEn ? o.titleEn : <T ar={o.title} />}</span>
                     {o.badge ? <span className="shrink-0 rounded bg-blush px-1.5 py-0.5 text-[13px] font-extrabold text-rosedeep">{locale === "en" && o.badgeEn ? o.badgeEn : <T ar={o.badge} />}</span> : null}
                     {!o.isActive ? <Pill tone="grey"><T ar="مخفي" /></Pill> : null}
                   </div>

@@ -4,22 +4,19 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "./db";
 import { isStoredImage } from "./storage";
-import { setSession, clearSession, homeFor } from "./session";
+import { setSession, clearSession, currentUser, homeFor } from "./session";
 import { CONFIG } from "./config";
 import { randomInt } from "node:crypto";
+import { normalizePhone } from "./phone";
+import { COUNTRY_COOKIE } from "./country-pref";
+import { DISTRICT_NAMES } from "./districts";
 
 const PENDING = "touch_pending_phone";
 
-function normalize(input: string): string {
-  const digits = input.replace(/[^\d]/g, "");
-  if (digits.startsWith("20")) return "0" + digits.slice(2);
-  if (digits.startsWith("1") && digits.length === 10) return "0" + digits;
-  return digits;
-}
-
 export async function requestOtp(formData: FormData) {
-  const phone = normalize(String(formData.get("phone") ?? ""));
-  if (phone.length !== 11 || !phone.startsWith("01")) {
+  const country = String(formData.get("country") ?? "EG");
+  const phone = normalizePhone(String(formData.get("phone") ?? ""), country);
+  if (!phone) {
     redirect("/login?error=phone");
   }
   // a new login starts from nobody: an abandoned or failed attempt must never
@@ -27,6 +24,8 @@ export async function requestOtp(formData: FormData) {
   await clearSession();
   const jar = await cookies();
   jar.set(PENDING, phone, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
+  // the market they signed in from, so the next screen does not default back to Egypt
+  jar.set(COUNTRY_COOKIE, country, { httpOnly: false, sameSite: "lax", path: "/", maxAge: 31536000 });
 
   // how many codes this phone asked for in the last window
   const windowStart = new Date(Date.now() - CONFIG.otpSendWindowMinutes * 60000);
@@ -81,6 +80,11 @@ export async function verifyOtp(formData: FormData) {
 
   const existing = await db.user.findUnique({ where: { phone } });
   if (existing) {
+    // deactivated by an admin: the code is spent, no session is handed out
+    if (!existing.isActive) {
+      jar.delete(PENDING);
+      redirect("/login?error=blocked");
+    }
     await setSession({ userId: existing.id, role: existing.role, name: existing.name, phone: existing.phone });
     jar.delete(PENDING);
     redirect(homeFor(existing.role));
@@ -89,6 +93,9 @@ export async function verifyOtp(formData: FormData) {
 }
 
 export async function completeSignup(formData: FormData) {
+  // her own profile posts here with intent=edit-profile: the edit writes the same three
+  // fields signup writes, so the deployment does not gain a server action for it
+  if (String(formData.get("intent") ?? "") === "edit-profile") return saveCustomerProfile(formData);
   const jar = await cookies();
   const phone = jar.get(PENDING)?.value;
   if (!phone) redirect("/login");
@@ -108,4 +115,37 @@ export async function completeSignup(formData: FormData) {
 export async function logout() {
   await clearSession();
   redirect("/welcome");
+}
+
+/**
+ * Her own profile: her name, her photo and her area, the three things signup already
+ * told her she can change from her account.
+ *
+ * Her phone is not here on purpose: it is the login, so changing it is the admin's job.
+ * Everything this needs is already imported by this module. Errors come back as a code
+ * on the same screen, the way the other form flows in this app report theirs.
+ */
+async function saveCustomerProfile(fd: FormData): Promise<never> {
+  const user = await currentUser();
+  if (!user) redirect("/login");
+
+  const name = String(fd.get("name") ?? "").trim();
+  const district = String(fd.get("district") ?? "").trim();
+  const avatarUrl = String(fd.get("avatarUrl") ?? "").trim();
+
+  // the same rule signup uses, so a name that was accepted then is accepted now
+  if (name.length < 3) redirect("/account?edit=1&error=name");
+  // only the areas the screen offers, or the one she already has
+  if (district && district !== user.district && !DISTRICT_NAMES.includes(district)) redirect("/account?edit=1&error=area");
+
+  await db.user.update({
+    where: { id: user.id },
+    data: {
+      name,
+      district: district || user.district,
+      // a photo has to be one this app stored; empty means the letter avatar
+      avatarUrl: isStoredImage(avatarUrl) ? avatarUrl : null,
+    },
+  });
+  redirect("/account?edit=1&saved=1");
 }
