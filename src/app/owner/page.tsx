@@ -18,6 +18,7 @@ import { Clock, LongDate, Price, ShortDate } from "@/components/l10n";
 import { PendingButton } from "@/components/pending-button";
 import { NotificationBell } from "@/components/notification-bell";
 import { PushPrompt } from "@/components/push-prompt";
+import { subState } from "@/lib/subscription";
 import { hasPushSubscription, unreadCount } from "@/lib/notifications";
 
 const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
@@ -63,6 +64,7 @@ export default async function OwnerHome({
   const stillDue = today.filter((b) => b.status === "CONFIRMED" && !b.payment);
   const expected = stillDue.reduce((a, b) => a + b.price, 0);
   const renewDays = salon.subscription ? daysBetween(new Date(), salon.subscription.renewsAt) : 0;
+  const subStateNow = subState(salon.subscription);
   const [unread, pushOn] = await Promise.all([unreadCount(user.id), hasPushSubscription(user.id)]);
 
   const tabs: { key: Tab; label: string; count: number }[] = [
@@ -431,12 +433,24 @@ export default async function OwnerHome({
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-bold"><T ar="اشتراكك" /></span>
-          <Pill tone={salon.subscription?.status === "ACTIVE" ? "green" : "amber"}>
-            {salon.subscription?.status === "ACTIVE" ? "نشط" : salon.subscription?.status === "SUSPENDED" ? "موقوف" : "متأخر"}
+          <Pill tone={subStateNow === "ACTIVE" || subStateNow === "TRIAL" ? "green" : "amber"}>
+            {subStateNow === "TRIAL" ? <T ar="تجربة" /> : subStateNow === "ACTIVE" ? <T ar="نشط" /> : subStateNow === "SUSPENDED" ? <T ar="موقوف" /> : subStateNow === "NONE" ? <T ar="من غير اشتراك" /> : <T ar="متأخر" />}
           </Pill>
         </div>
         <div className="num mt-1.5 text-[13px] font-semibold text-muted">
-          <Price p={salon.subscription?.price ?? 49900} /><T ar="/ شهرياً · التجديد" /> {salon.subscription ? <ShortDate at={salon.subscription.renewsAt} /> : "—"} <T ar="· فاضل" /> {renewDays} <T ar="يوم" /></div>
+          {subStateNow === "NONE" ? (
+            <T ar="مفيش اشتراك مسجل على الصالون — كلمي الدعم لو ده مش متوقع" />
+          ) : subStateNow === "TRIAL" ? (
+            <>
+              <T ar="تجربة مجانية · فاضل" /> {renewDays} <T ar="يوم" /> <T ar="· بعدها" />{" "}
+              <Price p={salon.subscription?.price ?? 49900} /> <T ar="/ شهرياً" />
+            </>
+          ) : (
+            <>
+              <Price p={salon.subscription?.price ?? 49900} /><T ar="/ شهرياً · التجديد" /> {salon.subscription ? <ShortDate at={salon.subscription.renewsAt} /> : "—"} <T ar="· فاضل" /> {renewDays} <T ar="يوم" />
+            </>
+          )}
+        </div>
         <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
           <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة الشهر ١٪ على الدفع بالكارت بس — بند لوحده، مش على سعر الخدمة" /> </div>
       </div>
