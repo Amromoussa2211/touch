@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { db } from "./db";
+import { subState } from "./subscription";
 import { cairoParts, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
 import { getLocale } from "./locale";
@@ -83,6 +84,9 @@ const listSalonsCached = unstable_cache(
     else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
     // a page whose owner account is deactivated is out of search, exactly like a hidden one
     const and: any[] = [{ OR: [{ ownerId: null }, { owner: { isActive: true } }] }];
+    // nothing bookable above 0 EGP is not a result: a test page with no priced service never
+    // reaches a customer, and nothing has to be deleted to keep it out
+    and.push({ services: { some: { isActive: true, price: { gt: 0 } } } });
     // the box looks for a service, a salon or a stylist. The area is a filter of its own,
     // picked from the districts the salons in this market actually sit in.
     if (q) {
@@ -137,6 +141,8 @@ export async function districtsFor(opts: { country: string; q?: string; cat?: st
   if (segDef) where.services = { some: serviceWhere(segDef) };
   else if (cat && cat !== "all") where.services = { some: { category: cat, isActive: true } };
   const and: any[] = [{ OR: [{ ownerId: null }, { owner: { isActive: true } }] }];
+  // the same rule as the list, so an area's count never promises a page the list will not show
+  and.push({ services: { some: { isActive: true, price: { gt: 0 } } } });
   if (q) {
     and.push({
       OR: [
@@ -486,11 +492,13 @@ export async function platformStats() {
   // salon subscriptions are one number; individual stylists pay no subscription; commissions are their own lines
   const salonSubs = subs.filter((s) => s.salon.type !== "INDIVIDUAL");
   const individualSubs = subs.filter((s) => s.salon.type === "INDIVIDUAL");
-  const mrr = salonSubs.reduce((a, s) => a + s.price, 0);
+  // a trial salon has not been billed yet, so it is not revenue: the list and the money
+  // read the same state or they disagree the moment a new salon is created
+  const mrr = salonSubs.filter((s) => subState(s) !== "TRIAL").reduce((a, s) => a + s.price, 0);
   const individualMrr = individualSubs.reduce((a, s) => a + s.price, 0);
   const commissionTotal = commissions._sum.amount ?? 0;
   const stylists = salons.filter((s) => s.type === "INDIVIDUAL");
-  const late = subs.filter((s) => s.status === "LATE");
+  const late = subs.filter((s) => subState(s) === "LATE");
   const counts = new Map(monthBookings.map((b) => [b.salonId, { count: b._count._all, revenue: b._sum.price ?? 0 }]));
   const top = [...counts.entries()]
     .map(([id, v]) => ({ salon: salons.find((s) => s.id === id)!, ...v }))
