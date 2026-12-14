@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { LocationPicker } from "@/components/location-picker";
+import { PhotoInput } from "@/components/photo-input";
 import { T } from "@/components/t";
 import { createSalon, updateSalon, type FormState } from "@/lib/admin-crud";
 
@@ -168,6 +169,13 @@ export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: Sal
         <span className="text-[13px] font-bold text-white/70">
           <T ar="صورة الغلاف" />
         </span>
+        <div className="mt-1.5">
+          <PhotoInput
+            value={cover}
+            onChange={setCover}
+            hint={<T ar="ارفعي صورة من الموبايل، أو اختاري واحدة من الصور الجاهزة تحت." />}
+          />
+        </div>
         {e.coverPhoto ? <span className="mt-1 block rounded-lg bg-dangerdeep/40 px-2 py-1 text-[13px] font-bold text-dangeron">{e.coverPhoto}</span> : null}
         <div className="mt-1.5 grid grid-cols-4 gap-1.5">
           {PHOTOS.map((p) => (
@@ -184,6 +192,37 @@ export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: Sal
           ))}
         </div>
       </div>
+
+      {mode === "new" ? (
+        <div className="mt-4 rounded-2xl bg-white/[.06] p-3">
+          <div className="text-[13px] font-bold text-white/70"><T ar="أول خدمة (اختياري)" /></div>
+          <p className="mt-1 text-[13px] font-semibold leading-relaxed text-white/45">
+            <T ar="الصالون مش بيظهر في البحث غير لما يكون عنده خدمة بسعر أكبر من صفر — تقدر تضيفيها من هنا أو من صفحة الصالون بعدين." />
+          </p>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Field label="اسم الخدمة" error={e.serviceName}>
+              <input name="serviceName" placeholder="منيكير" className={input} />
+            </Field>
+            <Field label="التصنيف">
+              <select name="serviceCategory" className={input} defaultValue="NAILS">
+                <option value="NAILS">أظافر</option>
+                <option value="LASHES">رموش</option>
+                <option value="HAIR">شعر</option>
+                <option value="MAKEUP">مكياج</option>
+                <option value="SPA">سبا</option>
+              </select>
+            </Field>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Field label="السعر (ج.م)" error={e.servicePrice}>
+              <input name="servicePrice" inputMode="numeric" placeholder="250" className={`${input} num`} />
+            </Field>
+            <Field label="المدة (دقيقة)" error={e.serviceMin}>
+              <input name="serviceMin" inputMode="numeric" placeholder="60" className={`${input} num`} />
+            </Field>
+          </div>
+        </div>
+      ) : null}
 
       {e.form ? <div className="mt-3 rounded-xl bg-dangerdeep/40 p-2.5 text-[13px] font-bold text-dangeron">{e.form}</div> : null}
       {state.ok ? <div className="mt-3 rounded-xl bg-okdeep/30 p-2.5 text-[13px] font-bold text-okon"><T ar="اتحفظ ✓" /></div> : null}
