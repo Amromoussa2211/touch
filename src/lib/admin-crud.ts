@@ -13,7 +13,7 @@ import { currentUser } from "./session";
 import { egp } from "./money";
 import { asLocalPhone, CATEGORIES, validateSalon, validateService, validateStaff } from "./admin-validate";
 import { notifySalonOwner } from "./notifications";
-import { trialPeriod } from "./subscription";
+import { monthlyPrice, trialPeriod } from "./subscription";
 import { CONFIG } from "./config";
 
 export type FormState = {
@@ -122,7 +122,7 @@ export async function createSalon(_prev: FormState, fd: FormData): Promise<FormS
   // owner's card and the admin list read, so it has to exist from the first second
   const trial = trialPeriod();
   await db.salonSubscription.create({
-    data: { salonId: salon.id, price: CONFIG.salonSubscriptionPrice, status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
+    data: { salonId: salon.id, price: monthlyPrice(v.type), status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
   });
 
   // the first service, when it was typed: a salon with no service priced above zero stays
