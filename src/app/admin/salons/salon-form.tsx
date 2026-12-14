@@ -52,10 +52,30 @@ function Field({ label, error, children }: { label: string; error?: string; chil
 const input =
   "mt-1 h-[42px] w-full rounded-xl border border-white/15 bg-white/10 px-3 text-[13px] font-semibold text-white outline-none placeholder:text-white/35 focus:border-rose";
 
+/** both sides compared the way they are written: no harakat, no tatweel, one space, alef fixed */
+function sameWord(a: string, b: string) {
+  const norm = (v: string) =>
+    v
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+      .replace(/[\u0622\u0623\u0625]/g, "\u0627")
+      .replace(/\s+/g, " ")
+      .trim();
+  return norm(a).includes(norm(b));
+}
+
 export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: SalonFormValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(mode === "new" ? createSalon : updateSalon, {});
   const [cover, setCover] = useState(values?.coverPhoto ?? "");
+  // the map opens on downtown Cairo whatever area the admin typed, so a salon could be saved
+  // with a pin in one district and the area field saying another. Watch the pin and say so.
+  const [district, setDistrict] = useState(values?.district ?? "");
+  const [pin, setPin] = useState<{ address: string; lat: number | null; lng: number | null }>({
+    address: "",
+    lat: values?.lat ?? null,
+    lng: values?.lng ?? null,
+  });
   const e = state.errors ?? {};
+  const pinOff = district.trim().length > 1 && pin.lat != null && pin.address.trim().length > 0 && !sameWord(pin.address, district);
 
   return (
     <form action={action} className="px-[22px] pb-6">
@@ -84,7 +104,7 @@ export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: Sal
 
       <div className="grid grid-cols-2 gap-2">
         <Field label="المنطقة" error={e.district}>
-          <input name="district" defaultValue={values?.district} placeholder="المعادي" className={input} />
+          <input name="district" defaultValue={values?.district} placeholder="المعادي" className={input} onChange={(ev) => setDistrict(ev.target.value)} />
         </Field>
         <Field label="المنطقة بالإنجليزي">
           <input name="districtEn" defaultValue={values?.districtEn} placeholder="Maadi" className={input} dir="ltr" />
@@ -132,8 +152,15 @@ export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: Sal
             initialLat={values?.lat ?? null}
             initialLng={values?.lng ?? null}
             required={false}
+            onPick={(p) => setPin(p)}
           />
         </div>
+        {pinOff ? (
+          <span className="mt-1 block rounded-lg bg-[#7A5B2A]/40 px-2 py-1 text-[13px] font-bold text-warnon">
+            <T ar="الدبوس على" /> {pin.address} — <T ar="مش واضح إنه في" /> {district}.{" "}
+            <T ar="اسحبي الدبوس على العنوان الصح قبل الحفظ." />
+          </span>
+        ) : null}
         {e.pin ? <span className="mt-1 block rounded-lg bg-dangerdeep/40 px-2 py-1 text-[13px] font-bold text-dangeron">{e.pin}</span> : null}
       </div>
 
