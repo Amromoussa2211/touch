@@ -279,19 +279,27 @@ export async function addTeamMember(_prev: FormState, fd: FormData): Promise<For
   redirect(`/owner/card?done=${active ? "member-on" : "member-off"}`);
 }
 
-/** her photo, set or changed straight from her row */
-export async function setTeamMemberPhoto(fd: FormData) {
+/** a team member's own row, editable after she is added: her name, her specialty, her photo */
+export async function updateTeamMember(fd: FormData) {
   const salon = await ownedSalon();
   const id = String(fd.get("id") ?? "");
   const member = await db.staffMember.findUnique({ where: { id } });
   // an owner only ever touches her own team
   if (!member || member.salonId !== salon.id) redirect("/owner/card");
+  const name = String(fd.get("name") ?? "").trim();
+  const title = String(fd.get("title") ?? "").trim();
+  // her name is what customers read, so it cannot be emptied; the photo and the specialty can
+  if (name.length < 3) redirect("/owner/card?error=member-name");
   const picked = String(fd.get("photo") ?? "").trim();
   const photo = picked && (storedImage(picked) || isTeamPhoto(picked)) ? picked : null;
-  await db.staffMember.update({ where: { id }, data: { photo } });
+  await db.staffMember.update({
+    where: { id },
+    data: { name, title: title || member.title, photo },
+  });
   revalidatePath("/owner/card");
   revalidatePath(`/salon/${salon.slug}`);
-  redirect("/owner/card?done=member-photo");
+  revalidatePath("/search");
+  redirect("/owner/card?done=member-saved");
 }
 
 /** "https://mysalon.com/" typed by hand becomes "mysalon.com", the shape the card links from */
@@ -384,6 +392,11 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
   const visibleName = v.name.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
   if (visibleName.length < 2) errors.name = "اسم الصالون مطلوب (حرفين على الأقل)";
 
+  // a value she empties is either saved empty (the optional ones) or refused with a message.
+  // It is never quietly replaced by what was there before: that made an edit look saved.
+  if (!v.tagline.trim()) errors.tagline = "الوصف القصير مطلوب — دي الجملة اللي بتظهر تحت اسمك";
+  if (!v.address.trim()) errors.address = "العنوان مطلوب";
+
   const bio = txt("bio");
   const bioEn = txt("bioEn");
   if (bio.length > 600) errors.bio = "الوصف طويل — خليه ٦٠٠ حرف أو أقل";
@@ -432,9 +445,9 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
       nameEn: v.nameEn || null,
       // the letter on the card is the first letter of the name, so it follows a rename
       logoLetter: v.name.trim().slice(0, 1),
-      tagline: v.tagline || salon.tagline,
+      tagline: v.tagline,
       taglineEn: v.taglineEn || null,
-      address: v.address || salon.address,
+      address: v.address,
       addressEn: v.addressEn || null,
       phone,
       whatsapp: waLocal ? waLocal.replace(/^0/, "20") : salon.whatsapp,
