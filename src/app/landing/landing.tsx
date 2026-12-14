@@ -32,6 +32,9 @@ function useReveal() {
       items.forEach((i) => i.classList.add("in"));
       return;
     }
+    // the hidden state is opt-in: the styles only hide [data-rv] under .rv-ready, so a page
+    // that never hydrates keeps its content visible instead of going blank
+    el.classList.add("rv-ready");
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
