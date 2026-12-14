@@ -120,6 +120,26 @@ export async function createSalon(_prev: FormState, fd: FormData): Promise<FormS
     data: { salonId: salon.id, price: CONFIG.salonSubscriptionPrice, status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
   });
 
+  // the first service, when it was typed: a salon with no service priced above zero stays
+  // out of search, so this is the shortest path from "created" to "visible"
+  const serviceName = txt(fd, "serviceName");
+  const servicePrice = Math.round(Number(txt(fd, "servicePrice")));
+  const serviceMin = Math.round(Number(txt(fd, "serviceMin")));
+  const serviceCategory = txt(fd, "serviceCategory") || "NAILS";
+  if (serviceName.trim().length >= 2 && servicePrice > 0 && serviceMin >= 10) {
+    await db.service.create({
+      data: {
+        salonId: salon.id,
+        name: serviceName.trim(),
+        price: servicePrice * 100,
+        durationMin: serviceMin,
+        category: serviceCategory as any,
+        sortOrder: 0,
+      },
+    });
+    await db.salon.update({ where: { id: salon.id }, data: { priceFrom: servicePrice * 100 } });
+  }
+
   revalidatePath("/admin");
   revalidatePath("/admin/salons");
   revalidatePath("/search");
