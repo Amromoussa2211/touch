@@ -590,6 +590,8 @@ html[data-theme="dark"] .lp-modal .demo { background: #241c3d; }
 .lp-cat .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: #6d3fd6; }
 .lp-cat h3 { margin-top: 10px; font-size: 18px; font-weight: 800; }
 .lp-cat p { margin-top: 8px; font-size: 14px; line-height: 1.85; color: var(--ink2); }
+.lp-cat .art.photo { height: 136px; }
+.lp-cat .art.photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; }
 .lp-cat .art { margin-top: 14px; height: 96px; border-radius: 16px; position: relative; overflow: hidden; background: linear-gradient(160deg, rgba(139, 92, 246, 0.12), rgba(139, 92, 246, 0.04)); }
 .lp-cat .home-visit { position: absolute; inset: 0; display: grid; place-items: center; }
 .lp-cat .dotline { display: flex; align-items: center; gap: 8px; }
@@ -653,23 +655,17 @@ html[data-theme="dark"] .lp-stampgrid .stamp .pupil { animation-name: stampPupil
 html[data-theme="dark"] .lp-prize { color: #c9b4ff; }
 
 /* ---------- the shop ---------- */
-.lp-shop { margin-top: 34px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.lp-shop { margin-top: 34px; display: grid; grid-template-columns: minmax(0, 460px); justify-content: center; gap: 16px; }
 .lp-product { border-radius: 22px; overflow: hidden; background: var(--card); border: 1px solid rgba(58, 34, 41, 0.07); box-shadow: 0 26px 50px -46px rgba(58, 34, 41, 0.65); transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .lp-product:hover { transform: translateY(-4px); }
-.lp-product .pack { position: relative; height: 150px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
-.lp-product .pack .brand { font-family: var(--font-kufi); font-size: 15px; font-weight: 800; letter-spacing: 0.5px; }
-.lp-product .pack .nm { font-size: 11px; font-weight: 700; opacity: 0.9; line-height: 1.5; }
-.lp-product .pack .bottle { position: absolute; inset-inline-end: 18px; bottom: 18px; width: 34px; height: 62px; border-radius: 9px 9px 7px 7px; background: rgba(255, 255, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
-.lp-product .pack .bottle::before { content: ""; position: absolute; top: -9px; left: 50%; transform: translateX(-50%); width: 14px; height: 10px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
-.lp-product .meta { padding: 14px; display: grid; gap: 4px; }
+.lp-product .shot { display: block; width: 100%; height: 240px; object-fit: cover; }
+.lp-product .meta { padding: 16px 16px 18px; display: grid; gap: 4px; }
 .lp-product .meta b { font-size: 14px; font-weight: 800; }
 .lp-product .meta .nm2 { font-size: 12.5px; font-weight: 700; color: var(--ink2); }
 .lp-product .meta .ar { font-size: 12px; color: var(--mut); }
 .lp-product .meta .price { margin-top: 6px; font-size: 14px; font-weight: 800; color: var(--c2); }
 html[data-theme="dark"] .lp-product { border-color: rgba(255, 255, 255, 0.1); }
 html[data-theme="dark"] .lp-product .meta .price { color: #c9b4ff; }
-@media (max-width: 960px) { .lp-shop { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 620px) { .lp-shop { grid-template-columns: 1fr; } }
 
 /* ---------- the map ---------- */
 .lp-market-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
@@ -682,14 +678,8 @@ html[data-theme="dark"] .lp-map-box { border-color: rgba(255, 255, 255, 0.12); b
 .lp-map-empty { display: grid; place-items: center; height: 100%; font-size: 14px; font-weight: 700; color: var(--mut); }
 
 /* ---------- the drawn stylist and spa ---------- */
-.lp-stylist, .lp-spa { width: 100%; height: 100%; display: block; }
-.lp-stylist .hair { transform-origin: 84px 60px; animation: sway 6s ease-in-out infinite; }
+.lp-spa { width: 100%; height: 100%; display: block; }
 @keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
-.lp-stylist .brush { animation: bob 4s ease-in-out infinite; }
-.lp-stylist .glowdot { fill: rgba(139, 92, 246, 0.12); }
-.lp-stylist .spark { animation: twinkle 3s ease-in-out infinite; }
-.lp-stylist .spark.s2 { animation-delay: 0.8s; }
-.lp-stylist .spark.s3 { animation-delay: 1.6s; }
 @keyframes twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.15); } }
 .lp-spa .flame { transform-origin: 145px 54px; animation: flicker 1.8s ease-in-out infinite; }
 @keyframes flicker { 0%, 100% { transform: scaleY(1) translateY(0); opacity: 1; } 40% { transform: scaleY(1.12) translateY(-1px); opacity: 0.9; } 70% { transform: scaleY(0.94) translateY(0.5px); opacity: 1; } }
