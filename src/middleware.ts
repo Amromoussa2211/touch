@@ -1,41 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Release gate 2: any hosted preview must be access-protected from the first
- * deploy. Vercel Deployment Protection is the primary lock; this is the second
- * one, and it costs nothing. It is a no-op locally (no DEMO_GATE_PASSWORD).
+ * The site is public. The demo password gate that used to live here is gone: it read
+ * DEMO_GATE_PASSWORD and answered every page but the landing one with a 401 and a browser
+ * password prompt. Amr asked for it off on 14 Dec 2026, before launch.
+ *
+ * Nothing here decides who may see what any more. Every private screen and route keeps its
+ * own check: the /admin and /owner layouts re-read the session and the role before they
+ * render, every owner action re-derives the salon from the session, and each API route
+ * answers 401 on its own (uploads, notifications, push, owner visibility).
+ *
+ * What is left is one redirect: /join was the provider door in old links and it has no page.
  */
-const PASSWORD = process.env.DEMO_GATE_PASSWORD;
-const USER = process.env.DEMO_GATE_USER ?? "touch";
-
-/**
- * The one public door: the marketing page and the files it needs to render.
- * Everything else still asks for the password.
- */
-const OPEN = ["/landing", "/fonts", "/icons", "/manifest.webmanifest", "/api/notifications/dispatch"];
-
 export function middleware(req: NextRequest) {
-  if (!PASSWORD) return NextResponse.next();
   const { pathname } = req.nextUrl;
-  // /join was the provider door in old links and it has no page: send it to the one that exists
-  if (pathname === "/join" || pathname === "/join/") return NextResponse.redirect(new URL("/join/stylist", req.url));
-  if (OPEN.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
-  const header = req.headers.get("authorization") ?? "";
-  if (header.startsWith("Basic ")) {
-    const decoded = atob(header.slice(6));
-    const idx = decoded.indexOf(":");
-    if (decoded.slice(0, idx) === USER && decoded.slice(idx + 1) === PASSWORD) {
-      return NextResponse.next();
-    }
+  if (pathname === "/join" || pathname === "/join/") {
+    return NextResponse.redirect(new URL("/join/stylist", req.url));
   }
-  return new NextResponse("Touch demo — access restricted", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Touch demo", charset="UTF-8"' },
-  });
+  return NextResponse.next();
 }
 
 export const config = {
-  // the door only guards pages: the build output, the fonts, the icons and the manifest are
-  // already public (see OPEN), so they skip the function entirely instead of entering it
+  // the build output, the fonts, the icons and the manifest never enter the function
   matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/|icons/|manifest.webmanifest).*)"],
 };
