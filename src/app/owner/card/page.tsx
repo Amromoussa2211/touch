@@ -5,7 +5,7 @@ import { ownerSalon } from "@/lib/queries";
 import { SalonProfileForm } from "./profile-form";
 import { ServiceEditor } from "./service-editor";
 import { TeamForm } from "./team-form";
-import { TeamPhotoForm } from "./team-photo";
+import { TeamMemberEditor } from "./team-member";
 import { setTeamMemberActive } from "@/lib/owner-actions";
 import { Pill, Rate } from "@/components/ui";
 import { formatEGP } from "@/lib/money";
@@ -226,7 +226,7 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
                 <span className="shrink-0 rounded-lg bg-sheets px-2 py-1 text-[13px] font-bold text-soft"><T ar="بدون حساب" /></span>
               )}
             </div>
-            <TeamPhotoForm id={st.id} photo={st.photo} name={st.name} />
+            <TeamMemberEditor id={st.id} name={st.name} title={st.title} photo={st.photo} />
           </div>
         ))}
       </div>
