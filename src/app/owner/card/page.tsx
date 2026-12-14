@@ -5,6 +5,7 @@ import { ownerSalon } from "@/lib/queries";
 import { SalonProfileForm } from "./profile-form";
 import { ServiceEditor } from "./service-editor";
 import { TeamForm } from "./team-form";
+import { TeamPhotoForm } from "./team-photo";
 import { setTeamMemberActive } from "@/lib/owner-actions";
 import { Pill, Rate } from "@/components/ui";
 import { formatEGP } from "@/lib/money";
@@ -196,33 +197,36 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
       </div>
       <div className="mt-2 space-y-1.5 px-[22px]">
         {salon.staff.map((st) => (
-          <div key={st.id} className={`flex items-center gap-2.5 rounded-xl bg-card p-2 shadow-soft ${st.isActive ? "" : "opacity-60"}`}>
-            <div className="h-9 w-9 overflow-hidden rounded-lg bg-blush">
-              <img src={st.photo ?? "/photos/team1.jpg"} alt={st.name} className="h-full w-full object-cover" />
+          <div key={st.id} className={`rounded-xl bg-card p-2 shadow-soft ${st.isActive ? "" : "opacity-60"}`}>
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-blush">
+                <img src={st.photo ?? "/photos/team1.jpg"} alt={st.name} className="h-full w-full object-cover" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-bold">{locale === "en" && st.nameEn ? st.nameEn : st.name}</div>
+                <div className="truncate text-[13px] font-semibold text-muted">{locale === "en" && st.titleEn ? st.titleEn : st.title}</div>
+              </div>
+              <span className="num flex items-center gap-0.5 text-[13px] font-extrabold">
+                <IconStar size={8} className="text-warn" />
+                {st.rating.toFixed(1)}
+              </span>
+              {st.userId ? (
+                <form action={setTeamMemberActive} className="shrink-0">
+                  <input type="hidden" name="id" value={st.id} />
+                  <input type="hidden" name="active" value={st.isActive ? "0" : "1"} />
+                  <button
+                    className={`flex h-[30px] items-center justify-center rounded-lg px-2 text-[13px] font-bold ${
+                      st.isActive ? "bg-dangersoft text-danger" : "bg-oksoft text-ok"
+                    }`}
+                  >
+                    {st.isActive ? <T ar="إيقاف" /> : <T ar="رجّعيها" />}
+                  </button>
+                </form>
+              ) : (
+                <span className="shrink-0 rounded-lg bg-sheets px-2 py-1 text-[13px] font-bold text-soft"><T ar="بدون حساب" /></span>
+              )}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-bold">{locale === "en" && st.nameEn ? st.nameEn : st.name}</div>
-              <div className="truncate text-[13px] font-semibold text-muted">{locale === "en" && st.titleEn ? st.titleEn : st.title}</div>
-            </div>
-            <span className="num flex items-center gap-0.5 text-[13px] font-extrabold">
-              <IconStar size={8} className="text-warn" />
-              {st.rating.toFixed(1)}
-            </span>
-            {st.userId ? (
-              <form action={setTeamMemberActive} className="shrink-0">
-                <input type="hidden" name="id" value={st.id} />
-                <input type="hidden" name="active" value={st.isActive ? "0" : "1"} />
-                <button
-                  className={`flex h-[30px] items-center justify-center rounded-lg px-2 text-[13px] font-bold ${
-                    st.isActive ? "bg-dangersoft text-danger" : "bg-oksoft text-ok"
-                  }`}
-                >
-                  {st.isActive ? <T ar="إيقاف" /> : <T ar="رجّعيها" />}
-                </button>
-              </form>
-            ) : (
-              <span className="shrink-0 rounded-lg bg-sheets px-2 py-1 text-[13px] font-bold text-soft"><T ar="بدون حساب" /></span>
-            )}
+            <TeamPhotoForm id={st.id} photo={st.photo} name={st.name} />
           </div>
         ))}
       </div>
