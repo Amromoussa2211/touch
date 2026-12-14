@@ -79,7 +79,7 @@ locally beyond the two database URLs and a session secret.
 |---|---|
 | `DATABASE_URL`, `DIRECT_URL` | Postgres connection strings (pooled for the app, direct for migrations) |
 | `SESSION_SECRET` | Signs the session cookie. Use a long random string in production |
-| `DEMO_GATE_USER`, `DEMO_GATE_PASSWORD` | Optional HTTP basic auth in front of a public demo (`src/middleware.ts`). No-ops when the password is unset |
+| — | The demo password gate was removed on 14 Dec 2026 at Amr's request, before launch: the site is public, and every private screen keeps its own sign-in check (`/admin` and `/owner` layouts, the API routes) |
 | `DEMO_OTP_BANNER` | Shows the login code on screen in the demo. `0` switches it off |
 | `OTP_LENGTH`, `OTP_TTL_MIN`, `OTP_MAX_SENDS`, `OTP_SEND_WINDOW_MIN`, `OTP_MAX_ATTEMPTS` | Login code rules |
 | `NEXT_PUBLIC_I18N_READY`, `NEXT_PUBLIC_APP_VERSION` | Language switch and build label |
