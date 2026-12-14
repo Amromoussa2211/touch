@@ -12,6 +12,8 @@ import { districtsForCountry } from "./districts";
 import { normalizePhone } from "./phone";
 import { translate } from "./i18n";
 import { notify, notifyAdmins } from "./notifications";
+import { trialPeriod } from "./subscription";
+import { CONFIG } from "./config";
 import { categoryFor } from "./specialties";
 
 async function requireAdmin() {
@@ -271,6 +273,22 @@ export async function approveStylist(formData: FormData) {
     where: { id },
     data: { status: "APPROVED", hiddenFromSearch: false, rejectionReason: null, verified: true },
   });
+  // approval is the moment the salon becomes real, so it also starts its free trial here:
+  // the row is what the owner's card and the admin list read, and without it a salon that
+  // signed itself up lands on "no subscription" the first time its owner opens the dashboard
+  const existingSub = await db.salonSubscription.findUnique({ where: { salonId: salon.id } });
+  if (!existingSub) {
+    const trial = trialPeriod();
+    await db.salonSubscription.create({
+      data: {
+        salonId: salon.id,
+        price: CONFIG.salonSubscriptionPrice,
+        status: "ACTIVE",
+        startedAt: trial.startedAt,
+        renewsAt: trial.renewsAt,
+      },
+    });
+  }
   if (salon.ownerId) {
     await db.user.update({ where: { id: salon.ownerId }, data: { role: "SALON_OWNER" } });
     // the answer she has been waiting for
