@@ -13,8 +13,10 @@
  * recorded in prisma/data/touch-salon-seed-demo.json, field by field, so nothing reads as
  * the business's own published price. Two rules the fill follows:
  *
- *   - a phone number is never invented. whatsapp is the number the source published, and
- *     an empty string when it published none.
+ *   - no seeded row ever routes a booking to a real salon. Every row's whatsapp is the
+ *     demo support line, so a tap on "احجزلي موعد" opens a chat with Touch and not with a
+ *     business that has never heard of it. The number the source published stays on the
+ *     row in `phone`, display-only, and is marked as such in the manifest.
  *   - a photo is never scraped. coverPhoto stays empty and the card draws the app's own
  *     initial-and-gradient tile, which is what a salon with no photo already gets.
  *
@@ -75,6 +77,9 @@ const SERVICES: { name: string; category: ServiceCategory; durationMin: number; 
   { name: "قص وتصفيف شعر", category: ServiceCategory.HAIR, durationMin: 45, step: 4 },
 ];
 
+/** the one WhatsApp target for every seeded row: the demo line the landing QR points at */
+const SUPPORT_WHATSAPP = "201143236791";
+
 const OFFERS = [
   { title: "خصم 15% على أول زيارة", subtitle: "على خدمات العناية بالأظافر", badge: "-15%" },
   { title: "باقة منيكير + باديكير", subtitle: "بسعر أقل من الخدمتين", badge: "باقة" },
@@ -116,7 +121,16 @@ function flatten(file: any): Row[] {
 async function main() {
   const file = JSON.parse(readFileSync(SRC, "utf8"));
   const rows = flatten(file);
-  const manifest: { slug: string; name: string; country: string; demoFields: string[]; sourceUrl: string; verifiedOn: string }[] = [];
+  const manifest: {
+    slug: string;
+    name: string;
+    country: string;
+    demoFields: string[];
+    demoRouting: { whatsapp: string; note: string };
+    publishedPhoneKeptAsDisplayOnly: string | null;
+    sourceUrl: string;
+    verifiedOn: string;
+  }[] = [];
   const counts = {
     rows: rows.length,
     byCountry: {} as Record<string, number>,
@@ -144,7 +158,7 @@ async function main() {
     if (row.rating == null) demoFields.push("rating");
     if (row.review_count == null) demoFields.push("reviewCount");
     demoFields.push("priceFrom", "tagline", "lat", "lng", "distanceKm", "services", "offers");
-    if (!phone) demoFields.push("whatsapp");
+    demoFields.push("whatsapp");
 
     counts.byCountry[row.country] = (counts.byCountry[row.country] ?? 0) + 1;
     if (phone) counts.withPublishedPhone++;
@@ -181,8 +195,9 @@ async function main() {
       openUntil: "10 م",
       isOpen: true,
       verified: true,
-      // never invented: the published number, or nothing at all
-      whatsapp: phone,
+      // every row routes to the demo line, never to a real salon's number
+      whatsapp: SUPPORT_WHATSAPP,
+      // the published number stays here, display-only
       phone: row.phone || null,
       email: null,
       website: row.website || null,
@@ -220,7 +235,16 @@ async function main() {
     counts.services += services.length;
     counts.offers += offers.length;
     counts.coords++;
-    manifest.push({ slug, name, country: row.country, demoFields, sourceUrl: row.source_url, verifiedOn: row.verified_on });
+    manifest.push({
+      slug,
+      name,
+      country: row.country,
+      demoFields,
+      demoRouting: { whatsapp: SUPPORT_WHATSAPP, note: "bookings from this row open the Touch demo line, not the business" },
+      publishedPhoneKeptAsDisplayOnly: row.phone || null,
+      sourceUrl: row.source_url,
+      verifiedOn: row.verified_on,
+    });
   }
 
   writeFileSync(MANIFEST, JSON.stringify({ generatedAt: new Date().toISOString(), source: SOURCE_LABEL, rows: manifest }, null, 1));
