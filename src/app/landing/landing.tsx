@@ -176,12 +176,7 @@ function Stamp() {
 }
 
 const PRODUCTS = [
-  { brand: "Olaplex", name: "No.3 Hair Perfector", ar: "علاج منزلي لتقوية الشعر", price: 1950, c1: "#232323", c2: "#4a4a4a", fg: "#fff" },
-  { brand: "Kérastase", name: "Nutritive 8H Magic Night Serum", ar: "سيروم ليلي للشعر الجاف", price: 2400, c1: "#d8b45a", c2: "#8a6b12", fg: "#2b1f05" },
-  { brand: "ghd", name: "Platinum+ Styler", ar: "مكواة شعر احترافية", price: 9800, c1: "#141414", c2: "#3d3d3d", fg: "#fff" },
-  { brand: "OPI", name: "Nail Lacquer · Bubble Bath", ar: "طلاء أظافر ثابت", price: 620, c1: "#f6cfd9", c2: "#c98ba0", fg: "#5a2333" },
-  { brand: "CeraVe", name: "Moisturising Cream", ar: "كريم مرطب بحمض الهيالورونيك", price: 480, c1: "#2f6fb5", c2: "#123f73", fg: "#fff" },
-  { brand: "Benefit", name: "They're Real! Mascara", ar: "ماسكارا لتكثيف الرموش", price: 1250, c1: "#e4007c", c2: "#8e004e", fg: "#fff" },
+  { brand: "Ashley Joy", name: "Strength Shampoo", ar: "شامبو لتقوية الشعر", price: 480, img: "/photos/products/shampoo.jpg" },
 ];
 
 function Tick({ children }: { children: ReactNode }) {
@@ -512,27 +507,9 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
               <span className="badge"><IconPin size={12} /> كوافيرة حرة</span>
               <h3>بتيجي لك البيت</h3>
               <p>كوافيرة مستقلة، من غير اشتراك شهري، بتحدد أسعارها ومواعيدها، وبتستقبل الحجز عندها أو في بيتك.</p>
-              <div className="art">
-                <svg className="lp-stylist" viewBox="0 0 200 96" aria-hidden>
-                  <circle className="glowdot" cx="150" cy="26" r="26" />
-                  <g className="hair">
-                    <path d="M58 78 C44 62 44 34 62 24 C78 15 100 18 108 34 C114 46 112 62 104 78 Z" fill="#2b1a3f" />
-                  </g>
-                  <path d="M64 78 C64 60 74 48 86 48 C98 48 108 60 108 78 Z" fill="#f3d7c4" />
-                  <circle cx="86" cy="38" r="17" fill="#f7e0cf" />
-                  <path d="M78 34 q5 -3 10 0" stroke="#2b1a3f" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-                  <path d="M92 34 q5 -3 10 0" stroke="#2b1a3f" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-                  <path d="M76 40 q4 3 8 0" stroke="#2b1a3f" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-                  <path d="M90 40 q4 3 8 0" stroke="#2b1a3f" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-                  <path d="M82 47 q4 3 8 0" stroke="#c96a7d" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-                  <g className="brush">
-                    <rect x="128" y="30" width="4" height="26" rx="2" fill="#6d3fd6" />
-                    <rect x="126" y="20" width="8" height="12" rx="4" fill="#c4b5fd" />
-                  </g>
-                  <circle className="spark" cx="140" cy="18" r="2.4" fill="#a78bfa" />
-                  <circle className="spark s2" cx="118" cy="12" r="1.8" fill="#e4819a" />
-                  <circle className="spark s3" cx="152" cy="48" r="1.6" fill="#8b5cf6" />
-                </svg>
+              <div className="art photo">
+                {/* a real photograph of a stylist at work, from the app's own photo set */}
+                <img src="/photos/hair.jpg" alt="كوافيرة بتعمل شعر عميلتها" loading="lazy" />
               </div>
             </div>
             <div className="lp-cat" data-rv style={{ "--d": "90ms" } as CSSProperties}>
@@ -581,13 +558,12 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
           </div>
           <div className="lp-shop">
             {PRODUCTS.map((p, i) => (
-              <div className="lp-product" key={p.brand + p.name} data-rv style={{ "--d": (i % 3) * 70 + "ms" } as CSSProperties}>
-                <div className="pack" style={{ background: `linear-gradient(150deg, ${p.c1}, ${p.c2})`, color: p.fg }}>
-                  <span className="brand">{p.brand}</span>
-                  <span className="bottle" aria-hidden />
-                  <span className="nm">{p.name}</span>
-                </div>
+              <div className="lp-product" key={p.brand + p.name} data-rv>
+                {/* a real product photo, not a drawing */}
+                <img className="shot" src={p.img} alt={`${p.brand} ${p.name}`} loading="lazy" />
                 <div className="meta">
+                  <b>{p.brand}</b>
+                  <span className="nm2">{p.name}</span>
                   <span className="ar">{p.ar}</span>
                   <span className="price num">{p.price} ج.م</span>
                 </div>
