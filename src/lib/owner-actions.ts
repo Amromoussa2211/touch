@@ -311,15 +311,39 @@ function cleanSite(raw: string): string {
     .replace(/\/+$/, "");
 }
 
-/** "@layla.beauty", "layla.beauty" or the full profile URL all become one handle */
-function cleanHandle(raw: string, platform: "instagram" | "tiktok" | "x" | "facebook"): string {
-  const stripped = raw
+type Platform = "instagram" | "tiktok" | "x" | "facebook";
+
+/** every shape a channel arrives in: the short links and the old names included */
+const HANDLE_DOMAIN: Record<Platform, string> = {
+  instagram: "instagram\\.com|instagr\\.am",
+  tiktok: "tiktok\\.com",
+  x: "x\\.com|twitter\\.com",
+  facebook: "facebook\\.com|m\\.facebook\\.com|fb\\.com|fb\\.me",
+};
+
+/** "@layla.beauty", "layla.beauty", "fb.com/layla.beauty" or the full profile URL all become one handle */
+function cleanHandle(raw: string, platform: Platform): string {
+  return raw
     .trim()
     .replace(/^https?:\/\/(www\.)?/i, "")
-    .replace(new RegExp(`^(${platform === "x" ? "x|twitter" : platform})\\.com\\/`, "i"), "")
-    .replace(/^@/, "")
-    .replace(/\/$/, "");
-  return stripped;
+    .replace(new RegExp(`^(${HANDLE_DOMAIN[platform]})\\/`, "i"), "")
+    .replace(/^@+/, "")
+    .replace(/[?#].*$/, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * One channel, cleaned and judged - but only when she typed something new. A value posted
+ * back exactly as the row holds it keeps the row's own text, even when it predates the rule:
+ * 56 of the salons the importer filled in carry a handle this rule would refuse (a dot in an
+ * x handle, an fb.com short link), and one of those must never stop her saving her address.
+ */
+function channel(raw: string, stored: string | null, platform: Platform, pattern: RegExp) {
+  const typed = raw.trim();
+  if (typed === (stored ?? "").trim()) return { value: stored || null, bad: false };
+  const clean = cleanHandle(typed, platform);
+  if (!clean) return { value: null, bad: false };
+  return { value: clean, bad: !pattern.test(clean) };
 }
 
 /** a cover is one of the stock photos the admin form offers, or a file this app stored */
@@ -413,17 +437,22 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
 
   // her channels: what the back of her card shows and the way a customer reaches her
   const email = txt("email").toLowerCase();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "إيميل مش صحيح";
+  const storedEmail = (salon.email ?? "").toLowerCase();
+  if (email && email !== storedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "إيميل مش صحيح";
+  // a channel she left alone is kept as the row holds it; only what she types is judged
   const website = cleanSite(txt("website"));
-  if (website && !/^([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(website)) errors.website = "اكتبي الموقع من غير https — مثال: mysalon.com";
-  const instagram = cleanHandle(txt("instagram"), "instagram");
-  if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) errors.instagram = "اسم حساب إنستجرام مش صحيح";
-  const tiktok = cleanHandle(txt("tiktok"), "tiktok");
-  if (tiktok && !/^[A-Za-z0-9._]{1,24}$/.test(tiktok)) errors.tiktok = "اسم حساب تيك توك مش صحيح";
-  const xHandle = cleanHandle(txt("xHandle"), "x");
-  if (xHandle && !/^[A-Za-z0-9_]{1,15}$/.test(xHandle)) errors.xHandle = "اسم حساب إكس مش صحيح";
-  const facebook = cleanHandle(txt("facebook"), "facebook");
-  if (facebook && !/^[A-Za-z0-9._-]{1,60}$/.test(facebook)) errors.facebook = "اسم صفحة فيسبوك مش صحيح";
+  const storedSite = cleanSite(salon.website ?? "");
+  if (website && website !== storedSite && !/^([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(website)) {
+    errors.website = "اكتبي الموقع من غير https — مثال: mysalon.com";
+  }
+  const instagram = channel(txt("instagram"), salon.instagram, "instagram", /^[A-Za-z0-9._]{1,30}$/);
+  if (instagram.bad) errors.instagram = "اسم حساب إنستجرام مش صحيح";
+  const tiktok = channel(txt("tiktok"), salon.tiktok, "tiktok", /^[A-Za-z0-9._]{1,24}$/);
+  if (tiktok.bad) errors.tiktok = "اسم حساب تيك توك مش صحيح";
+  const xHandle = channel(txt("xHandle"), salon.xHandle, "x", /^[A-Za-z0-9_]{1,15}$/);
+  if (xHandle.bad) errors.xHandle = "اسم حساب إكس مش صحيح";
+  const facebook = channel(txt("facebook"), salon.facebook, "facebook", /^[A-Za-z0-9._-]{1,60}$/);
+  if (facebook.bad) errors.facebook = "اسم صفحة فيسبوك مش صحيح";
 
   // a free stylist's page is the only one that draws a description and specialties,
   // so those two are only read from her form; a salon keeps whatever it has
@@ -432,7 +461,14 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
   // the English copy rides along from the same chips, so the two arrays stay in step
   const pickedEn = individual ? listField(fd, "specialtiesEn", 5) : [];
 
-  if (Object.keys(errors).length) return { errors };
+  if (Object.keys(errors).length) {
+    // the inputs are uncontrolled: without this, a rejected save shows the form empty-handed
+    // and everything she typed is gone. The posted values ride back with the errors.
+    const keep: Record<string, string> = {};
+    for (const [k, val] of fd.entries()) if (typeof val === "string") keep[k] = val;
+    for (const k of ["intent", "coverPhoto", "specialties", "specialtiesEn"]) delete keep[k];
+    return { errors, values: keep };
+  }
 
   const phone = v.phone ? asLocalPhone(v.phone) : null;
   // the WhatsApp number follows the phone unless she gave a different one
@@ -453,12 +489,12 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
       whatsapp: waLocal ? waLocal.replace(/^0/, "20") : salon.whatsapp,
       coverPhoto: v.coverPhoto || salon.coverPhoto,
       openUntil: v.openUntil || salon.openUntil,
-      email: email || null,
-      website: website || null,
-      instagram: instagram || null,
-      tiktok: tiktok || null,
-      xHandle: xHandle || null,
-      facebook: facebook || null,
+      email: !email ? null : email === storedEmail ? salon.email : email,
+      website: !website ? null : website === storedSite ? salon.website : website,
+      instagram: instagram.value,
+      tiktok: tiktok.value,
+      xHandle: xHandle.value,
+      facebook: facebook.value,
       lat: Number.isFinite(Number(v.lat)) && v.lat ? Number(v.lat) : salon.lat,
       lng: Number.isFinite(Number(v.lng)) && v.lng ? Number(v.lng) : salon.lng,
       ...(individual

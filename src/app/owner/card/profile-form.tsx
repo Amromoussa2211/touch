@@ -90,8 +90,14 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
     values.specialties.slice(0, 5).map((ar, i) => ({ ar, en: values.specialtiesEn[i] ?? ar })),
   );
   const e = state.errors ?? {};
+  // a rejected save hands back what she typed: the inputs are uncontrolled, so without this
+  // the form would come back showing the stored values and her edit would be gone
+  const shown: OwnerSalonValues = { ...values };
+  for (const [k, val] of Object.entries(state.values ?? {})) {
+    if (k in shown) (shown as unknown as Record<string, string>)[k] = val;
+  }
   // a free stylist's page is the only one that draws a description and specialty chips
-  const individual = values.type === "INDIVIDUAL";
+  const individual = shown.type === "INDIVIDUAL";
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -169,16 +175,16 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
 
       <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <Field label={<T ar="اسم الصالون (عربي)" />} error={e.name}>
-          <input name="name" defaultValue={values.name} placeholder="صالون ليلى بيوتي" className={input} />
+          <input name="name" defaultValue={shown.name} placeholder="صالون ليلى بيوتي" className={input} />
         </Field>
         <Field label={<T ar="الاسم بالإنجليزي" />} error={e.nameEn}>
-          <input name="nameEn" defaultValue={values.nameEn} placeholder="Layla Beauty Salon" className={input} dir="ltr" />
+          <input name="nameEn" defaultValue={shown.nameEn} placeholder="Layla Beauty Salon" className={input} dir="ltr" />
         </Field>
         <Field label={<T ar="وصف قصير" />} error={e.tagline}>
-          <input name="tagline" defaultValue={values.tagline} placeholder="صالون نسائي · منيكير ورموش وشعر" className={input} />
+          <input name="tagline" defaultValue={shown.tagline} placeholder="صالون نسائي · منيكير ورموش وشعر" className={input} />
         </Field>
         <Field label={<T ar="الوصف بالإنجليزي" />}>
-          <input name="taglineEn" defaultValue={values.taglineEn} placeholder="Women's salon · nails, lashes & hair" className={input} dir="ltr" />
+          <input name="taglineEn" defaultValue={shown.taglineEn} placeholder="Women's salon · nails, lashes & hair" className={input} dir="ltr" />
         </Field>
       </div>
 
@@ -188,7 +194,7 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
             <textarea
               name="bio"
               rows={4}
-              defaultValue={values.bio}
+              defaultValue={shown.bio}
               placeholder="خبرتك، شغلك بيتميز بإيه، والمنطقة اللي بتخدمي فيها…"
               className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[13px] font-semibold outline-none focus:border-rose"
             />
@@ -197,7 +203,7 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
             <textarea
               name="bioEn"
               rows={3}
-              defaultValue={values.bioEn}
+              defaultValue={shown.bioEn}
               dir="ltr"
               className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[13px] font-semibold outline-none focus:border-rose"
             />
@@ -228,13 +234,13 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
 
       <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <Field label={<T ar="رقم التليفون" />} error={e.phone}>
-          <input name="phone" defaultValue={values.phone} inputMode="numeric" dir="ltr" placeholder="01000000002" className={`${input} num`} />
+          <input name="phone" defaultValue={shown.phone} inputMode="numeric" dir="ltr" placeholder="01000000002" className={`${input} num`} />
         </Field>
         <Field label={<T ar="رقم الواتساب" />} error={e.whatsapp} hint={<T ar="لو سبتيه فاضي بنستخدم رقم التليفون" />}>
-          <input name="whatsapp" defaultValue={values.whatsapp} inputMode="numeric" dir="ltr" placeholder="01000000002" className={`${input} num`} />
+          <input name="whatsapp" defaultValue={shown.whatsapp} inputMode="numeric" dir="ltr" placeholder="01000000002" className={`${input} num`} />
         </Field>
         <Field label={<T ar="دوام لحد" />}>
-          <input name="openUntil" defaultValue={values.openUntil} placeholder="10 م" className={input} />
+          <input name="openUntil" defaultValue={shown.openUntil} placeholder="10 م" className={input} />
         </Field>
       </div>
 
@@ -244,22 +250,22 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
           <T ar="دي اللي بتظهر على ضهر بطاقتك في صفحتك، والعميلات بيوصلوا بيها ليكي. سيبها فاضية لو مش عايزة تظهر." />
         </p>
         <Field label={<T ar="إيميل" />} error={e.email}>
-          <input name="email" defaultValue={values.email} dir="ltr" inputMode="email" placeholder="salon@example.com" className={input} />
+          <input name="email" defaultValue={shown.email} dir="ltr" inputMode="email" placeholder="salon@example.com" className={input} />
         </Field>
         <Field label={<T ar="موقعك" />} error={e.website}>
-          <input name="website" defaultValue={values.website} dir="ltr" placeholder="yasmine-beauty.com" className={input} />
+          <input name="website" defaultValue={shown.website} dir="ltr" placeholder="yasmine-beauty.com" className={input} />
         </Field>
         <Field label={<T ar="إنستجرام" />} error={e.instagram}>
-          <input name="instagram" defaultValue={values.instagram} dir="ltr" placeholder="@yasmine.beauty" className={input} />
+          <input name="instagram" defaultValue={shown.instagram} dir="ltr" placeholder="@yasmine.beauty" className={input} />
         </Field>
         <Field label={<T ar="تيك توك" />} error={e.tiktok}>
-          <input name="tiktok" defaultValue={values.tiktok} dir="ltr" placeholder="@yasmine.beauty" className={input} />
+          <input name="tiktok" defaultValue={shown.tiktok} dir="ltr" placeholder="@yasmine.beauty" className={input} />
         </Field>
         <Field label={<T ar="إكس (تويتر)" />} error={e.xHandle}>
-          <input name="xHandle" defaultValue={values.xHandle} dir="ltr" placeholder="@yasminebeauty" className={input} />
+          <input name="xHandle" defaultValue={shown.xHandle} dir="ltr" placeholder="@yasminebeauty" className={input} />
         </Field>
         <Field label={<T ar="فيسبوك" />} error={e.facebook}>
-          <input name="facebook" defaultValue={values.facebook} dir="ltr" placeholder="fb.com/yasmine.beauty" className={input} />
+          <input name="facebook" defaultValue={shown.facebook} dir="ltr" placeholder="fb.com/yasmine.beauty" className={input} />
         </Field>
       </div>
 
@@ -268,9 +274,9 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
           label={t("العنوان على الخريطة")}
           hint={t("اسحبي الدبوس أو دوسي على الخريطة، والعنوان بيتكتب لوحده — تقدري تعدليه تحت")}
           name="address"
-          initialAddress={values.address}
-          initialLat={values.lat}
-          initialLng={values.lng}
+          initialAddress={shown.address}
+          initialLat={shown.lat}
+          initialLng={shown.lng}
           required={false}
         />
         {e.address ? <div className="mt-1.5 rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger"><T ar={e.address} /></div> : null}
@@ -279,14 +285,14 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
 
       <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <Field label={<T ar="العنوان بالإنجليزي" />}>
-          <input name="addressEn" defaultValue={values.addressEn} dir="ltr" className={input} />
+          <input name="addressEn" defaultValue={shown.addressEn} dir="ltr" className={input} />
         </Field>
       </div>
 
       <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13px] font-bold text-soft"><T ar="المنطقة" /></span>
-          <span className="text-[13px] font-bold text-ink">{t(values.district)}</span>
+          <span className="text-[13px] font-bold text-ink">{t(shown.district)}</span>
         </div>
         <p className="mt-1 text-[13px] font-semibold leading-relaxed text-muted">
           <T ar="المنطقة هي اللي بتحدد مين يلاقيكي في البحث، فبتتظبط من الإدارة — كلمي الدعم لو محتاجة تغييرها." />
