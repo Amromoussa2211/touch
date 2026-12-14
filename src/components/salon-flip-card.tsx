@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { T, useLocale } from "./t";
 import { translate } from "@/lib/i18n";
 import { IconFlip } from "./icons";
@@ -23,29 +23,44 @@ export function SalonFlipCard({
   front,
   back,
   kind = "salon",
+  autoFlipMs,
 }: {
   front: ReactNode;
   back: ReactNode;
   /** the component draws the card for a salon and for a freelance stylist; only the
    *  wording of the way back differs, and the page already knows which one it is */
   kind?: "salon" | "stylist";
+  /** turns the card over on its own, for a page where nobody is tapping yet; the first
+   *  tap (or key) stops the timer so the reader keeps control of the face */
+  autoFlipMs?: number;
 }) {
   const seller = kind === "stylist" ? "الكوافيرة" : "الصالون";
   const [flipped, setFlipped] = useState(false);
   const [edge, setEdge] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const busy = useRef(false);
   const locale = useLocale();
 
-  function flip() {
-    if (busy) return;
-    setBusy(true);
+  const flip = useCallback(() => {
+    if (busy.current) return;
+    busy.current = true;
     setEdge(true);
     window.setTimeout(() => {
       setFlipped((f) => !f);
       setEdge(false);
     }, 200);
-    window.setTimeout(() => setBusy(false), 420);
-  }
+    window.setTimeout(() => {
+      busy.current = false;
+    }, 420);
+  }, []);
+
+  // the auto turn is opt-in per page, and it gives way to the reader the moment they touch it
+  const [auto, setAuto] = useState(Boolean(autoFlipMs));
+  useEffect(() => {
+    if (!auto || !autoFlipMs) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(flip, autoFlipMs);
+    return () => window.clearInterval(id);
+  }, [auto, autoFlipMs, flip]);
 
   return (
     <div className="relative z-10 mx-[clamp(8px,2.6vw,28px)] mt-4">
@@ -56,10 +71,14 @@ export function SalonFlipCard({
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
+            setAuto(false);
             flip();
           }
         }}
-        onClick={flip}
+        onClick={() => {
+          setAuto(false);
+          flip();
+        }}
         className="w-full cursor-pointer select-none text-right outline-none"
         style={{ perspective: "1200px" }}
       >
