@@ -121,7 +121,7 @@ export async function completeSignup(formData: FormData) {
   await setSession({ userId: user.id, role: user.role, name: user.name, phone: user.phone });
   jar.delete(PENDING);
   jar.delete(SIGNUP_TYPE_COOKIE);
-  redirect(provider ? "/join/stylist" : "/notifications");
+  redirect(provider ? "/join/stylist" : "/");
 }
 
 export async function logout() {
