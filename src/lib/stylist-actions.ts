@@ -5,7 +5,14 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { isStoredImage } from "./storage";
+import { cookies } from "next/headers";
+import { COUNTRY_COOKIE } from "./country-pref";
+import { countryOf, timezoneOf } from "./countries";
+import { districtsForCountry } from "./districts";
+import { normalizePhone } from "./phone";
+import { translate } from "./i18n";
 import { notify, notifyAdmins } from "./notifications";
+import { categoryFor } from "./specialties";
 
 async function requireAdmin() {
   const user = await currentUser();
@@ -22,13 +29,6 @@ function jsonList(value: FormDataEntryValue | null): any[] {
   }
 }
 
-function digits(input: string): string {
-  const d = input.replace(/[^\d]/g, "");
-  if (d.startsWith("20")) return "0" + d.slice(2);
-  if (d.startsWith("1") && d.length === 10) return "0" + d;
-  return d;
-}
-
 type ServiceInput = { name: string; price: number; min: number };
 
 /**
@@ -39,10 +39,14 @@ type ServiceInput = { name: string; price: number; min: number };
 export async function submitStylistApplication(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
+  // the number keeps the type it signed up with: no customer account becomes a stylist
+  if (user.role === "CUSTOMER") redirect("/join/stylist?error=type");
 
+  const country = ((await cookies()).get(COUNTRY_COOKIE)?.value ?? "EG").toUpperCase();
   const name = String(formData.get("name") ?? "").trim();
   const district = String(formData.get("district") ?? "").trim();
-  const whatsapp = digits(String(formData.get("whatsapp") ?? ""));
+  // her own market decides the shape of the number: 01… in Egypt, the dial code elsewhere
+  const whatsapp = normalizePhone(String(formData.get("whatsapp") ?? ""), country) ?? "";
   const bio = String(formData.get("bio") ?? "").trim();
   const servicePlace = String(formData.get("servicePlace") ?? "HER_PLACE");
   const specialties = jsonList(formData.get("specialties")).map((s) => String(s).trim()).filter(Boolean).slice(0, 8);
@@ -57,16 +61,29 @@ export async function submitStylistApplication(formData: FormData) {
   const back = (code: string) => `/join/stylist?error=${code}`;
   if (name.length < 3) redirect(back("name"));
   if (district.length < 2) redirect(back("district"));
-  if (whatsapp.length !== 11 || !whatsapp.startsWith("01")) redirect(back("whatsapp"));
+  if (!whatsapp) redirect(back("whatsapp"));
   if (bio.length < 20) redirect(back("bio"));
   if (!specialties.length) redirect(back("specialties"));
   if (!photos.length) redirect(back("photos"));
   if (!services.length) redirect(back("services"));
   if (!["HER_PLACE", "CUSTOMER_PLACE", "BOTH"].includes(servicePlace)) redirect(back("place"));
 
+  // the pin she dropped on the map is her place on the platform
+  const rawLat = Number(String(formData.get("lat") ?? ""));
+  const rawLng = Number(String(formData.get("lng") ?? ""));
+  const picked =
+    Number.isFinite(rawLat) && Number.isFinite(rawLng) && Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180 && (rawLat !== 0 || rawLng !== 0)
+      ? { lat: rawLat, lng: rawLng }
+      : null;
+  if (!picked) redirect(back("pin"));
+  const pickedAddress = String(formData.get("address") ?? "").trim();
+
   const existing = await db.salon.findUnique({ where: { ownerId: user.id } });
   if (existing && existing.status !== "REJECTED") redirect("/join/stylist/status");
+  // one of her market's areas, or the one she already had, so a resubmission never blocks
+  if (!districtsForCountry(country).includes(district) && district !== existing?.district) redirect(back("district"));
 
+  const districtEn = translate("en", district);
   const data = {
     name,
     tagline: specialties.join(" · "),
@@ -75,7 +92,13 @@ export async function submitStylistApplication(formData: FormData) {
     photos,
     servicePlace,
     district,
-    address: `${district}، القاهرة`,
+    districtEn: districtEn === district ? null : districtEn,
+    address: pickedAddress.length >= 5 ? pickedAddress : district,
+    country,
+    currency: countryOf(country).currency,
+    timezone: timezoneOf(country),
+    lat: picked.lat,
+    lng: picked.lng,
     whatsapp,
     coverPhoto: photos[0],
     avatarUrl,
@@ -99,8 +122,6 @@ export async function submitStylistApplication(formData: FormData) {
       data: {
         ...data,
         slug: `stylist-${Math.random().toString(36).slice(2, 8)}`,
-        lat: 29.96,
-        lng: 31.26,
         distanceKm: 1.4,
         rating: 0,
         reviewCount: 0,
@@ -112,7 +133,7 @@ export async function submitStylistApplication(formData: FormData) {
   }
 
   await db.service.createMany({
-    data: services.map((s, i) => ({ salonId, name: s.name, price: s.price, durationMin: s.min, category: "HAIR" as const, sortOrder: i })),
+    data: services.map((s, i) => ({ salonId, name: s.name, price: s.price, durationMin: s.min, category: categoryFor(specialties), sortOrder: i })),
   });
   await db.staffMember.create({ data: { salonId, name, title: "كوافيرة مستقلة", photo: photos[0], rating: 0, sortOrder: 0 } });
 

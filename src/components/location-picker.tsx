@@ -320,7 +320,7 @@ export function LocationPicker({
         {pos ? (
           <>
             <span className="text-sage">✓ <T ar="اتحدد المكان" /></span>{" "}
-            <span className="num">
+            <span className="num" dir="ltr" style={{ unicodeBidi: "isolate" }}>
               ({pos[0].toFixed(5)}, {pos[1].toFixed(5)})
             </span>
           </>

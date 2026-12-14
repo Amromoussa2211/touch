@@ -32,6 +32,7 @@ export default function Welcome() {
 
       <div className="mt-8 space-y-3">
         <BtnLink href="/login"><T ar="يلا نبدأ" /></BtnLink>
+        <BtnLink href="/login?type=stylist" tone="ghost"><T ar="سجّلي ككوافيرة حرة" /></BtnLink>
         <p className="text-center text-[13px] font-semibold text-muted"> <T ar="عندك حساب؟" /> <a href="/login" className="font-bold text-rosedeep"><T ar="سجلي دخول" /></a>
         </p>
       </div>

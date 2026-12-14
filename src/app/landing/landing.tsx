@@ -307,7 +307,7 @@ export function Landing({ providers, countries, rating }: Props) {
                 <span className="chip">١٪ عمولة على الدفع بالكارت بس</span>
                 <span className="chip">الكاش من غير عمولة</span>
               </div>
-              <a href="/join" className="btn btn-main mt-7">سجلي صالونك</a>
+              <a href="/join/stylist" className="btn btn-main mt-7">سجلي ككوافيرة حرة</a>
             </div>
             <div className="grid gap-3">
               {[
@@ -382,7 +382,7 @@ export function Landing({ providers, countries, rating }: Props) {
           <p style={{ marginTop: 12, fontSize: 14, color: "var(--fg2)" }}>افتحي التطبيق، اختاري صالونك، واحجزي في أقل من دقيقة.</p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <a href="/" className="btn btn-main">جربي التطبيق</a>
-            <a href="/join" className="btn btn-ghost">سجلي صالونك</a>
+            <a href="/join/stylist" className="btn btn-ghost">سجلي ككوافيرة حرة</a>
           </div>
           <div style={{ marginTop: 28, fontSize: 11.5, color: "var(--muted)", fontWeight: 700 }}>
             لمسة · Touch — فكرة وتنفيذ: عمرو موسى

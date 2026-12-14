@@ -27,7 +27,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
           <IconBack size={15} />
         </Link>
         <h1 className="font-kufi text-[16px] font-bold">
-          <T ar="طلبك" />
+          {pending ? <T ar="طلبك تحت المراجعة" /> : <T ar="طلبك" />}
         </h1>
       </div>
 
@@ -49,7 +49,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
               {salon.district} · {SERVICE_PLACE_LABEL[salon.servicePlace]}
             </div>
             <div className="mt-1.5 flex items-center gap-1.5">
-              {pending ? <Pill tone="grey"><T ar="قيد المراجعة" /></Pill> : null}
+              {pending ? <Pill tone="amber"><T ar="تحت المراجعة" /></Pill> : null}
               {rejected ? <Pill tone="rose"><T ar="محتاج تعديل" /></Pill> : null}
               {salon.status === "APPROVED" ? <Pill tone="green"><T ar="معتمدة ✓" /></Pill> : null}
               {live && live.rating > 0 ? (

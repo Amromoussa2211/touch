@@ -4,6 +4,10 @@ import { useRef, useState } from "react";
 import { submitStylistApplication } from "@/lib/stylist-actions";
 import { Btn } from "@/components/ui";
 import { IconCheck, IconClose } from "@/components/icons";
+import { LocationPicker } from "@/components/location-picker";
+import { CURRENCIES, type Currency } from "@/lib/money";
+import { PHONE_RULES } from "@/lib/phone";
+import { T, useLocale } from "@/components/t";
 
 const SPECIALTIES = ["شعر", "مكياج", "رموش", "أظافر", "حواجب", "عروس", "صبغة", "استشوار", "كيراتين"];
 const PLACES = [
@@ -17,9 +21,20 @@ type Row = { name: string; price: string; min: string };
 export function StylistForm({
   defaults,
   allowedPlaces,
+  country,
+  areas,
+  currency,
+  center,
+  zoom,
 }: {
-  defaults?: { name: string; district: string; whatsapp: string; bio: string; specialties: string[]; photos: string[]; avatarUrl?: string | null; servicePlace: string; services: Row[] };
+  defaults?: { name: string; district: string; whatsapp: string; bio: string; specialties: string[]; photos: string[]; avatarUrl?: string | null; servicePlace: string; services: Row[]; address?: string; lat?: number; lng?: number };
   allowedPlaces: string[];
+  /** her market: the phone shape, the areas, the currency and where the map opens */
+  country: string;
+  areas: string[];
+  currency: Currency;
+  center: [number, number];
+  zoom: number;
 }) {
   const [specialties, setSpecialties] = useState<string[]>(defaults?.specialties ?? []);
   const [photos, setPhotos] = useState<string[]>(defaults?.photos ?? []);
@@ -28,6 +43,10 @@ export function StylistForm({
   const avatarRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[]>(defaults?.services?.length ? defaults.services : [{ name: "", price: "", min: "" }]);
   const [place, setPlace] = useState(defaults?.servicePlace ?? allowedPlaces[0] ?? "HER_PLACE");
+  const [district, setDistrict] = useState(defaults?.district ?? areas[0] ?? "");
+  const locale = useLocale();
+  const rule = PHONE_RULES[country] ?? PHONE_RULES.EG;
+  const money = CURRENCIES[currency]?.[locale] ?? currency;
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -148,8 +167,36 @@ export function StylistForm({
 
       <Card title="بياناتك" hint="الاسم اللي العميلات هيشوفوه">
         <Field label="الاسم" name="name" defaultValue={defaults?.name} placeholder="مثال: نور الهدى" />
-        <Field label="المنطقة" name="district" defaultValue={defaults?.district} placeholder="المعادي، مدينة نصر…" />
-        <Field label="رقم واتساب" name="whatsapp" defaultValue={defaults?.whatsapp} placeholder="01xxxxxxxxx" inputMode="tel" />
+        <label className="block">
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة</span>
+          <input type="hidden" name="district" value={district} />
+          <div className="flex flex-wrap gap-1.5">
+            {areas.map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => setDistrict(a)}
+                className={`flex h-[32px] items-center gap-1 rounded-full px-3 text-[13px] font-bold ${
+                  district === a ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
+                }`}
+              >
+                <T ar={a} />
+              </button>
+            ))}
+          </div>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">رقم واتساب</span>
+          <input
+            name="whatsapp"
+            defaultValue={defaults?.whatsapp}
+            placeholder={rule.placeholder}
+            inputMode="tel"
+            dir="ltr"
+            className="h-[40px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
+          />
+          <span className="mt-1 block text-[13px] font-semibold text-muted"><T ar={rule.hint} /></span>
+        </label>
         <label className="block">
           <span className="mb-1 block text-[13px] font-extrabold text-soft">نبذة عنك</span>
           <textarea
@@ -226,7 +273,14 @@ export function StylistForm({
         {uploadError ? <div className="mt-2 text-[13px] font-bold text-danger">{uploadError}</div> : null}
       </Card>
 
-      <Card title="خدماتك وأسعارك" hint="السعر بالجنيه — العميلة بتدفعلك انتي في الآخر، Touch مش بتاخد من العميلة حاجة">
+      <Card
+        title="خدماتك وأسعارك"
+        hint={
+          <>
+            <T ar="السعر بـ" /> {money} <T ar="— العميلة بتدفعلك انتي في الآخر، Touch مش بتاخد من العميلة حاجة" />
+          </>
+        }
+      >
         <div className="space-y-2">
           {rows.map((r, i) => (
             <div key={i} className="flex items-end gap-1.5">
@@ -240,7 +294,7 @@ export function StylistForm({
                 />
               </label>
               <label className="w-[64px] shrink-0">
-                <span className="mb-1 block text-[13px] font-extrabold text-muted">جنيه</span>
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">{money}</span>
                 <input
                   value={r.price}
                   onChange={(e) => setRow(i, { price: e.target.value.replace(/[^\d]/g, "") })}
@@ -283,6 +337,18 @@ export function StylistForm({
         ) : null}
       </Card>
 
+      <Card title="مكانك على الخريطة" hint="الدبوس ده مكانك اللي بيظهر للعميلات — اسحبيه أو دوسي على الخريطة">
+        <LocationPicker
+          label="مكانك"
+          hint="مكانك مش بيتبعت لحد — العميلات بيشوفوا المنطقة والمسافة"
+          initialAddress={defaults?.address ?? ""}
+          initialLat={defaults?.lat ?? null}
+          initialLng={defaults?.lng ?? null}
+          center={center}
+          zoom={zoom}
+        />
+      </Card>
+
       <Card title="بتقدمي الخدمة فين؟" hint="ده اللي هيظهر في صفحتك">
         <div className="flex flex-wrap gap-1.5">
           {places.map((p) => (
@@ -309,7 +375,7 @@ export function StylistForm({
   );
 }
 
-function Card({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Card({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="rounded-[20px] bg-card p-3.5 shadow-soft">
       <div className="mb-2.5">

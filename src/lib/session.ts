@@ -5,6 +5,9 @@ import { db } from "./db";
 import type { Role } from "@prisma/client";
 
 const COOKIE = "touch_session";
+
+/** the type she picked on the phone screen: the number keeps it, so signup reads it here */
+export const SIGNUP_TYPE_COOKIE = "touch_signup_type";
 const SECRET = process.env.SESSION_SECRET ?? "dev-only-secret";
 
 export type Session = { userId: string; role: Role; name: string; phone: string };
