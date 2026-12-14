@@ -13,6 +13,7 @@ const SUB: Record<string, { l: string; c: string }> = {
   LATE: { l: "متأخر", c: "bg-[#7A5B2A]/40 text-warnon" },
   SUSPENDED: { l: "موقوف", c: "bg-dangerdeep/40 text-dangeron" },
   CANCELLED: { l: "ملغي", c: "bg-white/10 text-white/50" },
+  NONE: { l: "من غير اشتراك", c: "bg-white/10 text-white/60" },
 };
 
 export default async function AdminSalons({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
@@ -48,7 +49,7 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
 
       <div className="mt-3 space-y-1.5 px-[22px]">
         {salons.map((s) => {
-          const status = s.subscription?.status ?? "ACTIVE";
+          const status = s.subscription?.status ?? "NONE";
           return (
             <div key={s.id} className="rounded-xl bg-white/[.07] p-2.5">
               <div className="flex items-center gap-2.5">
@@ -71,7 +72,7 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
                 </div>
                 <div className="shrink-0 text-left">
                   <div className="num text-[13px] font-extrabold">
-                    {s.type === "INDIVIDUAL" ? <T ar="من غير اشتراك" /> : <Price p={s.subscription?.price ?? 49900} />}
+                    {s.type === "INDIVIDUAL" || !s.subscription ? <T ar="من غير اشتراك" /> : <Price p={s.subscription.price} />}
                   </div>
                   <div className="text-[13px] font-semibold text-white/40">
                     {s.subscription ? <ShortDate at={s.subscription.renewsAt} /> : "—"}
