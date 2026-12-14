@@ -7,8 +7,8 @@ import { PhoneField } from "@/components/phone-field";
 import { PHONE_RULES } from "@/lib/phone";
 import { preferredCountry } from "@/lib/country-pref";
 
-export default async function LoginPhone({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPhone({ searchParams }: { searchParams: Promise<{ error?: string; type?: string }> }) {
+  const { error, type } = await searchParams;
   const stats = await providerStats();
   const country = await preferredCountry();
   return (
@@ -22,6 +22,28 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
             <div className="mt-[clamp(8px,1.4vh,14px)] font-kufi text-[13px] font-bold text-ink"><T ar="كود التفعيل بيوصلك على واتساب" /></div>
             <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="من غير رسايل SMS ومن غير كلمة سر" /></div>
           </div>
+
+        {/* asked once, here: the type is fixed to the number, so the next screen only has to
+            create the account it was told to create */}
+        <div className="rounded-3xl bg-card/70 p-1 shadow-soft">
+          <div className="grid grid-cols-2 gap-1">
+            <label className="cursor-pointer">
+              <input type="radio" name="type" value="customer" defaultChecked={type !== "stylist"} className="peer sr-only" />
+              <span className="flex h-[40px] items-center justify-center rounded-[18px] text-[13px] font-bold text-soft peer-checked:bg-sel peer-checked:text-selfg">
+                <T ar="عميلة" />
+              </span>
+            </label>
+            <label className="cursor-pointer">
+              <input type="radio" name="type" value="stylist" defaultChecked={type === "stylist"} className="peer sr-only" />
+              <span className="flex h-[40px] items-center justify-center rounded-[18px] text-[13px] font-bold text-soft peer-checked:bg-sel peer-checked:text-selfg">
+                <T ar="كوافيرة حرة" />
+              </span>
+            </label>
+          </div>
+          <div className="px-2 pt-1 pb-0.5 text-center text-[13px] font-semibold text-muted">
+            <T ar="النوع بيتبت مع الرقم — مش بيتغير بعد كده" />
+          </div>
+        </div>
 
         <PhoneField
           initial={country.code}

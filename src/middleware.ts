@@ -17,6 +17,8 @@ const OPEN = ["/landing", "/fonts", "/icons", "/manifest.webmanifest", "/api/not
 export function middleware(req: NextRequest) {
   if (!PASSWORD) return NextResponse.next();
   const { pathname } = req.nextUrl;
+  // /join was the provider door in old links and it has no page: send it to the one that exists
+  if (pathname === "/join" || pathname === "/join/") return NextResponse.redirect(new URL("/join/stylist", req.url));
   if (OPEN.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
   const header = req.headers.get("authorization") ?? "";
   if (header.startsWith("Basic ")) {

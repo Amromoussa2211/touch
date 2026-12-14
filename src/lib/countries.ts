@@ -50,6 +50,19 @@ export const COUNTRIES = [
   },
 ] as const;
 
+/** the clock each market books on: the same four timezones the seeded venues carry */
+export const COUNTRY_TZ: Record<string, string> = {
+  EG: "Africa/Cairo",
+  SA: "Asia/Riyadh",
+  AE: "Asia/Dubai",
+  CY: "Asia/Nicosia",
+};
+
+/** the timezone a market books on; Egypt is the fallback, the way the app defaults to it */
+export function timezoneOf(code?: string | null): string {
+  return COUNTRY_TZ[(code ?? "EG").toUpperCase()] ?? COUNTRY_TZ.EG;
+}
+
 export function countryOf(code?: string | null) {
   return COUNTRIES.find((c) => c.code === (code ?? "EG")) ?? COUNTRIES[0];
 }

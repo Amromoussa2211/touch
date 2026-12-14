@@ -6,6 +6,7 @@ import { T } from "@/components/t";
 import { AvatarPicker } from "@/components/avatar-picker";
 import { providerStats, districtsFor } from "@/lib/queries";
 import { COUNTRY_COOKIE } from "@/lib/country-pref";
+import { SIGNUP_TYPE_COOKIE } from "@/lib/session";
 
 export default async function NamePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
@@ -14,10 +15,16 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
   if (!jar.get("touch_pending_phone")?.value) redirect("/login");
   // the market she signed in from: the same areas the filter offers there, not a shorter list
   const market = jar.get(COUNTRY_COOKIE)?.value ?? "EG";
+  const stylist = jar.get(SIGNUP_TYPE_COOKIE)?.value === "stylist";
   const areas = (await districtsFor({ country: market })).map((d) => d.name);
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="اسمك ومنطقتك" sub="عشان نوريكي الصالونات القريبة منك الأول." back="/login/otp" />
+      {stylist ? (
+        <div className="mt-2 rounded-xl bg-mintsoft p-2.5 text-[13px] font-bold text-ok">
+          <T ar="بتسجّلي ككوافيرة حرة — بعد الخطوة دي بنكمّل بيانات شغلك وأسعارك." />
+        </div>
+      ) : null}
       <form action={completeSignup} className="mt-1 flex flex-1 flex-col pb-6">
         <div className="flex flex-col gap-[clamp(12px,2.2vh,22px)]">
         <div>
@@ -56,7 +63,7 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
           <img src="/photos/lavender.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-4 pb-3 pt-8 text-right">
             <div className="text-[13px] font-bold text-white"><T ar="أول ما تخلصي، بنوريكي الصالونات القريبة" /></div>
-            <div className="num text-[13px] font-semibold text-white/80">{stats.providers} مزوّد في {stats.countries} دول</div>
+            <div className="text-[13px] font-semibold text-white/80"><span className="num">{stats.providers}</span> <T ar="مزوّد في" /> <span className="num">{stats.countries}</span> <T ar="دول" /></div>
           </div>
         </div>
         <div className="mt-[clamp(16px,2.4vh,26px)]">

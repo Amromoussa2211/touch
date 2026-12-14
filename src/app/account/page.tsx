@@ -39,6 +39,13 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // only a visit that is still going to happen: a paid or missed one is not "next"
   const upcoming = bookings.find((b) => b.startsAt > new Date() && (b.status === "PENDING" || b.status === "CONFIRMED"));
   const salons = new Set(bookings.map((b) => b.salonId)).size;
+  // the provider side of this number, when it is a stylist number: her application state
+  const mySalon = user.role === "SALON_OWNER" ? await db.salon.findUnique({ where: { ownerId: user.id }, select: { status: true } }) : null;
+  const stylistState = mySalon?.status ?? "NONE";
+  const stylistHref = !mySalon ? "/join/stylist" : mySalon.status === "APPROVED" ? "/owner" : "/join/stylist/status";
+  const stylistTitle = !mySalon ? "كمّلي تسجيلك ككوافيرة" : mySalon.status === "APPROVED" ? "لوحة التحكم" : "طلبك";
+  const stylistNote =
+    !mySalon ? "بيانات شغلك وأسعارك وصورك" : mySalon.status === "APPROVED" ? "مواعيدك وعميلاتك" : "صفحتك مش ظاهرة للعميلات لحد الموافقة";
   const stamps = loyalty?.stamps ?? 0;
 
   return (
@@ -80,6 +87,33 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        {user.role === "SALON_OWNER" ? (
+          <Link href={stylistHref} className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold"><T ar={stylistTitle} /></div>
+              <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar={stylistNote} /></div>
+            </div>
+            <span className="shrink-0">
+              {stylistState === "PENDING" ? <Pill tone="amber"><T ar="تحت المراجعة" /></Pill> : null}
+              {stylistState === "REJECTED" ? <Pill tone="red"><T ar="محتاج تعديل" /></Pill> : null}
+              {stylistState === "APPROVED" ? <Pill tone="green"><T ar="معتمدة" /></Pill> : null}
+              {stylistState === "NONE" ? <IconChevron size={12} /> : null}
+            </span>
+          </Link>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold"><T ar="عايزة تشتغلي كوافيرة؟" /></div>
+              <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="الرقم ده متسجل كعميلة — سجّلي برقم تاني ككوافيرة حرة." /></div>
+            </div>
+            <Link href="/login?type=stylist" className="shrink-0 rounded-full bg-blush px-2.5 py-1 text-[13px] font-extrabold text-rosedeep">
+              <T ar="سجّلي برقم تاني" />
+            </Link>
+          </div>
+        )}
       </div>
 
       {upcoming ? (
