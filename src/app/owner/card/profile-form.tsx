@@ -43,6 +43,12 @@ export type OwnerSalonValues = {
   whatsapp: string;
   coverPhoto: string;
   openUntil: string;
+  email: string;
+  website: string;
+  instagram: string;
+  tiktok: string;
+  xHandle: string;
+  facebook: string;
   district: string;
   districtEn: string;
   lat: number;
@@ -229,6 +235,31 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
         </Field>
         <Field label={<T ar="دوام لحد" />}>
           <input name="openUntil" defaultValue={values.openUntil} placeholder="10 م" className={input} />
+        </Field>
+      </div>
+
+      <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="text-[13px] font-bold text-ink"><T ar="حساباتك ووسائل التواصل" /></div>
+        <p className="mt-1 text-[13px] font-semibold leading-relaxed text-muted">
+          <T ar="دي اللي بتظهر على ضهر بطاقتك في صفحتك، والعميلات بيوصلوا بيها ليكي. سيبها فاضية لو مش عايزة تظهر." />
+        </p>
+        <Field label={<T ar="إيميل" />} error={e.email}>
+          <input name="email" defaultValue={values.email} dir="ltr" inputMode="email" placeholder="salon@example.com" className={input} />
+        </Field>
+        <Field label={<T ar="موقعك" />} error={e.website}>
+          <input name="website" defaultValue={values.website} dir="ltr" placeholder="yasmine-beauty.com" className={input} />
+        </Field>
+        <Field label={<T ar="إنستجرام" />} error={e.instagram}>
+          <input name="instagram" defaultValue={values.instagram} dir="ltr" placeholder="@yasmine.beauty" className={input} />
+        </Field>
+        <Field label={<T ar="تيك توك" />} error={e.tiktok}>
+          <input name="tiktok" defaultValue={values.tiktok} dir="ltr" placeholder="@yasmine.beauty" className={input} />
+        </Field>
+        <Field label={<T ar="إكس (تويتر)" />} error={e.xHandle}>
+          <input name="xHandle" defaultValue={values.xHandle} dir="ltr" placeholder="@yasminebeauty" className={input} />
+        </Field>
+        <Field label={<T ar="فيسبوك" />} error={e.facebook}>
+          <input name="facebook" defaultValue={values.facebook} dir="ltr" placeholder="fb.com/yasmine.beauty" className={input} />
         </Field>
       </div>
 
