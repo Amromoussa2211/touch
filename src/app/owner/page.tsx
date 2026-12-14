@@ -282,10 +282,14 @@ export default async function OwnerHome({
                     ) : (
                       <span className="flex h-7 flex-1 items-center justify-center rounded-md bg-sheets text-[13px] font-bold text-muted"> <T ar="لسه ميعادها مجاش" /> </span>
                     )}
-                    <Link
-                      href={`/owner/customers/${b.customerId}/pay?booking=${b.id}`}
-                      className="flex h-7 flex-1 items-center justify-center rounded-md bg-blush text-[13px] font-bold text-ink2"
-                    > <T ar="تسجيل دفع" /> </Link>
+                    {b.startsAt <= now ? (
+                      <Link
+                        href={`/owner/customers/${b.customerId}/pay?booking=${b.id}`}
+                        className="flex h-7 flex-1 items-center justify-center rounded-md bg-blush text-[13px] font-bold text-ink2"
+                      > <T ar="تسجيل دفع" /> </Link>
+                    ) : (
+                      <span className="flex h-7 flex-1 items-center justify-center rounded-md bg-sheets text-[13px] font-bold text-muted"> <T ar="الدفع من وقت الميعاد" /> </span>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-1.5 text-[13px] font-bold text-muted"><T ar="تم تسجيل الحضور" /></div>
