@@ -16,7 +16,12 @@ import { notifySalonOwner } from "./notifications";
 import { trialPeriod } from "./subscription";
 import { CONFIG } from "./config";
 
-export type FormState = { errors?: Record<string, string>; ok?: boolean };
+export type FormState = {
+  errors?: Record<string, string>;
+  ok?: boolean;
+  /** what she posted, handed back on a rejection so an uncontrolled form can show it again */
+  values?: Record<string, string>;
+};
 
 async function requireAdmin() {
   const user = await currentUser();
@@ -316,7 +321,8 @@ export async function updateService(_prev: FormState, fd: FormData): Promise<For
   const v = { svcName: txt(fd, "svcName"), svcNameEn: txt(fd, "svcNameEn"), svcCat: txt(fd, "svcCat") };
   const price = num(fd, "svcPrice");
   const duration = num(fd, "svcMin");
-  const errors = validateService(v, price, duration);
+  // her english name may be missing on a row the importer wrote: leaving it alone is not an error
+  const errors = validateService(v, price, duration, { svcName: row.name, svcNameEn: row.nameEn });
   if (Object.keys(errors).length) return { errors };
   await db.service.update({
     where: { id },
