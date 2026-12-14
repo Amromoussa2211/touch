@@ -46,7 +46,8 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
           <div className="min-w-0 flex-1">
             <h2 className="truncate font-kufi text-[15px] font-bold">{salon.name}</h2>
             <div className="mt-0.5 text-[13px] font-semibold text-muted">
-              {salon.district} · {SERVICE_PLACE_LABEL[salon.servicePlace]}
+              {salon.district}
+              {salon.type === "INDIVIDUAL" ? <> · {SERVICE_PLACE_LABEL[salon.servicePlace]}</> : null}
             </div>
             <div className="mt-1.5 flex items-center gap-1.5">
               {pending ? <Pill tone="amber"><T ar="تحت المراجعة" /></Pill> : null}

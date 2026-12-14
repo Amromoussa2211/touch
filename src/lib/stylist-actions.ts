@@ -41,6 +41,8 @@ export async function submitStylistApplication(formData: FormData) {
   if (!user) redirect("/welcome");
   // the number keeps the type it signed up with: no customer account becomes a stylist
   if (user.role === "CUSTOMER") redirect("/join/stylist?error=type");
+  // a salon applies through the same screen and the same action, told apart by this field
+  if (String(formData.get("intent") ?? "") === "salon") return submitSalonApplication(user, formData);
 
   const country = ((await cookies()).get(COUNTRY_COOKIE)?.value ?? "EG").toUpperCase();
   const name = String(formData.get("name") ?? "").trim();
@@ -146,6 +148,107 @@ export async function submitStylistApplication(formData: FormData) {
     await notifyAdmins("SALON_REQUEST", { name, district });
   }
 
+  revalidatePath("/admin/requests");
+  redirect("/join/stylist/status?sent=1");
+}
+
+/**
+ * A salon applying for its own page, through the same screen and the same action as a
+ * stylist. Nothing shows in search until an admin approves it, exactly like a stylist.
+ */
+async function submitSalonApplication(user: { id: string }, formData: FormData): Promise<never> {
+  const country = ((await cookies()).get(COUNTRY_COOKIE)?.value ?? "EG").toUpperCase();
+  const name = String(formData.get("name") ?? "").trim();
+  const nameEn = String(formData.get("nameEn") ?? "").trim();
+  const tagline = String(formData.get("tagline") ?? "").trim();
+  const taglineEn = String(formData.get("taglineEn") ?? "").trim();
+  const district = String(formData.get("district") ?? "").trim();
+  const whatsapp = normalizePhone(String(formData.get("whatsapp") ?? ""), country) ?? "";
+  const phone = normalizePhone(String(formData.get("phone") ?? ""), country) ?? "";
+  const cover = String(formData.get("cover") ?? "").trim();
+  const photos = jsonList(formData.get("photos")).map((p) => String(p)).filter(isStoredImage).slice(0, 5);
+  const services: ServiceInput[] = jsonList(formData.get("services"))
+    .map((s: any) => ({ name: String(s?.name ?? "").trim(), price: Math.round(Number(s?.price) * 100), min: Math.round(Number(s?.min)) }))
+    .filter((s) => s.name.length >= 2 && s.price > 0 && s.min >= 10 && s.min <= 480)
+    .slice(0, 10);
+
+  const back = (code: string) => `/join/stylist?error=${code}`;
+  if (name.length < 3) redirect(back("name"));
+  if (nameEn.length < 3) redirect(back("nameEn"));
+  if (tagline.length < 10) redirect(back("tagline"));
+  if (taglineEn.length < 10) redirect(back("taglineEn"));
+  if (!whatsapp) redirect(back("whatsapp"));
+  if (!phone) redirect(back("phone"));
+  if (!isStoredImage(cover)) redirect(back("cover"));
+  if (!photos.length) redirect(back("photos"));
+  if (!services.length) redirect(back("services"));
+
+  const rawLat = Number(String(formData.get("lat") ?? ""));
+  const rawLng = Number(String(formData.get("lng") ?? ""));
+  const picked =
+    Number.isFinite(rawLat) && Number.isFinite(rawLng) && Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180 && (rawLat !== 0 || rawLng !== 0)
+      ? { lat: rawLat, lng: rawLng }
+      : null;
+  if (!picked) redirect(back("pin"));
+  const pickedAddress = String(formData.get("address") ?? "").trim();
+
+  const existing = await db.salon.findUnique({ where: { ownerId: user.id } });
+  if (existing && existing.status !== "REJECTED") redirect("/join/stylist/status");
+  if (!districtsForCountry(country).includes(district) && district !== existing?.district) redirect(back("district"));
+
+  const districtEn = translate("en", district);
+  const data = {
+    name,
+    nameEn,
+    tagline,
+    taglineEn,
+    district,
+    districtEn: districtEn === district ? null : districtEn,
+    address: pickedAddress.length >= 5 ? pickedAddress : district,
+    country,
+    currency: countryOf(country).currency,
+    timezone: timezoneOf(country),
+    lat: picked.lat,
+    lng: picked.lng,
+    whatsapp,
+    phone,
+    coverPhoto: cover,
+    photos,
+    logoLetter: name.slice(0, 1),
+    galleryCount: photos.length,
+    priceFrom: Math.min(...services.map((s) => s.price)),
+    status: "PENDING" as const,
+    rejectionReason: null,
+    hiddenFromSearch: true,
+    type: "SALON" as const,
+  };
+
+  let salonId: string;
+  if (existing) {
+    salonId = existing.id;
+    await db.salon.update({ where: { id: existing.id }, data });
+    await db.service.deleteMany({ where: { salonId: existing.id, bookings: { none: {} } } });
+    await db.staffMember.deleteMany({ where: { salonId: existing.id } });
+  } else {
+    const salon = await db.salon.create({
+      data: {
+        ...data,
+        slug: `salon-${Math.random().toString(36).slice(2, 8)}`,
+        distanceKm: 1.4,
+        rating: 0,
+        reviewCount: 0,
+        verified: false,
+        ownerId: user.id,
+      },
+    });
+    salonId = salon.id;
+  }
+
+  await db.service.createMany({
+    data: services.map((s, i) => ({ salonId, name: s.name, price: s.price, durationMin: s.min, category: categoryFor([]), sortOrder: i })),
+  });
+
+  await notifyAdmins("SALON_REQUEST", { name, district });
   revalidatePath("/admin/requests");
   redirect("/join/stylist/status?sent=1");
 }

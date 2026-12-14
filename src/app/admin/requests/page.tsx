@@ -14,7 +14,7 @@ const LABEL: Record<string, string> = { PENDING: "قيد المراجعة", APPR
 export default async function AdminRequests({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
   const sp = await searchParams;
   const stylists = await db.salon.findMany({
-    where: { type: "INDIVIDUAL" },
+    where: { type: { in: ["INDIVIDUAL", "SALON", "SPA"] } },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
     include: { owner: true, services: { orderBy: { sortOrder: "asc" } } },
   });
@@ -24,7 +24,7 @@ export default async function AdminRequests({ searchParams }: { searchParams: Pr
     <div className="pb-4">
       <div className="px-[22px] pt-5">
         <h1 className="font-kufi text-[19px] font-bold">
-          <T ar="طلبات الكوافيرات" />
+          <T ar="طلبات الانضمام" />
         </h1>
         <div className="num mt-1 text-[13px] font-semibold text-white/45">
           {pending.length}

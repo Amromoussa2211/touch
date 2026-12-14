@@ -26,9 +26,9 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
         {/* asked once, here: the type is fixed to the number, so the next screen only has to
             create the account it was told to create */}
         <div className="rounded-3xl bg-card/70 p-1 shadow-soft">
-          <div className="grid grid-cols-2 gap-1">
+          <div className="grid grid-cols-3 gap-1">
             <label className="cursor-pointer">
-              <input type="radio" name="type" value="customer" defaultChecked={type !== "stylist"} className="peer sr-only" />
+              <input type="radio" name="type" value="customer" defaultChecked={type !== "stylist" && type !== "salon"} className="peer sr-only" />
               <span className="flex h-[40px] items-center justify-center rounded-[18px] text-[13px] font-bold text-soft peer-checked:bg-sel peer-checked:text-selfg">
                 <T ar="عميلة" />
               </span>
@@ -37,6 +37,12 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
               <input type="radio" name="type" value="stylist" defaultChecked={type === "stylist"} className="peer sr-only" />
               <span className="flex h-[40px] items-center justify-center rounded-[18px] text-[13px] font-bold text-soft peer-checked:bg-sel peer-checked:text-selfg">
                 <T ar="كوافيرة حرة" />
+              </span>
+            </label>
+            <label className="cursor-pointer">
+              <input type="radio" name="type" value="salon" defaultChecked={type === "salon"} className="peer sr-only" />
+              <span className="flex h-[40px] items-center justify-center rounded-[18px] text-[13px] font-bold text-soft peer-checked:bg-sel peer-checked:text-selfg">
+                <T ar="صالون" />
               </span>
             </label>
           </div>
