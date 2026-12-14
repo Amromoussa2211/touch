@@ -85,7 +85,7 @@ export function SalonCardFront({ salon, locale, nameAs = "h1" }: Props) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <Name className="truncate font-kufi text-[16px] font-bold">{salon.name}</Name>
+          <Name className="line-clamp-2 break-words font-kufi text-[16px] font-bold" dir="auto">{salon.name}</Name>
           <div className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-muted">
             {salon.reviewCount > 0 ? (
               <>
@@ -123,11 +123,17 @@ export function SalonCardFront({ salon, locale, nameAs = "h1" }: Props) {
         ) : null}
       </div>
       {salon.address ? (
-        <div className="mt-2 flex items-center gap-1 text-[13px] font-semibold text-muted">
+        <div className="mt-2 flex items-start gap-1 text-[13px] font-semibold text-muted">
           {/* a salon's address is somewhere the customer goes; a freelance stylist travels,
-              so hers is her base, marked as a place rather than a destination */}
-          {individual ? <IconStore size={11} className={accentText} /> : <IconPin size={11} className={accentText} />}
-          {individual ? <><T ar="مقرها" /> · {salon.address}</> : salon.address}
+              so hers is her base, marked as a place rather than a destination.
+              The address may be Latin inside an RTL card: it wraps on its own direction
+              instead of being cut at the edge. */}
+          <span className="mt-[3px] shrink-0">
+            {individual ? <IconStore size={11} className={accentText} /> : <IconPin size={11} className={accentText} />}
+          </span>
+          <span className="min-w-0 flex-1" dir="auto" style={{ unicodeBidi: "plaintext", overflowWrap: "anywhere" }}>
+            {individual ? <><T ar="مقرها" /> · {salon.address}</> : salon.address}
+          </span>
         </div>
       ) : null}
       {salon.services.length ? (
