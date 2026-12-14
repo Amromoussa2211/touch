@@ -294,6 +294,26 @@ export async function setTeamMemberPhoto(fd: FormData) {
   redirect("/owner/card?done=member-photo");
 }
 
+/** "https://mysalon.com/" typed by hand becomes "mysalon.com", the shape the card links from */
+function cleanSite(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/+$/, "");
+}
+
+/** "@layla.beauty", "layla.beauty" or the full profile URL all become one handle */
+function cleanHandle(raw: string, platform: "instagram" | "tiktok" | "x" | "facebook"): string {
+  const stripped = raw
+    .trim()
+    .replace(/^https?:\/\/(www\.)?/i, "")
+    .replace(new RegExp(`^(${platform === "x" ? "x|twitter" : platform})\\.com\\/`, "i"), "")
+    .replace(/^@/, "")
+    .replace(/\/$/, "");
+  return stripped;
+}
+
 /** a cover is one of the stock photos the admin form offers, or a file this app stored */
 const STOCK_COVER = /^\/photos\/[a-z0-9_-]+\.jpg$/;
 
@@ -378,6 +398,20 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
     errors.coverPhoto = "ارفعي صورة أو اختاري واحدة من الصور";
   }
 
+  // her channels: what the back of her card shows and the way a customer reaches her
+  const email = txt("email").toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "إيميل مش صحيح";
+  const website = cleanSite(txt("website"));
+  if (website && !/^([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(website)) errors.website = "اكتبي الموقع من غير https — مثال: mysalon.com";
+  const instagram = cleanHandle(txt("instagram"), "instagram");
+  if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) errors.instagram = "اسم حساب إنستجرام مش صحيح";
+  const tiktok = cleanHandle(txt("tiktok"), "tiktok");
+  if (tiktok && !/^[A-Za-z0-9._]{1,24}$/.test(tiktok)) errors.tiktok = "اسم حساب تيك توك مش صحيح";
+  const xHandle = cleanHandle(txt("xHandle"), "x");
+  if (xHandle && !/^[A-Za-z0-9_]{1,15}$/.test(xHandle)) errors.xHandle = "اسم حساب إكس مش صحيح";
+  const facebook = cleanHandle(txt("facebook"), "facebook");
+  if (facebook && !/^[A-Za-z0-9._-]{1,60}$/.test(facebook)) errors.facebook = "اسم صفحة فيسبوك مش صحيح";
+
   // a free stylist's page is the only one that draws a description and specialties,
   // so those two are only read from her form; a salon keeps whatever it has
   const individual = salon.type === "INDIVIDUAL";
@@ -406,6 +440,12 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
       whatsapp: waLocal ? waLocal.replace(/^0/, "20") : salon.whatsapp,
       coverPhoto: v.coverPhoto || salon.coverPhoto,
       openUntil: v.openUntil || salon.openUntil,
+      email: email || null,
+      website: website || null,
+      instagram: instagram || null,
+      tiktok: tiktok || null,
+      xHandle: xHandle || null,
+      facebook: facebook || null,
       lat: Number.isFinite(Number(v.lat)) && v.lat ? Number(v.lat) : salon.lat,
       lng: Number.isFinite(Number(v.lng)) && v.lng ? Number(v.lng) : salon.lng,
       ...(individual
