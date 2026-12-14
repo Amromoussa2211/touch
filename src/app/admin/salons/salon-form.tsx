@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LocationPicker } from "@/components/location-picker";
 import { PhotoInput } from "@/components/photo-input";
@@ -75,11 +75,46 @@ export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: Sal
     lat: values?.lat ?? null,
     lng: values?.lng ?? null,
   });
+  // a rejected save must not cost the admin everything they typed: the fields are plain
+  // uncontrolled inputs, and a validation answer can re-render the form empty. Keep the last
+  // submitted draft and put it back when the answer is errors rather than a save.
+  const formRef = useRef<HTMLFormElement>(null);
+  const draftRef = useRef<Record<string, string> | null>(null);
+  useEffect(() => {
+    const draft = draftRef.current;
+    const form = formRef.current;
+    if (!draft || !form || !state.errors) return;
+    for (const el of Array.from(form.elements)) {
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+        if (!el.name || el.type === "file" || el.type === "hidden") continue;
+        const v = draft[el.name];
+        if (v !== undefined) el.value = v;
+      } else if (el instanceof HTMLSelectElement) {
+        const v = draft[el.name];
+        if (v !== undefined) el.value = v;
+      }
+    }
+    if (draft.coverPhoto !== undefined) setCover(draft.coverPhoto);
+  }, [state]);
+
   const e = state.errors ?? {};
   const pinOff = district.trim().length > 1 && pin.lat != null && pin.address.trim().length > 0 && !sameWord(pin.address, district);
 
   return (
-    <form action={action} className="px-[22px] pb-6">
+    <form
+      ref={formRef}
+      action={action}
+      onSubmit={() => {
+        const form = formRef.current;
+        if (!form) return;
+        const draft: Record<string, string> = {};
+        new FormData(form).forEach((v, k) => {
+          if (typeof v === "string") draft[k] = v;
+        });
+        draftRef.current = draft;
+      }}
+      className="px-[22px] pb-6"
+    >
       {values?.id ? <input type="hidden" name="id" value={values.id} /> : null}
       <input type="hidden" name="coverPhoto" value={cover} />
 
