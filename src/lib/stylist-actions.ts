@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "./revalidate";
 import { db } from "./db";
-import { currentUser } from "./session";
+import { currentUser, SIGNUP_TYPE_COOKIE } from "./session";
 import { isStoredImage } from "./storage";
 import { cookies } from "next/headers";
 import { COUNTRY_COOKIE } from "./country-pref";
@@ -244,12 +244,19 @@ async function submitSalonApplication(user: { id: string }, formData: FormData):
     salonId = salon.id;
   }
 
+  // the account must come out of this a salon that she owns. If it did not, stop here
+  // instead of leaving her with half a page or a freelance profile she never asked for.
+  const saved = await db.salon.findUnique({ where: { id: salonId }, select: { type: true, ownerId: true } });
+  if (!saved || saved.ownerId !== user.id || saved.type !== "SALON") redirect(back("type"));
+
   await db.service.createMany({
     data: services.map((s, i) => ({ salonId, name: s.name, price: s.price, durationMin: s.min, category: categoryFor([]), sortOrder: i })),
   });
 
   await notifyAdmins("SALON_REQUEST", { name, district });
   revalidatePath("/admin/requests");
+  // the signup is finished, so the type that chose this form has done its job
+  (await cookies()).delete(SIGNUP_TYPE_COOKIE);
   redirect("/join/stylist/status?sent=1");
 }
 

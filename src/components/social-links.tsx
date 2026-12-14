@@ -1,6 +1,8 @@
 "use client";
 
 import { IconFacebook, IconGlobe, IconInstagram, IconMail, IconTikTok, IconWhatsApp, IconX } from "@/components/icons";
+import { translate } from "@/lib/i18n";
+import { useLocale } from "./t";
 
 /**
  * The salon's own channels, on the back of her card: one row per channel she
@@ -53,6 +55,7 @@ function webUrl(raw: string) {
 }
 
 export function SocialLinks({ salon }: { salon: SalonContact }) {
+  const locale = useLocale();
   const chips: Chip[] = [];
 
   if (salon.instagram) {
@@ -71,7 +74,7 @@ export function SocialLinks({ salon }: { salon: SalonContact }) {
     const h = handle(salon.xHandle);
     chips.push({ key: "x", label: `@${h}`, href: `https://x.com/${h}`, icon: (p) => <IconX {...p} /> });
   }
-  chips.push({ key: "whatsapp", label: "واتساب", href: salon.whatsappHref, brand: "#1FA855", icon: (p) => <IconWhatsApp {...p} /> });
+  chips.push({ key: "whatsapp", label: translate(locale, "واتساب"), href: salon.whatsappHref, brand: "#1FA855", icon: (p) => <IconWhatsApp {...p} /> });
   if (salon.email) {
     chips.push({ key: "email", label: salon.email, href: `mailto:${salon.email}`, icon: (p) => <IconMail {...p} /> });
   }
@@ -81,7 +84,7 @@ export function SocialLinks({ salon }: { salon: SalonContact }) {
 
   return (
     <div className="mt-3">
-      <div className="mb-2 text-[13px] font-bold text-muted">تابعيها</div>
+      <div className="mb-2 text-[13px] font-bold text-muted">{translate(locale, "تابعيها")}</div>
       <div className="space-y-2.5">
         {chips.map((c) => {
           const Mark = c.icon;

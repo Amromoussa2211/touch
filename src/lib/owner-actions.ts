@@ -7,6 +7,7 @@ import { currentUser } from "./session";
 import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
 import { notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
 import { asLocalPhone, validateSalon } from "./admin-validate";
+import { isTeamPhoto } from "./photos";
 import type { FormState } from "./admin-crud";
 
 const EG_PHONE = /^01[0125]\d{8}$/;
@@ -115,6 +116,11 @@ export async function recordPayment(formData: FormData) {
 
   const booking = await db.booking.findUnique({ where: { id }, include: { service: true } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // recording the payment also records attendance, the stamp and the commission, so it waits
+  // for the appointment like attendance does: money is taken in the salon at the visit
+  if (booking.startsAt.getTime() > Date.now()) {
+    redirect(`/owner/customers/${booking.customerId}/pay?booking=${booking.id}&error=early`);
+  }
 
   const [existing, card] = await Promise.all([
     db.payment.findUnique({ where: { bookingId: id } }),
@@ -242,8 +248,12 @@ export async function addTeamMember(_prev: FormState, fd: FormData): Promise<For
   // page of her own stays the gated join flow, which never runs from here
   const user = existing ?? (await db.user.create({ data: { phone, name, role: "CUSTOMER" } }));
   const count = await db.staffMember.count({ where: { salonId: salon.id } });
+  // her photo, when she gave one: an upload this app stored, or one of the presets. Never a
+  // link from somewhere else.
+  const pickedPhoto = String(fd.get("photo") ?? "").trim();
+  const photo = pickedPhoto && (storedImage(pickedPhoto) || isTeamPhoto(pickedPhoto)) ? pickedPhoto : null;
   await db.staffMember.create({
-    data: { salonId: salon.id, userId: user.id, name, title: "عضوة فريق", sortOrder: count + 1 },
+    data: { salonId: salon.id, userId: user.id, name, title: "عضوة فريق", photo, sortOrder: count + 1 },
   });
   revalidatePath("/owner/card");
   revalidatePath(`/salon/${salon.slug}`);
@@ -251,8 +261,7 @@ export async function addTeamMember(_prev: FormState, fd: FormData): Promise<For
   return { ok: true };
 }
 
-/** switch a team member off: she leaves the bookable team, and her login with it */
-export async function setTeamMemberActive(fd: FormData) {
+/** switch a team member off: she leaves the bookable team, and her login with it */export async function setTeamMemberActive(fd: FormData) {
   const salon = await ownedSalon();
   const id = String(fd.get("id") ?? "");
   const active = String(fd.get("active") ?? "") === "1";
@@ -268,6 +277,49 @@ export async function setTeamMemberActive(fd: FormData) {
   revalidatePath(`/salon/${salon.slug}`);
   revalidatePath("/search");
   redirect(`/owner/card?done=${active ? "member-on" : "member-off"}`);
+}
+
+/** a team member's own row, editable after she is added: her name, her specialty, her photo */
+export async function updateTeamMember(fd: FormData) {
+  const salon = await ownedSalon();
+  const id = String(fd.get("id") ?? "");
+  const member = await db.staffMember.findUnique({ where: { id } });
+  // an owner only ever touches her own team
+  if (!member || member.salonId !== salon.id) redirect("/owner/card");
+  const name = String(fd.get("name") ?? "").trim();
+  const title = String(fd.get("title") ?? "").trim();
+  // her name is what customers read, so it cannot be emptied; the photo and the specialty can
+  if (name.length < 3) redirect("/owner/card?error=member-name");
+  const picked = String(fd.get("photo") ?? "").trim();
+  const photo = picked && (storedImage(picked) || isTeamPhoto(picked)) ? picked : null;
+  await db.staffMember.update({
+    where: { id },
+    data: { name, title: title || member.title, photo },
+  });
+  revalidatePath("/owner/card");
+  revalidatePath(`/salon/${salon.slug}`);
+  revalidatePath("/search");
+  redirect("/owner/card?done=member-saved");
+}
+
+/** "https://mysalon.com/" typed by hand becomes "mysalon.com", the shape the card links from */
+function cleanSite(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/+$/, "");
+}
+
+/** "@layla.beauty", "layla.beauty" or the full profile URL all become one handle */
+function cleanHandle(raw: string, platform: "instagram" | "tiktok" | "x" | "facebook"): string {
+  const stripped = raw
+    .trim()
+    .replace(/^https?:\/\/(www\.)?/i, "")
+    .replace(new RegExp(`^(${platform === "x" ? "x|twitter" : platform})\\.com\\/`, "i"), "")
+    .replace(/^@/, "")
+    .replace(/\/$/, "");
+  return stripped;
 }
 
 /** a cover is one of the stock photos the admin form offers, or a file this app stored */
@@ -340,6 +392,11 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
   const visibleName = v.name.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, "").trim();
   if (visibleName.length < 2) errors.name = "اسم الصالون مطلوب (حرفين على الأقل)";
 
+  // a value she empties is either saved empty (the optional ones) or refused with a message.
+  // It is never quietly replaced by what was there before: that made an edit look saved.
+  if (!v.tagline.trim()) errors.tagline = "الوصف القصير مطلوب — دي الجملة اللي بتظهر تحت اسمك";
+  if (!v.address.trim()) errors.address = "العنوان مطلوب";
+
   const bio = txt("bio");
   const bioEn = txt("bioEn");
   if (bio.length > 600) errors.bio = "الوصف طويل — خليه ٦٠٠ حرف أو أقل";
@@ -353,6 +410,20 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
   if (v.coverPhoto && !storedImage(v.coverPhoto) && !STOCK_COVER.test(v.coverPhoto)) {
     errors.coverPhoto = "ارفعي صورة أو اختاري واحدة من الصور";
   }
+
+  // her channels: what the back of her card shows and the way a customer reaches her
+  const email = txt("email").toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = "إيميل مش صحيح";
+  const website = cleanSite(txt("website"));
+  if (website && !/^([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(website)) errors.website = "اكتبي الموقع من غير https — مثال: mysalon.com";
+  const instagram = cleanHandle(txt("instagram"), "instagram");
+  if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) errors.instagram = "اسم حساب إنستجرام مش صحيح";
+  const tiktok = cleanHandle(txt("tiktok"), "tiktok");
+  if (tiktok && !/^[A-Za-z0-9._]{1,24}$/.test(tiktok)) errors.tiktok = "اسم حساب تيك توك مش صحيح";
+  const xHandle = cleanHandle(txt("xHandle"), "x");
+  if (xHandle && !/^[A-Za-z0-9_]{1,15}$/.test(xHandle)) errors.xHandle = "اسم حساب إكس مش صحيح";
+  const facebook = cleanHandle(txt("facebook"), "facebook");
+  if (facebook && !/^[A-Za-z0-9._-]{1,60}$/.test(facebook)) errors.facebook = "اسم صفحة فيسبوك مش صحيح";
 
   // a free stylist's page is the only one that draws a description and specialties,
   // so those two are only read from her form; a salon keeps whatever it has
@@ -374,14 +445,20 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
       nameEn: v.nameEn || null,
       // the letter on the card is the first letter of the name, so it follows a rename
       logoLetter: v.name.trim().slice(0, 1),
-      tagline: v.tagline || salon.tagline,
+      tagline: v.tagline,
       taglineEn: v.taglineEn || null,
-      address: v.address || salon.address,
+      address: v.address,
       addressEn: v.addressEn || null,
       phone,
       whatsapp: waLocal ? waLocal.replace(/^0/, "20") : salon.whatsapp,
       coverPhoto: v.coverPhoto || salon.coverPhoto,
       openUntil: v.openUntil || salon.openUntil,
+      email: email || null,
+      website: website || null,
+      instagram: instagram || null,
+      tiktok: tiktok || null,
+      xHandle: xHandle || null,
+      facebook: facebook || null,
       lat: Number.isFinite(Number(v.lat)) && v.lat ? Number(v.lat) : salon.lat,
       lng: Number.isFinite(Number(v.lng)) && v.lng ? Number(v.lng) : salon.lng,
       ...(individual

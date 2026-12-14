@@ -13,12 +13,12 @@ export default async function PayPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ booking?: string }>;
+  searchParams: Promise<{ booking?: string; error?: string }>;
 }) {
   const user = (await currentUser())!;
   const salon = (await ownerSalon(user.id))!;
   const { id } = await params;
-  const { booking: bookingId } = await searchParams;
+  const { booking: bookingId, error } = await searchParams;
   const data = await customerProfile(salon.id, id);
   if (!data) notFound();
 
@@ -32,6 +32,27 @@ export default async function PayPage({
       <div className="px-[22px]">
         <TopBar title="تسجيل دفع" back={`/owner/customers/${id}`} />
         <div className="mt-6 rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted"> <T ar="مفيش زيارة مستنية دفع للعميلة دي" /> </div>
+      </div>
+    );
+  }
+
+  // the visit has not happened yet: attendance, the stamp and the commission all come from
+  // recording the payment, so nothing here opens before the appointment's own time
+  if (target.startsAt.getTime() > Date.now()) {
+    return (
+      <div className="px-[22px] pb-8">
+        <TopBar title="تسجيل دفع" sub={`${data.customer.name} · ${target.service.name}`} back={`/owner/customers/${id}`} />
+        {error === "early" ? (
+          <div className="mt-2 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft">
+            <T ar="الحجز ده وقته لسه مجاش — مينفعش يتسجل دفع قبل ميعاده" />
+          </div>
+        ) : null}
+        <div className="mt-3 rounded-2xl bg-card p-4 text-center shadow-soft">
+          <div className="text-[13px] font-bold"><T ar="لسه ميعادها مجاش" /></div>
+          <div className="mt-1 text-[13px] font-semibold text-muted">
+            <Clock at={target.startsAt} /> · <T ar="تسجيل الدفع بيتفتح من وقت الميعاد، مش قبله" />
+          </div>
+        </div>
       </div>
     );
   }

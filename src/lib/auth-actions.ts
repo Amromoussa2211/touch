@@ -120,7 +120,9 @@ export async function completeSignup(formData: FormData) {
   });
   await setSession({ userId: user.id, role: user.role, name: user.name, phone: user.phone });
   jar.delete(PENDING);
-  jar.delete(SIGNUP_TYPE_COOKIE);
+  // the type stays: the join screen is the next page and it is the only thing that knows
+  // whether this account is a salon or a freelance stylist. It is cleared once the
+  // application is saved, so it never outlives the signup it belongs to.
   redirect(provider ? "/join/stylist" : "/");
 }
 
