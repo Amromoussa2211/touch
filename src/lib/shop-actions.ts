@@ -159,7 +159,7 @@ export async function saveProduct(_prev: ShopState, fd: FormData): Promise<ShopS
   const price = int(fd, "price");
   const stock = int(fd, "stock");
   const category = txt(fd, "category");
-  const image = txt(fd, "image") || "/photos/hair.jpg";
+  const image = txt(fd, "image");
   const isActive = txt(fd, "isActive") !== "0";
   const salonId = isAdmin ? txt(fd, "salonId") || null : ownerSalon!.id;
 
@@ -168,6 +168,8 @@ export async function saveProduct(_prev: ShopState, fd: FormData): Promise<ShopS
   if (!Number.isFinite(price) || price <= 0) errors.price = "السعر لازم يكون أكبر من صفر.";
   if (!Number.isFinite(stock) || stock < 0) errors.stock = "المخزون مينفعش يكون بالسالب.";
   if (!PRODUCT_CATEGORIES.includes(category as ProductCategoryName)) errors.category = "اختاري التصنيف.";
+  // a product always carries a photo: an upload from the phone, or one of the presets
+  if (!image) errors.image = "لازم صورة للمنتج — ارفعيها من معرض الموبايل أو الكاميرا.";
   if (description.length < 10) errors.description = "اكتبي وصف قصير للمنتج (10 حروف على الأقل).";
   if (Object.keys(errors).length) return { errors };
 
