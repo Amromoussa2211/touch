@@ -7,12 +7,14 @@ import { T } from "@/components/t";
 import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Price, ShortDate } from "@/components/l10n";
+import { subState } from "@/lib/subscription";
 
 const SUB: Record<string, { l: string; c: string }> = {
   ACTIVE: { l: "نشط", c: "bg-okdeep/30 text-okon" },
   LATE: { l: "متأخر", c: "bg-[#7A5B2A]/40 text-warnon" },
   SUSPENDED: { l: "موقوف", c: "bg-dangerdeep/40 text-dangeron" },
   CANCELLED: { l: "ملغي", c: "bg-white/10 text-white/50" },
+  TRIAL: { l: "تجربة", c: "bg-okdeep/20 text-okon" },
   NONE: { l: "من غير اشتراك", c: "bg-white/10 text-white/60" },
 };
 
@@ -23,8 +25,10 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
     include: { subscription: true, owner: true, _count: { select: { bookings: true, services: true } } },
     orderBy: [{ isSuspended: "desc" }, { hiddenFromSearch: "desc" }, { rating: "desc" }],
   });
-  const active = salons.filter((s) => s.subscription?.status === "ACTIVE").length;
-  const late = salons.filter((s) => s.subscription?.status === "LATE").length;
+  const stateOf = (s: (typeof salons)[number]) => subState(s.subscription);
+  const active = salons.filter((s) => stateOf(s) === "ACTIVE").length;
+  const trial = salons.filter((s) => stateOf(s) === "TRIAL").length;
+  const late = salons.filter((s) => stateOf(s) === "LATE").length;
   const suspended = salons.filter((s) => s.isSuspended).length;
 
   return (
@@ -37,7 +41,7 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
           </Link>
         </div>
         <div className="num mt-1 text-[13px] font-semibold text-white/45">
-          {salons.length} <T ar="على المنصة ·" /> {active} <T ar="نشط ·" /> {late} <T ar="متأخر ·" /> {suspended} <T ar="موقوف" /></div>
+          {salons.length} <T ar="على المنصة ·" /> {active} <T ar="نشط ·" /> {trial} <T ar="تجربة ·" /> {late} <T ar="متأخر ·" /> {suspended} <T ar="موقوف" /></div>
       </div>
 
       {sp.done === "suspended" ? (
@@ -49,7 +53,7 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
 
       <div className="mt-3 space-y-1.5 px-[22px]">
         {salons.map((s) => {
-          const status = s.subscription?.status ?? "NONE";
+          const status = stateOf(s);
           return (
             <div key={s.id} className="rounded-xl bg-white/[.07] p-2.5">
               <div className="flex items-center gap-2.5">
