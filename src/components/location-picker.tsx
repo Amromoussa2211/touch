@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
+import { T, useLocale } from "@/components/t";
+import { translate } from "@/lib/i18n";
 
 type Hit = { label: string; lat: number; lng: number };
 
@@ -39,6 +41,8 @@ export function LocationPicker({
   zoom?: number;
   required?: boolean;
 }) {
+  const locale = useLocale();
+  const t = (ar: string) => translate(locale, ar);
   const holder = useRef<HTMLDivElement | null>(null);
   const map = useRef<LeafletMap | null>(null);
   const marker = useRef<LeafletMarker | null>(null);
@@ -246,7 +250,7 @@ export function LocationPicker({
     <div className="rounded-2xl bg-card p-3 shadow-soft">
       <div className="flex items-center justify-between">
         <h3 className="text-[13px] font-bold">{label}</h3>
-        <span className="rounded-full bg-blush px-2 py-0.5 text-[13px] font-extrabold text-rosedeep">على الخريطة</span>
+        <span className="rounded-full bg-blush px-2 py-0.5 text-[13px] font-extrabold capitalize text-rosedeep"><T ar="على الخريطة" /></span>
       </div>
       {hint ? <p className="mt-1 text-[13px] font-semibold text-muted">{hint}</p> : null}
 
@@ -260,7 +264,7 @@ export function LocationPicker({
               void search();
             }
           }}
-          placeholder="ابحثي بالعنوان أو اسم المنطقة"
+          placeholder={t("ابحثي بالعنوان أو اسم المنطقة")}
           className="h-[38px] flex-1 rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
         />
         <button
@@ -269,7 +273,7 @@ export function LocationPicker({
           disabled={busy === "search"}
           className="h-[38px] rounded-xl bg-sel px-3 text-[13px] font-bold text-selfg disabled:opacity-50"
         >
-          {busy === "search" ? "بندوّر…" : "بحث"}
+          {busy === "search" ? <T ar="بندوّر…" /> : <T ar="بحث" />}
         </button>
       </div>
 
@@ -308,20 +312,20 @@ export function LocationPicker({
           disabled={busy === "gps"}
           className="absolute bottom-2 left-2 z-[500] flex h-[34px] items-center gap-1 rounded-full bg-card px-3 text-[13px] font-extrabold text-ink shadow-soft disabled:opacity-60"
         >
-          <span aria-hidden>◎</span> {busy === "gps" ? "بندوّر…" : "موقعي الحالي"}
+          <span aria-hidden>◎</span> {busy === "gps" ? <T ar="بندوّر…" /> : <T ar="موقعي الحالي" />}
         </button>
       </div>
 
       <div className="mt-2 text-[13px] font-bold text-muted">
         {pos ? (
           <>
-            <span className="text-sage">✓ اتحدد المكان</span>{" "}
+            <span className="text-sage">✓ <T ar="اتحدد المكان" /></span>{" "}
             <span className="num">
               ({pos[0].toFixed(5)}, {pos[1].toFixed(5)})
             </span>
           </>
         ) : (
-          "لسه محددتيش مكان — دوسي على الخريطة أو استخدمي موقعك الحالي"
+          <T ar="لسه محددتيش مكان — دوسي على الخريطة أو استخدمي موقعك الحالي" />
         )}
       </div>
 
@@ -329,15 +333,15 @@ export function LocationPicker({
         name={name}
         value={address}
         onChange={(e) => setAddress(e.target.value)}
-        placeholder="العنوان بالتفصيل: الشارع، رقم العمارة، الدور"
+        placeholder={t("العنوان بالتفصيل: الشارع، رقم العمارة، الدور")}
         className="mt-1.5 h-[42px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
       />
       <input type="hidden" name="lat" value={pos ? String(pos[0]) : ""} />
       <input type="hidden" name="lng" value={pos ? String(pos[1]) : ""} />
 
-      {shown ? <div className="mt-1 text-[13px] font-bold text-muted">{shown}</div> : null}
+      {shown ? <div className="mt-1 text-[13px] font-bold text-muted"><T ar={shown} /></div> : null}
       {err ? (
-        <div className="mt-1.5 rounded-lg bg-dangersoft px-2 py-1.5 text-[13px] font-bold text-danger">{err}</div>
+        <div className="mt-1.5 rounded-lg bg-dangersoft px-2 py-1.5 text-[13px] font-bold text-danger"><T ar={err} /></div>
       ) : null}
     </div>
   );

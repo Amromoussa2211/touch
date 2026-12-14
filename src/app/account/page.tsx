@@ -6,7 +6,7 @@ import { CustomerNav, Shell } from "@/components/nav";
 import { Pill } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
 import { prettyPhone, shortDate, clock } from "@/lib/format";
-import { IconChevron, IconCheck, IconStamp, IconWhatsApp } from "@/components/icons";
+import { IconChevron, IconCheck, IconClose, IconStamp, IconWhatsApp } from "@/components/icons";
 import { supportLink } from "@/lib/whatsapp";
 import { translate } from "@/lib/i18n";
 import { T } from "@/components/t";
@@ -15,8 +15,16 @@ import { Avatar } from "@/components/avatar";
 import { Clock, DateBadge, ShortDate } from "@/components/l10n";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { db } from "@/lib/db";
+import { cookies } from "next/headers";
+import { COUNTRY_COOKIE } from "@/lib/country-pref";
+import { districtsForCountry } from "@/lib/districts";
+import { CustomerProfileForm } from "./profile-form";
 
-export default async function Account() {
+export default async function Account({ searchParams }: { searchParams: Promise<{ edit?: string; saved?: string; error?: string }> }) {
+  const sp = await searchParams;
+  // the areas her market offers, the same list the signup step and the filter show
+  const market = (await cookies()).get(COUNTRY_COOKIE)?.value ?? "EG";
+  const areas = districtsForCountry(market);
   const locale = await getLocale();
   const user = await currentUser();
   if (!user) redirect("/welcome");
@@ -55,6 +63,9 @@ export default async function Account() {
               <T ar={user.district ?? "المعادي"} /> <T ar="، القاهرة · عضوة من" /> <ShortDate at={user.createdAt} />
             </div>
           </div>
+          <Link href="/account?edit=1" className="shrink-0 self-start rounded-full bg-blush px-2.5 py-1 text-[13px] font-extrabold text-rosedeep">
+            <T ar="تعديل" />
+          </Link>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-blush p-2.5 text-center">
@@ -115,7 +126,7 @@ export default async function Account() {
 
       <div className="mx-[22px] mt-3 overflow-hidden rounded-2xl bg-card shadow-soft">
         {[
-          { t: "بياناتي", s: <><span>{user.name}</span> · <span dir="ltr" className="num">{prettyPhone(user.phone)}</span></> },
+          { t: "بياناتي", s: <><span>{user.name}</span> · <span dir="ltr" className="num">{prettyPhone(user.phone)}</span></>, href: "/account?edit=1" },
           { t: "صالونات زرتها", s: <><span className="num">{salons}</span> {locale === "en" ? (salons === 1 ? "salon" : "salons") : <T ar="صالون" />}</>, href: "/bookings" },
           { t: "حجوزاتي", s: <><span className="num">{bookings.length}</span> {locale === "en" ? (bookings.length === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
           { t: "المفضلة", s: <><span className="num">{favCount}</span> {locale === "en" ? (favCount === 1 ? "saved item" : "saved items") : <T ar="عنصر محفوظ" />}</>, href: "/favorites" },
@@ -131,7 +142,7 @@ export default async function Account() {
               {r.href ? <IconChevron size={12} className="text-muted" /> : null}
             </>
           );
-          // a row without an href is the person's own details, not a way out of the app
+          // her own details open the screen where she edits them; every other row goes somewhere in the app
           return r.href ? (
             <Link key={r.t} href={r.href} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-0">
               {body}
@@ -151,7 +162,44 @@ export default async function Account() {
           <button className="h-11 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-soft"><T ar="خروج" /></button>
         </form>
       </div>
-      <div className="mt-3 text-center text-[13px] font-semibold text-muted"> <T ar="Touch · لمسة — الدفع في الصالون دايماً، Touch مش بتقبض من العميلة" /> </div>
+      <div className="mt-3 text-center text-[13px] font-semibold text-muted"> <T ar="Touch · لمسة — الدفع في الصالون، أو للكوافيرة في الآخر في الحجز المنزلي. Touch مش بتقبض من العميلة" /> </div>
+
+      {/* the editor itself: a view inside this page, so no new route is deployed */}
+      {sp.edit ? (
+        <div className="fixed inset-0 z-[900] overflow-y-auto bg-blush">
+          <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-10">
+            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-line bg-blush/95 px-[22px] py-3 backdrop-blur">
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate font-kufi text-[17px] font-bold"><T ar="بياناتي" /></h1>
+                <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="اسمك وصورتك ومنطقتك" /></div>
+              </div>
+              <Link href="/account" className="grid tap44 h-9 w-9 shrink-0 place-items-center rounded-full bg-card text-ink shadow-soft">
+                <IconClose size={13} />
+              </Link>
+            </div>
+
+            {sp.saved ? (
+              <div className="mx-[22px] mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok">
+                <T ar="اتحفظ ✓ — بياناتك اتحدثت" />
+              </div>
+            ) : null}
+
+            <div className="px-[22px] pt-3">
+              <div className="rounded-2xl bg-card p-3 shadow-soft">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-bold text-soft"><T ar="رقم موبايلك" /></span>
+                  <span className="num text-[13px] font-bold text-ink" dir="ltr">{prettyPhone(user.phone)}</span>
+                </div>
+                <p className="mt-1 text-[13px] font-semibold leading-relaxed text-muted">
+                  <T ar="الرقم ده هو حسابك — تغييره من الإدارة." />
+                </p>
+              </div>
+            </div>
+
+            <CustomerProfileForm name={user.name} district={user.district ?? ""} avatarUrl={user.avatarUrl} areas={areas} error={sp.error} />
+          </div>
+        </div>
+      ) : null}
     </Shell>
   );
 }

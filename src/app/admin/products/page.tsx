@@ -45,7 +45,7 @@ export default async function AdminProducts() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={p.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-bold">{pick(locale, p.name, p.nameEn)}</div>
+              <div className="text-[13px] leading-tight font-bold">{pick(locale, p.name, p.nameEn)}</div>
               <div className="num mt-0.5 truncate text-[13px] font-semibold text-white/45">
                 <Price p={p.price} /> · <T ar={CATEGORY_LABEL[p.category].ar} /> · {p.salon ? p.salon.name : <T ar="منتج المنصة" />}
               </div>

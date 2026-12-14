@@ -59,6 +59,9 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-[13px] font-bold">{pick(locale, s.name, s.nameEn)}</span>
                     <span className={`shrink-0 rounded px-1 py-0.5 text-[13px] font-extrabold ${SUB[status].c}`}><T ar={SUB[status].l} /></span>
+                    {s.status === "PENDING" ? (
+                      <span className="shrink-0 rounded bg-[#7A5B2A]/50 px-1 py-0.5 text-[13px] font-extrabold text-warnon"><T ar="بانتظار الموافقة" /></span>
+                    ) : null}
                     {s.hiddenFromSearch && !s.isSuspended ? (
                       <span className="shrink-0 rounded bg-white/10 px-1 py-0.5 text-[13px] font-extrabold text-white/60"><T ar="مخفي" /></span>
                     ) : null}
@@ -67,7 +70,9 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
                     {s.district} · {s.owner?.name ?? <T ar="بدون مالكة" />} · {s._count.services} <T ar="خدمات" /></div>
                 </div>
                 <div className="shrink-0 text-left">
-                  <div className="num text-[13px] font-extrabold"><Price p={s.subscription?.price ?? 49900} /></div>
+                  <div className="num text-[13px] font-extrabold">
+                    {s.type === "INDIVIDUAL" ? <T ar="من غير اشتراك" /> : <Price p={s.subscription?.price ?? 49900} />}
+                  </div>
                   <div className="text-[13px] font-semibold text-white/40">
                     {s.subscription ? <ShortDate at={s.subscription.renewsAt} /> : "—"}
                   </div>
@@ -82,13 +87,13 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
               <div className="mt-2 grid grid-cols-3 gap-1.5">
                 <Link
                   href={`/admin/salons/${s.id}`}
-                  className="flex h-[40px] items-center justify-center rounded-xl bg-white/15 text-[13px] font-bold text-white"
+                  className="tap44 flex h-[40px] items-center justify-center rounded-xl bg-white/15 text-[13px] font-bold text-white"
                 >
                   <T ar="تعديل" />
                 </Link>
                 <form action={toggleSalonVisibility}>
                   <input type="hidden" name="id" value={s.id} />
-                  <button className="flex h-[40px] w-full items-center justify-center rounded-xl bg-white/10 text-[13px] font-bold text-white/75">
+                  <button className="tap44 flex h-[40px] w-full items-center justify-center rounded-xl bg-white/10 text-[13px] font-bold text-white/75">
                     {s.hiddenFromSearch ? <T ar="إظهار" /> : <T ar="إخفاء" />}
                   </button>
                 </form>
@@ -96,7 +101,7 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
                   <input type="hidden" name="id" value={s.id} />
                   <input type="hidden" name="suspend" value={s.isSuspended ? "0" : "1"} />
                   <button
-                    className={`flex h-[40px] w-full items-center justify-center rounded-xl text-[13px] font-bold ${
+                    className={`tap44 flex h-[40px] w-full items-center justify-center rounded-xl text-[13px] font-bold ${
                       s.isSuspended ? "bg-okdeep/40 text-okon" : "bg-dangerdeep/40 text-dangeron"
                     }`}
                   >

@@ -34,7 +34,7 @@ export function CheckoutForm({
             onClick={() => setHow(k)}
             className={`rounded-2xl border px-3 py-3 text-[13px] font-bold ${how === k ? "border-rose bg-rosesoft text-ink" : "border-line bg-card text-ink2"}`}
           >
-            {k === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من الصالون" />}
+            {k === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من البائع" />}
           </button>
         ))}
       </div>
@@ -53,7 +53,7 @@ export function CheckoutForm({
         </label>
       ) : (
         <p className="mt-3 rounded-2xl bg-blush p-3 text-[13px] font-semibold text-ink2">
-          <T ar="هتستلمي الطلب من الصالون اللي باع المنتج، ومفيش رسوم توصيل." />
+          <T ar="هتستلمي الطلب من البائع اللي باع المنتج، ومفيش رسوم توصيل." />
         </p>
       )}
 

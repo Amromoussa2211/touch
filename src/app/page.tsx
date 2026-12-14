@@ -5,8 +5,10 @@ import { currentUser } from "@/lib/session";
 import { listSalons, nextFreeSlot, customerPendingCount } from "@/lib/queries";
 import { BigSalonCard, CompactSalonCard } from "@/components/salon-card";
 import { SectionHead, Empty } from "@/components/ui";
-import { IconBell, IconPin, IconSearch, IconCalendar } from "@/components/icons";
+import { IconPin, IconSearch, IconCalendar } from "@/components/icons";
 import { CustomerNav, Shell } from "@/components/nav";
+import { NotificationBell } from "@/components/notification-bell";
+import { unreadCount } from "@/lib/notifications";
 import { clock } from "@/lib/format";
 import { formatEGP } from "@/lib/money";
 import { T } from "@/components/t";
@@ -22,11 +24,20 @@ export default async function Home() {
   const locale = await getLocale();
   const t = (ar: string) => translate(locale, ar);
   const user = await currentUser();
-  const shopStrip = await dbx.product.findMany({ where: { isActive: true, category: { not: "WIGS" } }, orderBy: [{ sortOrder: "asc" }], take: 4 });
+  // the home strip teases the platform store, the same products the shop tab leads with
+  const platformStrip = await dbx.product.findMany({ where: { isActive: true, salonId: null, category: { not: "WIGS" } }, orderBy: [{ sortOrder: "asc" }], take: 4 });
+  const shopStrip = platformStrip.length
+    ? platformStrip
+    : await dbx.product.findMany({ where: { isActive: true, category: { not: "WIGS" } }, orderBy: [{ sortOrder: "asc" }], take: 4 });
   if (!user) redirect("/welcome");
   if (user.role !== "CUSTOMER") redirect(user.role === "SUPER_ADMIN" ? "/admin" : "/owner");
 
-  const [salons, pending, wheel] = await Promise.all([listSalons({ take: 8 }), customerPendingCount(user.id), wheelOptions()]);
+  const [salons, pending, wheel, unread] = await Promise.all([
+    listSalons({ take: 8 }),
+    customerPendingCount(user.id),
+    wheelOptions(),
+    unreadCount(user.id),
+  ]);
   const first = salons[0];
   const next = first ? await nextFreeSlot(first.id) : { slot: null, service: null };
   const hour = new Date().getHours();
@@ -45,14 +56,7 @@ export default async function Home() {
         <div className="flex shrink-0 items-center gap-2.5">
           <LocaleSwitch locale={locale} back="/" />
           <ThemeToggle compact />
-          <Link href="/bookings" className="relative flex h-[38px] w-[38px] items-center justify-center rounded-full bg-card shadow-soft">
-            {pending ? (
-              <i className="num absolute -top-1 -left-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border-[1.6px] border-white bg-rose px-1 text-[13px] font-extrabold not-italic text-rosefg">
-                {pending}
-              </i>
-            ) : null}
-            <IconBell size={17} />
-          </Link>
+          <NotificationBell count={unread} />
           <div className="h-11 w-11 overflow-hidden rounded-full border-[2.2px] border-white bg-gradient-to-br from-rosesoft to-rose shadow-[0_8px_16px_-9px_rgba(58,34,41,.6)]">
             {user.avatarUrl ? (
               <Photo src={user.avatarUrl} alt={user.name} width={44} height={44} sizes="44px" className="h-full w-full object-cover" />
@@ -80,7 +84,7 @@ export default async function Home() {
               ) : null}
             </div>
             <div className="p-2">
-              <div className="line-clamp-1 text-[13px] font-bold text-ink">{locale === "en" && p.nameEn ? p.nameEn : p.name}</div>
+              <div className="text-[13px] leading-tight font-bold text-ink">{locale === "en" && p.nameEn ? p.nameEn : p.name}</div>
               <div className="mt-0.5 text-[13px] font-bold text-rosedeep"><Price p={p.price} /></div>
             </div>
           </Link>
@@ -93,9 +97,9 @@ export default async function Home() {
             <IconCalendar size={14} />
           </div>
           <div className="min-w-0 flex-1">
-            <b className="block truncate text-[13px] font-extrabold"><T ar="أقرب موعد فاضي في" /> {first.name}</b>
-            <span className="mt-0.5 block truncate text-[13px] font-semibold text-muted">
-              {locale === "en" && (next.service as any)?.nameEn ? (next.service as any).nameEn : next.service?.name} · {next.service?.durationMin} <T ar="دقيقة ·" /> <Price p={next.service?.price ?? 0} />
+            <b className="block text-[13px] leading-snug font-extrabold"><T ar="أقرب موعد فاضي في" /> {first.name}</b>
+            <span className="mt-0.5 block text-[13px] leading-snug font-semibold text-muted">
+              {locale === "en" && (next.service as any)?.nameEn ? (next.service as any).nameEn : next.service?.name} · {next.service?.durationMin} <T ar="دقيقة ·" /> <span className="whitespace-nowrap"><Price p={next.service?.price ?? 0} /></span>
             </span>
           </div>
           <div className="shrink-0 text-left">
@@ -105,8 +109,8 @@ export default async function Home() {
         </Link>
       ) : null}
 
-      <div className="mt-2.5 flex gap-1.5 overflow-hidden px-[22px]">
-        <Link href="/search" className="flex h-[34px] shrink-0 items-center rounded-full bg-sel px-2.5 text-[13px] font-bold text-selfg"><T ar="الكل" /></Link>
+      <div className="mt-2.5 flex flex-wrap gap-x-1.5 gap-y-2.5 px-[22px]">
+        <Link href="/search" className="tap44 flex h-[34px] shrink-0 items-center rounded-full bg-sel px-2.5 text-[13px] font-bold text-selfg"><T ar="الكل" /></Link>
         {[
           { k: "NAILS", l: "منيكير" },
           { k: "LASHES", l: "رموش" },
@@ -114,7 +118,7 @@ export default async function Home() {
           { k: "MAKEUP", l: "مكياج" },
           { k: "SPA", l: "سبا" },
         ].map((c) => (
-          <Link key={c.k} href={`/search?cat=${c.k}`} className="flex h-[34px] shrink-0 items-center rounded-full border border-line bg-card px-2.5 text-[13px] font-bold text-soft">
+          <Link key={c.k} href={`/search?cat=${c.k}`} className="tap44 flex h-[34px] shrink-0 items-center rounded-full border border-line bg-card px-2.5 text-[13px] font-bold text-soft">
             <T ar={c.l} />
           </Link>
         ))}

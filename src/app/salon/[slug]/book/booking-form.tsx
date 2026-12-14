@@ -5,6 +5,7 @@ import { createBooking } from "@/lib/booking-actions";
 import { formatEGP } from "@/lib/money";
 import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
 import { T, useLocale } from "@/components/t";
+import { translate } from "@/lib/i18n";
 import { Price } from "@/components/l10n";
 import { LocationPicker } from "@/components/location-picker";
 import { PendingButton } from "@/components/pending-button";
@@ -43,6 +44,8 @@ export function BookingForm({
   currency?: string;
 }) {
   const locale = useLocale();
+  // the map card takes plain strings, so these two go through the dictionary here
+  const t = (ar: string) => translate(locale, ar);
   const [serviceId, setServiceId] = useState(initialService ?? services[0]?.id ?? "");
   const [day, setDay] = useState(days.find((d) => slots.some((sl) => sl.day === d.index))?.index ?? 0);
   const [slot, setSlot] = useState<string | null>(null);
@@ -108,7 +111,7 @@ export function BookingForm({
                 setStaffId(null);
                 setSlot(null);
               }}
-              className={`w-[68px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === null ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
+              className={`w-[72px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === null ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
             >
               <span className={`mx-auto flex h-[54px] w-[54px] items-center justify-center rounded-full ${sage ? "bg-sagesoft text-sagedeep" : "bg-blush text-rosedeep"}`}>
                 <IconUsers size={22} />
@@ -123,10 +126,10 @@ export function BookingForm({
                   setStaffId(st.id);
                   setSlot(null);
                 }}
-                className={`w-[68px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === st.id ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
+                className={`w-[72px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === st.id ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
               >
                 <img src={st.photo ?? "/photos/team1.jpg"} alt={st.name} className="mx-auto h-[54px] w-[54px] rounded-full object-cover" />
-                <span className="mt-1 block truncate text-center text-[13px] font-bold">{st.name}</span>
+                <span className="mt-1 block line-clamp-2 text-center text-[13px] leading-tight font-bold">{st.name}</span>
                 <span className="block truncate text-center text-[13px] font-semibold text-muted"><T ar={st.title} /></span>
               </button>
             ))}
@@ -138,7 +141,7 @@ export function BookingForm({
         <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
         <span className="text-[13px] font-bold text-muted"><T ar="ديسمبر 2026" /></span>
       </div>
-      <div className="mt-2 flex gap-1.5 overflow-hidden px-[22px]">
+      <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
         {days.map((d) => (
           <button
             key={d.index}
@@ -196,11 +199,11 @@ export function BookingForm({
           </p>
           <div className="mt-2">
             <LocationPicker
-              label="حددي مكانك على الخريطة"
+              label={t("حددي مكانك على الخريطة")}
               hint={
                 defaultAddress
-                  ? `دوسي على الخريطة أو اسحبي الدبوس · منطقتك: ${defaultAddress}`
-                  : "دوسي على الخريطة أو اسحبي الدبوس أو استخدمي موقعك الحالي"
+                  ? `${t("دوسي على الخريطة أو اسحبي الدبوس")} · ${t("منطقتك")}: ${t(defaultAddress)}`
+                  : t("دوسي على الخريطة أو اسحبي الدبوس أو استخدمي موقعك الحالي")
               }
               initialAddress=""
             />
@@ -240,7 +243,7 @@ export function BookingForm({
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-[600] mt-4 border-t border-line bg-card p-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-8px_20px_-16px_rgba(58,34,41,.5)]">
+      <div className="sticky bottom-[calc(74px+env(safe-area-inset-bottom))] z-[600] mt-4 border-t border-line bg-card p-3 shadow-[0_-8px_20px_-16px_rgba(58,34,41,.5)]">
         <PendingButton
           disabled={!slot}
           className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white disabled:opacity-40 ${sage ? "grad-sage" : "grad-rose"}`}

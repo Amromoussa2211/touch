@@ -40,68 +40,76 @@ export default async function MapPage({
 
   return (
     <Shell nav={<CustomerNav pending={pending} />}>
-      <div className="relative h-[58vh] min-h-[400px] w-full overflow-hidden bg-blush2">
-        <MapView
-          key={country.code}
-          center={country.center}
-          zoom={country.zoom}
-          pins={salons.map((s) => ({
-            slug: s.slug,
-            name: s.name,
-            lat: s.lat,
-            lng: s.lng,
-            rating: s.rating,
-            area: s.area ?? s.district,
-            priceLabel: moneyLabel(s.priceFrom, s.currency as Currency),
-          }))}
-        />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-[600] flex items-center gap-2.5 bg-gradient-to-b from-blush via-blush/90 to-transparent px-[22px] pb-6 pt-4">
-          <Link href="/search" className="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
-            <IconBack size={15} />
-          </Link>
-          <div className="pointer-events-auto flex-1 rounded-2xl bg-card px-3 py-2 shadow-soft">
-            <div className="text-[13px] font-bold"><T ar={country.city} /></div>
-            <div className="text-[13px] font-semibold text-muted">
-              <span className="num">{salons.length}</span> <T ar="صالون في النطاق ده" /> · <T ar={CATS.find((c) => c.key === (sp.cat ?? "all"))?.label ?? "الكل"} />
-            </div>
+      {/* the header sits in the page column, above the map, instead of floating on top of it */}
+      <div className="flex items-center gap-2.5 px-[22px] pt-3">
+        <Link href="/search" aria-label="رجوع" className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
+          <IconBack size={15} />
+        </Link>
+        <div className="min-w-0 flex-1 rounded-2xl bg-card px-3 py-2 shadow-soft">
+          <div className="truncate text-[13px] font-bold"><T ar={country.city} /></div>
+          <div className="text-[13px] font-semibold text-muted">
+            <span className="num">{salons.length}</span> <T ar="صالون" /> <T ar="في" /> <T ar={country.label} /> · <T ar={CATS.find((c) => c.key === (sp.cat ?? "all"))?.label ?? "الكل"} />
           </div>
         </div>
-        <div className="absolute inset-x-0 top-[74px] z-[600] flex gap-1.5 overflow-x-auto px-[22px] pb-1">
-          {COUNTRIES.map((c) => (
-            <Link
-              key={c.code}
-              href={`/map?${new URLSearchParams({ ...(sp.cat && sp.cat !== "all" ? { cat: sp.cat } : {}), ...(c.code !== "EG" ? { country: c.code } : {}) }).toString()}`}
-              className={`flex h-[30px] shrink-0 items-center rounded-full px-3 text-[13px] font-extrabold shadow-soft ${
-                c.code === country.code ? "bg-sel text-selfg" : "bg-card text-ink2"
-              }`}
-            >
-              <T ar={c.label} />
-            </Link>
-          ))}
+      </div>
+
+      <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
+        {COUNTRIES.map((c) => (
+          <Link
+            key={c.code}
+            href={`/map?${new URLSearchParams({ ...(sp.cat && sp.cat !== "all" ? { cat: sp.cat } : {}), ...(c.code !== "EG" ? { country: c.code } : {}) }).toString()}`}
+            className={`flex h-[30px] shrink-0 items-center rounded-full px-3 text-[13px] font-extrabold shadow-soft ${
+              c.code === country.code ? "bg-sel text-selfg" : "bg-card text-ink2"
+            }`}
+          >
+            <T ar={c.label} />
+          </Link>
+        ))}
+      </div>
+
+      {/* the map lives inside its own frame: page margins, rounded, and clipped so no tile or pin escapes */}
+      <div className="mt-2 px-[22px]">
+        <div className="overflow-hidden rounded-[22px] border border-line bg-blush2 shadow-soft">
+          <div className="relative h-[46vh] min-h-[300px] w-full">
+            <MapView
+              key={country.code}
+              center={country.center}
+              zoom={country.zoom}
+              pins={salons.map((s) => ({
+                slug: s.slug,
+                name: s.name,
+                lat: s.lat,
+                lng: s.lng,
+                rating: s.rating,
+                area: s.area ?? s.district,
+                priceLabel: moneyLabel(s.priceFrom, s.currency as Currency),
+              }))}
+            />
+          </div>
         </div>
       </div>
 
       {selected ? (
-        <div className="mx-[22px] -mt-6 rounded-[22px] bg-card p-3 shadow-card">
+        <div className="mx-[22px] mt-3 rounded-[22px] bg-card p-3 shadow-card">
           <div className="flex gap-3">
             <div className="h-[64px] w-[64px] shrink-0 overflow-hidden rounded-xl">
               <img src={selected.coverPhoto} alt={selected.name} className="h-full w-full object-cover" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <b className="truncate text-[13px] font-bold">{selected.name}</b>
-                <Rate value={selected.rating} size={10} />
-                <span className="text-[13px] font-semibold text-muted">{selected.reviewCount} <T ar="تقييم" /></span>
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <b className="text-[13px] leading-tight font-bold">{selected.name}</b>
+                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  <Rate value={selected.rating} size={10} />
+                  <span className="num text-[13px] font-semibold text-muted">{selected.reviewCount} <T ar="تقييم" /></span>
+                </span>
               </div>
-              <div className="mt-1 truncate text-[13px] font-semibold text-muted">
+              <div className="mt-1 text-[13px] leading-tight font-semibold text-muted">
                 <T ar={selected.tagline} /> · <T ar={selected.area ?? selected.district} /> · <T ar={selected.city ?? ""} />
               </div>
-              <div className="mt-1.5 flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted">
-                  <b className="num text-[13px] font-extrabold text-rosedeep"><Price p={selected.priceFrom} currency={selected.currency as Currency} /></b>
-                  <Pill tone="green"><T ar="مفتوح · لحد" /> {openUntilIn(selected.openUntil, locale)}</Pill>
-                  {selected.country === "EG" ? <span className="num">{selected.distanceKm} <T ar="كم" /></span> : <span>{selected.area ?? ""}</span>}
-                </span>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] font-semibold text-muted">
+                <b className="num whitespace-nowrap text-[13px] font-extrabold text-rosedeep"><Price p={selected.priceFrom} currency={selected.currency as Currency} /></b>
+                <Pill tone="green"><span className="whitespace-nowrap"><T ar="مفتوح · لحد" /> {openUntilIn(selected.openUntil, locale)}</span></Pill>
+                {selected.country === "EG" ? <span className="num whitespace-nowrap">{selected.distanceKm} <T ar="كم" /></span> : <span className="whitespace-nowrap">{selected.area ?? ""}</span>}
               </div>
             </div>
           </div>

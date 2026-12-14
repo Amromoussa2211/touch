@@ -23,7 +23,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-10">
       <div className="flex items-center gap-2.5 px-[22px] pt-4">
-        <Link href="/account" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
+        <Link href="/account" className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
           <IconBack size={15} />
         </Link>
         <h1 className="font-kufi text-[16px] font-bold">

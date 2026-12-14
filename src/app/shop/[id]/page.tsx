@@ -20,7 +20,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   if (!user) redirect("/welcome");
   const { id } = await params;
   const locale = await getLocale();
-  const p = await db.product.findUnique({ where: { id }, include: { salon: { select: { slug: true, name: true, nameEn: true } } } });
+  const p = await db.product.findUnique({ where: { id }, include: { salon: { select: { slug: true, name: true, nameEn: true, type: true } } } });
   if (!p || !p.isActive) notFound();
   const pending = await customerPendingCount(user.id);
   const saved = await db.favorite.findUnique({ where: { userId_targetType_targetId: { userId: user.id, targetType: "PRODUCT", targetId: p.id } } }).catch(() => null);
@@ -63,7 +63,11 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         <div className="mt-4 rounded-2xl bg-card p-3 shadow-soft">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-ink2">
             <span className="text-[15px]">💵</span>
-            <T ar="الدفع كاش عند الاستلام أو عند الاستلام من الصالون." />
+            {p.salon?.type === "INDIVIDUAL" ? (
+              <T ar="الدفع كاش عند الاستلام أو عند الاستلام من الكوافيرة." />
+            ) : (
+              <T ar="الدفع كاش عند الاستلام أو عند الاستلام من الصالون." />
+            )}
           </div>
         </div>
 

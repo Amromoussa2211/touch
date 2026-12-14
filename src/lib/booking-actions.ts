@@ -5,6 +5,7 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { bookingMessage } from "./whatsapp";
+import { notifySalonOwner } from "./notifications";
 
 export async function createBooking(formData: FormData) {
   const user = await currentUser();
@@ -18,12 +19,14 @@ export async function createBooking(formData: FormData) {
   const address = String(formData.get("address") ?? "").trim();
   const addressNote = String(formData.get("addressNote") ?? "").trim();
 
-  const salon = await db.salon.findUnique({ where: { id: salonId } });
+  const salon = await db.salon.findUnique({ where: { id: salonId }, include: { owner: { select: { isActive: true } } } });
   const service = await db.service.findFirst({ where: { id: serviceId, salonId, isActive: true } });
   const startsAt = new Date(iso);
   if (!salon || !service || Number.isNaN(startsAt.getTime())) redirect("/search");
 
   if (salon.isSuspended) redirect(`/salon/${salon.slug}?error=suspended`);
+  // a deactivated account takes no new bookings, even from a link shared before
+  if (salon.owner && !salon.owner.isActive) redirect(`/salon/${salon.slug}?error=suspended`);
 
   // a home-service stylist needs the full address on the booking itself, not just the district
   const homeService = salon.servicePlace === "CUSTOMER_PLACE" || salon.servicePlace === "BOTH";
@@ -38,7 +41,7 @@ export async function createBooking(formData: FormData) {
   if (mine) redirect(`/salon/${salon.slug}/book?error=dup`);
 
   // "any stylist available" sends no staffId; a named one must belong to this salon
-  const team = await db.staffMember.findMany({ where: { salonId }, orderBy: { sortOrder: "asc" } });
+  const team = await db.staffMember.findMany({ where: { salonId, isActive: true }, orderBy: { sortOrder: "asc" } });
   const chosen = staffId ? (team.find((s) => s.id === staffId) ?? null) : null;
   if (staffId && !chosen) redirect(`/salon/${salon.slug}/book?error=slot`);
 
@@ -107,6 +110,16 @@ export async function createBooking(formData: FormData) {
   }
   if (conflict || !created) redirect(`/salon/${salon.slug}/book?error=slot`);
 
+  // the salon hears about the request the moment it exists; the customer is not
+  // told about a booking she just made herself
+  await notifySalonOwner(salonId, "BOOKING_REQUEST", {
+    customer: user.name,
+    service: service.name,
+    serviceEn: service.nameEn ?? service.name,
+    startsAt,
+    tz: salon.timezone,
+  });
+
   revalidatePath("/bookings");
   revalidatePath("/owner");
   redirect(`/booking/${created.id}`);
@@ -119,7 +132,10 @@ export async function cancelBooking(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
   const id = String(formData.get("id"));
-  const booking = await db.booking.findUnique({ where: { id } });
+  const booking = await db.booking.findUnique({
+    where: { id },
+    include: { service: { select: { name: true, nameEn: true } }, salon: { select: { timezone: true } } },
+  });
   if (!booking || booking.customerId !== user.id) redirect("/bookings");
 
   const open = booking.status === "PENDING" || booking.status === "CONFIRMED";
@@ -128,6 +144,16 @@ export async function cancelBooking(formData: FormData) {
     redirect("/bookings?error=late");
   }
   await db.booking.update({ where: { id }, data: { status: "CANCELLED" } });
+
+  // the salon loses a slot, so the salon is the one told
+  await notifySalonOwner(booking.salonId, "BOOKING_CANCELLED", {
+    customer: user.name,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn ?? booking.service.name,
+    startsAt: booking.startsAt,
+    tz: booking.salon.timezone,
+  });
+
   revalidatePath("/bookings");
   revalidatePath("/owner");
   redirect("/bookings?cancelled=1");

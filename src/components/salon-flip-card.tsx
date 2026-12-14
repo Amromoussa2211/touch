@@ -15,8 +15,22 @@ import { IconFlip } from "./icons";
  * The turn is two-phase: the card rotates to edge-on, the face swaps while nothing
  * is visible, and it rotates back, so a face never has to stretch to match the
  * other and nothing jumps in view while it turns.
+ *
+ * The card starts below the cover photo with a gap. It used to ride up over the
+ * hero by 32px, which read as the card eating into the header image.
  */
-export function SalonFlipCard({ front, back }: { front: ReactNode; back: ReactNode }) {
+export function SalonFlipCard({
+  front,
+  back,
+  kind = "salon",
+}: {
+  front: ReactNode;
+  back: ReactNode;
+  /** the component draws the card for a salon and for a freelance stylist; only the
+   *  wording of the way back differs, and the page already knows which one it is */
+  kind?: "salon" | "stylist";
+}) {
+  const seller = kind === "stylist" ? "الكوافيرة" : "الصالون";
   const [flipped, setFlipped] = useState(false);
   const [edge, setEdge] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,11 +48,11 @@ export function SalonFlipCard({ front, back }: { front: ReactNode; back: ReactNo
   }
 
   return (
-    <div className="relative z-10 mx-[22px] -mt-8">
+    <div className="relative z-10 mx-[clamp(8px,2.6vw,28px)] mt-4">
       <div
         role="button"
         tabIndex={0}
-        aria-label={translate(locale, flipped ? "ارجعي لبيانات الصالون" : "اقلب البطاقة للعروض والتواصل")}
+        aria-label={translate(locale, flipped ? `ارجعي لبيانات ${seller}` : "اقلب البطاقة للعروض والتواصل")}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -57,7 +71,7 @@ export function SalonFlipCard({ front, back }: { front: ReactNode; back: ReactNo
             {flipped ? back : front}
             <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-[13px] font-semibold text-muted">
               <span>
-                <T ar={flipped ? "اضغطي للرجوع لبيانات الصالون" : "اقلب البطاقة للعروض والتواصل"} />
+                <T ar={flipped ? `اضغطي للرجوع لبيانات ${seller}` : "اقلب البطاقة للعروض والتواصل"} />
               </span>
               <span className="flex shrink-0 items-center gap-1 text-[13px] font-extrabold text-rosedeep">
                 <IconFlip size={10} /> <T ar="اقلبي" />

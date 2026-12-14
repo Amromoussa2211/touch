@@ -58,7 +58,10 @@ export async function getSession(): Promise<Session | null> {
 export async function currentUser() {
   const s = await getSession();
   if (!s) return null;
-  return db.user.findUnique({ where: { id: s.userId }, include: { salon: true } });
+  const u = await db.user.findUnique({ where: { id: s.userId }, include: { salon: true } });
+  // a deactivated account loses the session with it: every guarded screen sends her to /welcome
+  if (!u || !u.isActive) return null;
+  return u;
 }
 
 /** the signed-in owner, or a redirect: a stale or signed-out session must land on

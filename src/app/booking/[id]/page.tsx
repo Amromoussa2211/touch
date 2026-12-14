@@ -8,9 +8,11 @@ import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
 import { IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, tzCity, clockIn, longDateIn, shortDateIn } from "@/lib/format";
-import { waLink } from "@/lib/whatsapp";
+import { bookingLineLink } from "@/lib/whatsapp";
 import { T } from "@/components/t";
 import { Clock, LongDate, Price } from "@/components/l10n";
+import { PushPrompt } from "@/components/push-prompt";
+import { hasPushSubscription } from "@/lib/notifications";
 
 export default async function ConfirmPage({ params }: { params: Promise<{ id: string }> }) {
   const locale = await getLocale();
@@ -28,28 +30,71 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
   const loyalty = await db.loyaltyCard.findUnique({
     where: { salonId_customerId: { salonId: booking.salonId, customerId: user.id } },
   });
+  const pushOn = await hasPushSubscription(user.id);
+
+  const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
+    PENDING: { l: "بانتظار الرد", tone: "amber" },
+    CONFIRMED: { l: "مؤكد", tone: "green" },
+    COMPLETED: { l: "خلصت", tone: "grey" },
+    DECLINED: { l: "اتاعتذر", tone: "red" },
+    CANCELLED: { l: "اتلغى", tone: "grey" },
+    NO_SHOW: { l: "ماجتش", tone: "red" },
+  };
+  const st = STATUS[booking.status] ?? STATUS.PENDING;
+  const pending = booking.status === "PENDING";
+  const stLine =
+    booking.status === "CONFIRMED"
+      ? "حجزك اتأكد. مستنيينك في الميعاد"
+      : booking.status === "COMPLETED"
+        ? "الزيارة دي خلصت. شكراً ليكي"
+        : booking.status === "DECLINED"
+          ? "الصالون اعتذر عن الحجز ده. جرّبي ميعاد تاني"
+          : booking.status === "CANCELLED"
+            ? "الحجز ده اتلغى"
+            : booking.status === "NO_SHOW"
+              ? "الحجز ده ماجتش"
+              : "حجزك لسه «بانتظار الرد» ومش مؤكد لحد ما يردوا";
+
+  // while the request is pending nothing has gone anywhere yet, so the screen says
+  // what is true: it is saved, and sending it on WhatsApp is hers to do
+  const heading = pending ? "الحجز اتحفظ" : "بعتناه على واتساب";
+  const sub = pending
+    ? booking.salon.type === "INDIVIDUAL"
+      ? "ابعتي الطلب على واتساب دلوقتي · الكوافيرة بترد عادة في 10 دقايق"
+      : "ابعتي الطلب على واتساب دلوقتي · الصالون بيرد عادة في 10 دقايق"
+    : booking.salon.type === "INDIVIDUAL"
+      ? "الكوافيرة بترد عادة في 10 دقايق"
+      : "الصالون بيرد عادة في 10 دقايق";
+  // the card label makes the same claim, so it follows the same rule
+  const messageLabel = pending
+    ? booking.salon.type === "INDIVIDUAL"
+      ? "الرسالة اللي هتبعتيها للكوافيرة"
+      : "الرسالة اللي هتبعتيها للصالون"
+    : booking.salon.type === "INDIVIDUAL"
+      ? "الرسالة اللي اتبعتت للكوافيرة"
+      : "الرسالة اللي اتبعتت للصالون";
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] px-[22px] pb-10">
-      <TopBar
-        title="بعتناه على واتساب"
-        sub={booking.salon.type === "INDIVIDUAL" ? "الكوافيرة بترد عادة في 10 دقايق" : "الصالون بيرد عادة في 10 دقايق"}
-        back="/"
-      />
+      <TopBar title={heading} sub={sub} back="/" />
 
       <div className="mt-4 flex flex-col items-center">
-        <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full bg-oksoft text-ok">
-          <IconWhatsApp size={30} />
-        </div>
-        <div className="mt-3 text-[13px] font-bold">
-          {booking.salon.type === "INDIVIDUAL" ? <T ar="الحجز يتأكد بعد ما ترد الكوافيرة" /> : <T ar="الحجز يتأكد بعد ما يرد الصالون" />}
-        </div>
-        <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="حجزك لسه «بانتظار الرد» ومش مؤكد لحد ما يردوا" /></div>
+        {pending ? (
+          <>
+            <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full bg-oksoft text-ok">
+              <IconWhatsApp size={30} />
+            </div>
+            <div className="mt-3 text-[13px] font-bold">
+              {booking.salon.type === "INDIVIDUAL" ? <T ar="الحجز يتأكد بعد ما ترد الكوافيرة" /> : <T ar="الحجز يتأكد بعد ما يرد الصالون" />}
+            </div>
+          </>
+        ) : null}
+        <div className="mt-1 text-[13px] font-semibold text-muted"><T ar={stLine} /></div>
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#CDEBD9] bg-mintsoft p-3">
         <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-ok">
-          <IconWhatsApp size={12} /> {booking.salon.type === "INDIVIDUAL" ? <T ar="الرسالة اللي اتبعتت للكوافيرة" /> : <T ar="الرسالة اللي اتبعتت للصالون" />} </div>
+          <IconWhatsApp size={12} /> <T ar={messageLabel} /> </div>
         <pre className="mt-2 whitespace-pre-wrap font-sans text-[13px] leading-relaxed font-semibold text-ink2">{booking.whatsappText}</pre>
       </div>
 
@@ -63,27 +108,32 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-bold">{booking.salon.name}</div>
-          <div className="truncate text-[13px] font-semibold text-muted">
-            {booking.salon.type === "INDIVIDUAL" ? <T ar="كوافيرة مستقلة · بتيجي لك البيت" /> : <>{booking.salon.address} · {booking.salon.distanceKm} <T ar="كم" /></>}</div>
+          <div className="text-[13px] leading-tight font-bold">{booking.salon.name}</div>
+          <div className="text-[13px] leading-snug font-semibold text-muted">
+            {booking.salon.type === "INDIVIDUAL" ? <T ar="كوافيرة مستقلة · بتيجي لك البيت" /> : <>{booking.salon.address} · <span className="whitespace-nowrap">{booking.salon.distanceKm} <T ar="كم" /></span></>}</div>
         </div>
-        <Pill tone="amber"><T ar="بانتظار الرد" /></Pill>
+        <Pill tone={st.tone}><T ar={st.l} /></Pill>
       </div>
 
       <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
         {[
           { l: "الخدمة", v: booking.service.name },
-          { l: "المدة", v: `${booking.durationMin} دقيقة` },
+          { l: "المدة", v: <>{booking.durationMin} <T ar="دقيقة" /></> },
           {
             l: "الميعاد",
-            v: `${longDateIn(booking.startsAt, locale, booking.salon.timezone)} · ${clockIn(booking.startsAt, locale, booking.salon.timezone)}${
-              booking.salon.timezone === "Africa/Cairo" ? "" : ` · بتوقيت ${tzCity(booking.salon.timezone)}`
-            }`,
+            v: (
+              <>
+                {longDateIn(booking.startsAt, locale, booking.salon.timezone)} · {clockIn(booking.startsAt, locale, booking.salon.timezone)}
+                {booking.salon.timezone === "Africa/Cairo" ? null : (
+                  <> · <T ar="بتوقيت" /> <T ar={tzCity(booking.salon.timezone)} /></>
+                )}
+              </>
+            ),
           },
           ...(booking.staff ? [{ l: "الكوافيرة", v: booking.staff.name }] : []),
         ].map((r) => (
           <div key={r.l} className="flex items-center justify-between py-1 text-[13px]">
-            <span className="font-semibold text-muted">{r.l}</span>
+            <span className="font-semibold text-muted"><T ar={r.l} /></span>
             <span className="num font-bold">{r.v}</span>
           </div>
         ))}
@@ -121,7 +171,7 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
         </div>
       ) : null}
 
-      <div className="mt-4">
+      {pending ? <div className="mt-4">
         <h3 className="text-[13px] font-bold"><T ar="إيه اللي بعد كده" /></h3>
         <div className="mt-2 space-y-1.5">
           {[
@@ -132,16 +182,21 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
             <div key={s.n} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
               <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blush text-[13px] font-extrabold text-rosedeep">{s.n}</span>
               <div>
-                <div className="text-[13px] font-bold">{s.t}</div>
-                <div className="text-[13px] font-semibold text-muted">{s.s}</div>
+                <div className="text-[13px] font-bold"><T ar={s.t} /></div>
+                <div className="text-[13px] font-semibold text-muted"><T ar={s.s} /></div>
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </div> : null}
+
+      {/* this screen already promises a notification when the salon answers: the
+          switch that makes that promise true sits right under it */}
+      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
 
       <div className="mt-4 space-y-2">
-        <WaButton href={waLink(booking.salon.whatsapp, booking.whatsappText)} />
+        {/* the request goes to the Touch line for now, whatever the salon type */}
+        <WaButton href={bookingLineLink(booking.whatsappText)} />
         <BtnLink href="/bookings" tone="ghost"><T ar="حجوزاتي" /></BtnLink>
       </div>
     </div>

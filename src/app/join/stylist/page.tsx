@@ -52,7 +52,7 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-8">
       <div className="flex items-center gap-2.5 px-[22px] pt-4">
-        <Link href="/account" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
+        <Link href="/account" className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
           <IconBack size={15} />
         </Link>
         <div className="min-w-0">

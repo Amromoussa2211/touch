@@ -35,7 +35,7 @@ export function SearchField({ initial = "" }: { initial?: string }) {
         className="min-w-0 flex-1 bg-transparent text-[13px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
       />
       {value ? (
-        <button type="button" onClick={() => { setValue(""); go(""); }} className="flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-blush2 text-[#8C6F76]">
+        <button type="button" onClick={() => { setValue(""); go(""); }} className="flex tap44 h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full bg-blush2 text-[#8C6F76]">
           <IconClose size={10} />
         </button>
       ) : null}

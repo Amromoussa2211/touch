@@ -43,7 +43,7 @@ export default async function AdminHome() {
 
       <div className="mt-3 flex gap-2 px-[22px]">
         <Link href="/admin/products" className="flex flex-1 items-center gap-2 rounded-2xl bg-white/[.07] p-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white"><IconStore size={16} /></span>
+          <span className="flex tap44 h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white"><IconStore size={16} /></span>
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-bold"><T ar="المتجر" /></div>
             <div className="num text-[13px] font-semibold text-white/45">

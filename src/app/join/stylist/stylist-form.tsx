@@ -204,7 +204,14 @@ export function StylistForm({
               onClick={() => fileRef.current?.click()}
               className="flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-xl border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] bg-blush2 text-[13px] font-extrabold text-rosedeep"
             >
-              {uploading ? "بنرفع…" : "+ صورة"}
+              {uploading ? (
+                <span className="text-[13px] leading-tight">بنرفع…</span>
+              ) : (
+                <>
+                  <span className="text-[17px] leading-none">+</span>
+                  <span className="text-[13px] leading-tight">صورة</span>
+                </>
+              )}
             </button>
           ) : null}
         </div>

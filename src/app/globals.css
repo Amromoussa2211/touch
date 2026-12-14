@@ -301,3 +301,18 @@ button:disabled[class*="grad-"] {
 @media (prefers-reduced-motion: reduce) {
   .wheel-pop, .wheel-spark { animation-duration: 1ms; animation-delay: 0ms; }
 }
+
+/* Invisible 44px hit area: the drawn control keeps its size and look, the tappable box
+   grows to at least 44x44 around it. Used on chips, icon buttons and steppers, which are
+   drawn smaller than a thumb can hit reliably. */
+.tap44 { position: relative; }
+.tap44::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+  border-radius: inherit;
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { T } from "@/components/t";
 
 /**
  * Optional profile photo during signup. Skips cleanly: no photo just means the default avatar.
@@ -53,22 +54,22 @@ export function AvatarPicker({ initial }: { initial?: string | null }) {
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="h-[34px] rounded-full bg-sel px-3 text-[13px] font-extrabold text-selfg"
+            className="tap44 h-[34px] rounded-full bg-sel px-3 text-[13px] font-extrabold text-selfg"
           >
-            {busy ? "بنرفع…" : url ? "غيّري الصورة" : "صورة من الصور"}
+            {busy ? <T ar="بنرفع…" /> : url ? <T ar="غيّري الصورة" /> : <T ar="صورة من الصور" />}
           </button>
           {url ? (
             <button
               type="button"
               onClick={() => setUrl(null)}
-              className="h-[34px] rounded-full border border-line bg-card px-3 text-[13px] font-extrabold text-soft"
+              className="tap44 h-[34px] rounded-full border border-line bg-card px-3 text-[13px] font-extrabold text-soft"
             >
-              شيلها
+              <T ar="شيلها" />
             </button>
           ) : null}
         </div>
-        <p className="mt-1 text-[13px] font-semibold text-muted">اختياري — بتظهر للصالون لما يوصله حجزك</p>
-        {error ? <p className="mt-1 text-[13px] font-bold text-danger">{error}</p> : null}
+        <p className="mt-1 text-[13px] font-semibold text-muted"><T ar="اختياري — بتظهر للصالون لما يوصله حجزك" /></p>
+        {error ? <p className="mt-1 text-[13px] font-bold text-danger"><T ar={error} /></p> : null}
       </div>
       <input
         ref={fileRef}

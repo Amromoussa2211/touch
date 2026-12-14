@@ -12,6 +12,7 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { egp } from "./money";
 import { asLocalPhone, CATEGORIES, validateSalon, validateService, validateStaff } from "./admin-validate";
+import { notifySalonOwner } from "./notifications";
 
 export type FormState = { errors?: Record<string, string>; ok?: boolean };
 
@@ -189,7 +190,7 @@ export async function setSalonState(fd: FormData) {
 export async function createStaff(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const salonId = txt(fd, "salonId");
-  const salon = await db.salon.findUnique({ where: { id: salonId }, select: { id: true } });
+  const salon = await db.salon.findUnique({ where: { id: salonId }, select: { id: true, name: true } });
   if (!salon) return { errors: { form: "الصالون مش موجود" } };
   const v = { name: txt(fd, "staffName"), nameEn: txt(fd, "staffNameEn"), title: txt(fd, "staffTitle"), photo: txt(fd, "staffPhoto") };
   const errors = validateStaff(v);
@@ -208,6 +209,16 @@ export async function createStaff(_prev: FormState, fd: FormData): Promise<FormS
       sortOrder: count,
     },
   });
+
+  // someone joined the owner's team: the owner hears about it, the admin does not
+  await notifySalonOwner(salonId, "STYLIST_JOINED", {
+    name: v.name,
+    nameEn: v.nameEn,
+    title: v.title,
+    titleEn: txt(fd, "staffTitleEn"),
+    salon: salon.name,
+  });
+
   revalidatePath(`/admin/salons/${salonId}`);
   return { ok: true };
 }

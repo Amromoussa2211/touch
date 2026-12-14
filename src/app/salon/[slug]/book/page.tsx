@@ -7,6 +7,8 @@ import { TopBar } from "@/components/ui";
 import { clockIn, dayNameIn, partsIn, tzCity, utcFromZoned } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
+import { CustomerNav } from "@/components/nav";
+import { customerPendingCount } from "@/lib/queries";
 
 export default async function BookPage({
   params,
@@ -18,6 +20,7 @@ export default async function BookPage({
   const locale = await getLocale();
   const user = await currentUser();
   if (!user) redirect("/welcome");
+  const pending = await customerPendingCount(user.id);
   const { slug } = await params;
   const { service, error } = await searchParams;
   const salon = await getSalon(slug);
@@ -60,7 +63,7 @@ export default async function BookPage({
 
   const sage = salon.type === "SPA";
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[430px]">
+    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[calc(74px+env(safe-area-inset-bottom))]">
       <TopBar
         title={locale === "en" ? `Book at ${salon.name}` : `احجزي في ${salon.name}`}
         sub={
@@ -105,6 +108,7 @@ export default async function BookPage({
         tzLabel={tz === "Africa/Cairo" ? null : tzCity(tz)}
         staff={salon.staff.map((st) => ({ id: st.id, name: st.name, title: st.title, photo: st.photo, rating: st.rating }))}
       />
+      <CustomerNav pending={pending} />
     </div>
   );
 }

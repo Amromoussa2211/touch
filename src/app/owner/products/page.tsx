@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Photo } from "@/components/photo";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/session";
 import { ownerSalon } from "@/lib/queries";
@@ -54,14 +55,14 @@ export default async function OwnerProducts() {
         <div className="mx-[22px] mt-4 rounded-2xl bg-card p-4 text-center shadow-soft">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-blush text-rosedeep"><IconStore size={18} /></div>
           <div className="mt-2 text-[14px] font-bold"><T ar="لسه مفيش منتجات" /></div>
-          <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="ضيفي أول منتج ويظهر للعميلات في المتجر وصفحة صالونك." /></div>
+          <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="ضيفي أول منتج ويظهر للعميلات في صفحة صالونك." /></div>
         </div>
       ) : (
         <div className="mt-3 space-y-1.5 px-[22px]">
           {products.map((p) => (
             <div key={p.id} className="flex items-center gap-2.5 rounded-2xl bg-card p-2.5 shadow-soft">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+              <Photo src={p.image} width={56} height={56} className="shrink-0 rounded-xl object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-bold">{pick(locale, p.name, p.nameEn)}</div>
                 <div className="num mt-0.5 truncate text-[13px] font-semibold text-muted">

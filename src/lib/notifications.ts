@@ -1,0 +1,454 @@
+import { db } from "./db";
+import { clock, clockIn, longDate, longDateIn } from "./format";
+import { formatEGPIn } from "./money";
+import { queuePush } from "./push";
+
+/**
+ * One notification is one thing that happened to one person. It is written by the
+ * action that made it happen (a confirm, a cancel, a review, an approval), never by
+ * a scan, and never for the person who did the thing herself.
+ *
+ * The text is snapshotted in both languages at that moment: a salon that renames
+ * itself later does not rewrite history in someone's list.
+ */
+
+export type NotificationKind =
+  // customer
+  | "BOOKING_CONFIRMED"
+  | "BOOKING_DECLINED"
+  | "BOOKING_REMINDER_24"
+  | "BOOKING_REMINDER_1"
+  | "OFFER_FROM_FAVORITE"
+  // salon owner
+  | "BOOKING_REQUEST"
+  | "BOOKING_CANCELLED"
+  | "REVIEW_RECEIVED"
+  | "STYLIST_JOINED"
+  | "INVOICE_PAID"
+  | "STYLIST_APPROVED"
+  | "STYLIST_REJECTED"
+  // platform admin
+  | "STYLIST_APPLICATION"
+  | "SALON_REQUEST"
+  | "COMMISSION_EARNED";
+
+export type NotificationIcon =
+  | "calendar"
+  | "clock"
+  | "star"
+  | "users"
+  | "store"
+  | "cash"
+  | "receipt"
+  | "check"
+  | "close"
+  | "bell"
+  | "user";
+
+type Copy = { title: string; titleEn: string; body: string; bodyEn: string; href: string | null; icon: NotificationIcon };
+
+type Data = Record<string, any>;
+
+const tzOf = (d: Data): string => (typeof d.tz === "string" && d.tz ? d.tz : "Africa/Cairo");
+
+/** "الجمعة 11 ديسمبر الساعة 7:30 م" — the appointment as the salon's own clock reads it */
+function whenAr(d: Data): string {
+  const at = d.startsAt instanceof Date ? d.startsAt : null;
+  if (!at) return "";
+  return `${longDate(at, tzOf(d))} الساعة ${clock(at, tzOf(d)).replace(/[\u2066\u2069]/g, "")}`;
+}
+
+function whenEn(d: Data): string {
+  const at = d.startsAt instanceof Date ? d.startsAt : null;
+  if (!at) return "";
+  return `${longDateIn(at, "en", tzOf(d))} at ${clockIn(at, "en", tzOf(d))}`;
+}
+
+function timeAr(d: Data): string {
+  const at = d.startsAt instanceof Date ? d.startsAt : null;
+  return at ? clock(at, tzOf(d)).replace(/[\u2066\u2069]/g, "") : "";
+}
+
+function timeEn(d: Data): string {
+  const at = d.startsAt instanceof Date ? d.startsAt : null;
+  return at ? clockIn(at, "en", tzOf(d)) : "";
+}
+
+const money = (piasters: number) => ({ ar: formatEGPIn(piasters, "ar"), en: formatEGPIn(piasters, "en") });
+
+/** the words for each kind, in both languages */
+export function notificationCopy(kind: NotificationKind, d: Data): Copy {
+  const customer = String(d.customer ?? "");
+  const salon = String(d.salon ?? "");
+  const service = String(d.service ?? "");
+  const wa = whenAr(d);
+  const we = whenEn(d);
+  const ta = timeAr(d);
+  const te = timeEn(d);
+
+  switch (kind) {
+    case "BOOKING_CONFIRMED":
+      return {
+        title: "ميعادك اتأكد",
+        titleEn: "Your appointment is confirmed",
+        body: `${salon} أكّدت ميعادك: ${service} · ${wa}.`,
+        bodyEn: `${salon} confirmed ${service} · ${we}.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "check",
+      };
+
+    case "BOOKING_DECLINED":
+      return {
+        title: "الصالون مش هينفع في الميعاد ده",
+        titleEn: "The salon cannot take that time",
+        body: `${salon} اعتذرت عن ${service} · ${wa}. جرّبي ميعاد تاني قريب.`,
+        bodyEn: `${salon} could not take ${service} · ${we}. Try another time nearby.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "close",
+      };
+
+    case "BOOKING_REMINDER_24":
+      return {
+        title: "ميعادك بكرة",
+        titleEn: "Your appointment is tomorrow",
+        body: `فاضل يوم على ميعادك في ${salon}: ${service} · ${wa}.`,
+        bodyEn: `One day to go: ${service} at ${salon} · ${we}.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "clock",
+      };
+
+    case "BOOKING_REMINDER_1":
+      return {
+        title: "ميعادك بعد ساعة",
+        titleEn: "Your appointment is in an hour",
+        body: `${salon} مستنياك الساعة ${ta} لـ${service}.`,
+        bodyEn: `${salon} expects you at ${te} for ${service}.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "clock",
+      };
+
+    case "OFFER_FROM_FAVORITE":
+      return {
+        title: `عرض جديد من ${salon}`,
+        titleEn: `New offer from ${salon}`,
+        body: `${d.offer ?? ""}${d.subtitle ? ` — ${d.subtitle}` : ""}`,
+        bodyEn: `${d.offerEn ?? d.offer ?? ""}${d.subtitleEn ? ` — ${d.subtitleEn}` : ""}`,
+        href: d.slug ? `/salon/${d.slug}` : "/favorites",
+        icon: "store",
+      };
+
+    case "BOOKING_REQUEST":
+      return {
+        title: "طلب حجز جديد",
+        titleEn: "New booking request",
+        body: `${customer} طلبت ${service} · ${wa}. افتحي الطلب عشان تردي.`,
+        bodyEn: `${customer} asked for ${service} · ${we}. Open it to answer.`,
+        href: "/owner",
+        icon: "calendar",
+      };
+
+    case "BOOKING_CANCELLED":
+      return {
+        title: "العميلة لغت الحجز",
+        titleEn: "A customer cancelled",
+        body: `${customer} لغت ${service} · ${wa}. الميعاد بقى فاضي.`,
+        bodyEn: `${customer} cancelled ${service} · ${we}. The slot is free again.`,
+        href: "/owner",
+        icon: "calendar",
+      };
+
+    case "REVIEW_RECEIVED":
+      return {
+        title: "تقييم جديد",
+        titleEn: "New review",
+        body: `${customer} قيّمتك ${d.rating} من ٥${d.snippet ? `: «${d.snippet}»` : "."}`,
+        bodyEn: `${customer} rated you ${d.rating} out of 5${d.snippetEn ? `: “${d.snippetEn}”` : "."}`,
+        href: d.customerId ? `/owner/customers/${d.customerId}` : "/owner",
+        icon: "star",
+      };
+
+    case "STYLIST_JOINED":
+      return {
+        title: "كوافيرة جديدة في فريقك",
+        titleEn: "A stylist joined your team",
+        body: `${d.name}${d.title ? ` (${d.title})` : ""} بقت ضمن فريق ${salon}.`,
+        bodyEn: `${d.nameEn || d.name}${d.titleEn ? ` (${d.titleEn})` : ""} joined the team at ${d.salonEn || salon}.`,
+        href: "/owner/card",
+        icon: "users",
+      };
+
+    case "INVOICE_PAID":
+      return {
+        title: "اتسجل دفع اشتراكك",
+        titleEn: "Your subscription payment is recorded",
+        body: `فاتورة ${d.period} (${money(Number(d.amount ?? 0)).ar}) اتسجلت مدفوعة.`,
+        bodyEn: `Invoice ${d.period} (${money(Number(d.amount ?? 0)).en}) is recorded as paid.`,
+        href: "/owner/subscription",
+        icon: "receipt",
+      };
+
+    case "STYLIST_APPROVED":
+      return {
+        title: "صفحتك اتعمدت",
+        titleEn: "Your page is approved",
+        body: "صفحتك بقت ظاهرة في البحث، ولوحة التحكم اتفتحت.",
+        bodyEn: "Your page is live in search and your dashboard is open.",
+        href: "/owner",
+        icon: "check",
+      };
+
+    case "STYLIST_REJECTED":
+      return {
+        title: "محتاجين تعديل في صفحتك",
+        titleEn: "Your page needs a change",
+        body: `السبب: ${d.reason ?? ""}. عدّلي وابعتيه تاني.`,
+        bodyEn: `Reason: ${d.reason ?? ""}. Fix it and send it again.`,
+        href: "/join/stylist/status",
+        icon: "close",
+      };
+
+    case "STYLIST_APPLICATION":
+      return {
+        title: "كوافيرة مستقلة بتطلب موافقة",
+        titleEn: "A freelance stylist is waiting for approval",
+        body: `${d.name} من ${d.district} بعتت ملفها للمراجعة.`,
+        bodyEn: `${d.nameEn || d.name} from ${d.districtEn || d.district} sent her profile for review.`,
+        href: "/admin/requests",
+        icon: "user",
+      };
+
+    case "SALON_REQUEST":
+      return {
+        title: "طلب انضمام صالون",
+        titleEn: "A salon asked to join",
+        body: `${d.name} في ${d.district} بيطلب ينضم للمنصة.`,
+        bodyEn: `${d.nameEn || d.name} in ${d.districtEn || d.district} asked to join the platform.`,
+        href: "/admin/requests",
+        icon: "store",
+      };
+
+    case "COMMISSION_EARNED":
+      return {
+        title: "عمولة جديدة على المنصة",
+        titleEn: "New platform commission",
+        body: `${salon} سجّلت دفعة كارت — العمولة ${money(Number(d.amount ?? 0)).ar}.`,
+        bodyEn: `${d.salonEn || salon} recorded a card payment — commission ${money(Number(d.amount ?? 0)).en}.`,
+        href: "/admin/commissions",
+        icon: "cash",
+      };
+  }
+}
+
+/** a notification that is due now, or a reminder that is not due yet */
+function visibleNow() {
+  return { OR: [{ scheduledFor: null }, { scheduledFor: { lte: new Date() } }] };
+}
+
+/**
+ * Writes one notification. Never throws: a booking or a payment must not fail
+ * because the list could not be written.
+ */
+export async function notify(userId: string, kind: NotificationKind, data: Data = {}): Promise<string | null> {
+  const copy = notificationCopy(kind, data);
+  const due = data.scheduledFor instanceof Date ? data.scheduledFor : null;
+  try {
+    const row = await db.notification.create({
+      data: {
+        userId,
+        kind,
+        title: copy.title,
+        titleEn: copy.titleEn,
+        body: copy.body,
+        bodyEn: copy.bodyEn,
+        href: copy.href,
+        icon: copy.icon,
+        scheduledFor: due,
+        sortAt: due ?? new Date(),
+        dedupeKey: typeof data.dedupeKey === "string" ? data.dedupeKey : null,
+      },
+      select: { id: true },
+    });
+    // due now = pushed now, after the response has gone out; a reminder waits for its own moment
+    if (!due || due.getTime() <= Date.now()) queuePush(row.id);
+    return row.id;
+  } catch (e) {
+    // a duplicate reminder (the same booking confirmed twice) is not an error
+    console.error("[notify]", kind, e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/** the same notification for several people (everyone who follows a salon, every admin) */
+export async function notifyMany(userIds: string[], kind: NotificationKind, data: Data = {}): Promise<number> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (!ids.length) return 0;
+  const copy = notificationCopy(kind, data);
+  const due = data.scheduledFor instanceof Date ? data.scheduledFor : null;
+  try {
+    const rows = await db.notification.createManyAndReturn({
+      data: ids.map((userId) => ({
+        userId,
+        kind,
+        title: copy.title,
+        titleEn: copy.titleEn,
+        body: copy.body,
+        bodyEn: copy.bodyEn,
+        href: copy.href,
+        icon: copy.icon,
+        scheduledFor: due,
+        sortAt: due ?? new Date(),
+      })),
+      select: { id: true },
+    });
+    if (!due || due.getTime() <= Date.now()) for (const row of rows) queuePush(row.id);
+    return rows.length;
+  } catch (e) {
+    console.error("[notifyMany]", kind, e instanceof Error ? e.message : e);
+    return 0;
+  }
+}
+
+/** every admin on the platform */
+export async function notifyAdmins(kind: NotificationKind, data: Data = {}): Promise<void> {
+  try {
+    const admins = await db.user.findMany({ where: { role: "SUPER_ADMIN" }, select: { id: true } });
+    await notifyMany(admins.map((a) => a.id), kind, data);
+  } catch (e) {
+    console.error("[notifyAdmins]", kind, e instanceof Error ? e.message : e);
+  }
+}
+
+/** the person who owns a salon, if the salon has one */
+export async function notifySalonOwner(salonId: string, kind: NotificationKind, data: Data = {}): Promise<void> {
+  try {
+    const salon = await db.salon.findUnique({ where: { id: salonId }, select: { ownerId: true } });
+    if (salon?.ownerId) await notify(salon.ownerId, kind, data);
+  } catch (e) {
+    console.error("[notifySalonOwner]", kind, e instanceof Error ? e.message : e);
+  }
+}
+
+/** the customers who saved this salon: the people who asked to hear from it */
+export async function notifySalonFollowers(salonId: string, kind: NotificationKind, data: Data = {}): Promise<void> {
+  try {
+    const rows = await db.favorite.findMany({
+      where: { targetType: "SALON", targetId: salonId },
+      select: { userId: true },
+      take: 500,
+    });
+    await notifyMany(rows.map((r) => r.userId), kind, data);
+  } catch (e) {
+    console.error("[notifySalonFollowers]", kind, e instanceof Error ? e.message : e);
+  }
+}
+
+/**
+ * The two reminders an appointment needs, written the moment it is confirmed and
+ * held until their own moment. A reminder whose time already passed is not
+ * written at all: a "tomorrow" message sent two hours before is worse than none.
+ */
+export async function scheduleBookingReminders(b: {
+  bookingId: string;
+  customerId: string;
+  startsAt: Date;
+  salon: string;
+  salonEn?: string | null;
+  service: string;
+  serviceEn?: string | null;
+  tz: string;
+}): Promise<void> {
+  const plan = [
+    { kind: "BOOKING_REMINDER_24" as const, ms: 24 * 60 * 60 * 1000 },
+    { kind: "BOOKING_REMINDER_1" as const, ms: 60 * 60 * 1000 },
+  ];
+  const now = Date.now();
+  for (const p of plan) {
+    const due = new Date(b.startsAt.getTime() - p.ms);
+    if (due.getTime() < now - 5 * 60 * 1000) continue;
+    await notify(b.customerId, p.kind, {
+      bookingId: b.bookingId,
+      salon: b.salon,
+      salonEn: b.salonEn ?? b.salon,
+      service: b.service,
+      startsAt: b.startsAt,
+      tz: b.tz,
+      scheduledFor: due.getTime() < now ? new Date() : due,
+      dedupeKey: `${p.kind}:${b.bookingId}`,
+    });
+  }
+}
+
+export type NotificationRow = {
+  id: string;
+  kind: string;
+  title: string;
+  titleEn: string | null;
+  body: string;
+  bodyEn: string | null;
+  href: string | null;
+  icon: string | null;
+  readAt: Date | null;
+  createdAt: Date;
+  sortAt: Date;
+};
+
+/** the list a person sees, newest first, reminders included only once they are due */
+export async function listNotifications(userId: string, take = 60): Promise<NotificationRow[]> {
+  return db.notification.findMany({
+    where: { userId, ...visibleNow() },
+    orderBy: { sortAt: "desc" },
+    take,
+    select: {
+      id: true,
+      kind: true,
+      title: true,
+      titleEn: true,
+      body: true,
+      bodyEn: true,
+      href: true,
+      icon: true,
+      readAt: true,
+      createdAt: true,
+      sortAt: true,
+    },
+  });
+}
+
+/**
+ * The number on the bell. A missing table (a deploy that landed before its
+ * migration) must not take the home screen down with it: it reads as zero and
+ * says so in the server log.
+ */
+export async function unreadCount(userId: string): Promise<number> {
+  try {
+    return await db.notification.count({ where: { userId, readAt: null, ...visibleNow() } });
+  } catch (e) {
+    console.error("[unreadCount]", e instanceof Error ? e.message : e);
+    return 0;
+  }
+}
+
+/** true when this person has at least one browser or phone subscribed to push */
+export async function hasPushSubscription(userId: string): Promise<boolean> {
+  try {
+    return (await db.pushSubscription.count({ where: { userId } })) > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** mark one notification read; only its own owner can, and only once */
+export async function markNotificationRead(userId: string, id: string): Promise<void> {
+  await db.notification.updateMany({
+    where: { id, userId, readAt: null },
+    data: { readAt: new Date() },
+  });
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<number> {
+  const res = await db.notification.updateMany({
+    where: { userId, readAt: null, ...visibleNow() },
+    data: { readAt: new Date() },
+  });
+  return res.count;
+}
