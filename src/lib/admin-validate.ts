@@ -5,6 +5,14 @@ export const EG_PHONE = /^01[0125]\d{8}$/;
 /** 20100… and 0100… are the same number; the forms accept both */
 export const asLocalPhone = (v: string) => (/^20\d{10}$/.test(v) ? "0" + v.slice(2) : v);
 
+/**
+ * A field the form posts back exactly as it was stored is not an edit, so a rule only judges
+ * what she actually changed. Rows that predate a rule stay editable: 60 seeded salons carry no
+ * english name and 745 services the importer left without one, and neither may be locked out
+ * of its own form by a field nobody touched.
+ */
+export const unchanged = (posted: string, stored?: string | null) => posted.trim() === (stored ?? "").trim();
+
 export const CATEGORIES = ["NAILS", "LASHES", "HAIR", "MAKEUP", "SPA"] as const;
 
 export function validateSalon(v: Record<string, string>, mode: "create" | "update" = "create") {
@@ -47,10 +55,16 @@ export function validateStaff(v: Record<string, string>) {
   return e;
 }
 
-export function validateService(v: Record<string, string>, price: number, duration: number) {
+export function validateService(
+  v: Record<string, string>,
+  price: number,
+  duration: number,
+  /** the row being edited: a name she left alone is kept, however it was stored */
+  stored?: { svcName?: string | null; svcNameEn?: string | null },
+) {
   const e: Record<string, string> = {};
-  if (v.svcName.length < 2) e.svcName = "اسم الخدمة مطلوب";
-  if (v.svcNameEn.length < 2) e.svcNameEn = "اسم الخدمة بالإنجليزي مطلوب";
+  if (v.svcName.length < 2 && !unchanged(v.svcName, stored?.svcName)) e.svcName = "اسم الخدمة مطلوب";
+  if (v.svcNameEn.length < 2 && !unchanged(v.svcNameEn, stored?.svcNameEn)) e.svcNameEn = "اسم الخدمة بالإنجليزي مطلوب";
   if (!Number.isFinite(price) || price <= 0) e.svcPrice = "السعر لازم يكون رقم أكبر من صفر";
   if (price > 100000) e.svcPrice = "السعر كبير جدًا";
   if (!Number.isFinite(duration) || duration < 15 || duration > 480) e.svcMin = "المدة من ١٥ لـ٤٨٠ دقيقة";
