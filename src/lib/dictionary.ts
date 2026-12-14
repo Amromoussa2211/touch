@@ -508,6 +508,7 @@ export const EN: Record<string, string> = {
   "المفضلة": "Favorites",
   "المساعدة والدعم": "Help and support",
   "واتساب": "WhatsApp",
+  "تابعيها": "Follow her",
   "تقييمك": "Your rating",
   "النهاردة": "Today",
   "جاي": "Upcoming",
