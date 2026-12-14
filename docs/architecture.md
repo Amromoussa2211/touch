@@ -98,9 +98,11 @@ else is a server action.
 * **Ownership checks**: every owner action resolves the salon from the session (`ownerSalon(user.id)`), so
   a salon id in the form can never widen access; the admin console is the only place a form may carry a
   salon id, and it is checked against the admin role.
-* **Demo gate**: `src/middleware.ts` is HTTP basic auth over the whole site, driven by
-  `DEMO_GATE_PASSWORD` (user defaults to `touch`). It is a no-op when the variable is unset, and it is the
-  second lock behind Vercel Deployment Protection. Any hosted preview must keep it on.
+* **Public site, private screens**: there is no site-wide gate. The demo password gate that used to sit in
+  `src/middleware.ts` was removed on 14 Dec 2026 at Amr's request, before launch, so the landing page and the
+  customer app are reachable by anyone. Privacy rests on the checks above: a signed-out visitor to `/admin`,
+  `/owner`, `/bookings`, `/orders` or a salon page is redirected to `/welcome`, and each API route answers 401
+  without a session. `src/middleware.ts` now only redirects `/join` to `/join/stylist`.
 
 ---
 
@@ -210,8 +212,6 @@ Deployment Protection on and the app's own basic-auth middleware behind it.
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string used by Prisma. |
 | `SESSION_SECRET` | HMAC key for the session cookie. Required in production. |
-| `DEMO_GATE_PASSWORD` | Turns on the basic-auth gate; unset means no gate. |
-| `DEMO_GATE_USER` | Optional gate username, defaults to `touch`. |
 | `DEMO_OTP_BANNER` | `0` hides the demo login code banner. |
 | `NEXT_PUBLIC_I18N_READY` | `1` enables the English mode. |
 
