@@ -9,6 +9,7 @@ import { daysBetween, shortDateIn } from "@/lib/format";
 import { T } from "@/components/t";
 import { SignOut } from "@/components/sign-out";
 import { Price, ShortDate } from "@/components/l10n";
+import { subState } from "@/lib/subscription";
 
 export default async function SubscriptionPage() {
   const locale = await getLocale();
@@ -17,6 +18,7 @@ export default async function SubscriptionPage() {
   if (!salon) redirect("/welcome");
   const { sub, invoices, monthCommission } = await subscriptionFor(salon.id);
   const remaining = sub ? daysBetween(new Date(), sub.renewsAt) : 0;
+  const state = subState(sub);
   const paid = invoices.filter((i) => i.status !== "PENDING");
 
   // an individual stylist pays no monthly subscription at all
@@ -67,7 +69,7 @@ export default async function SubscriptionPage() {
             <div className="mt-1 font-kufi text-[16px] font-bold"><T ar={sub?.plan ?? "باقة النمو"} /></div>
           </div>
           <span className="rounded-lg bg-white/20 px-2 py-1 text-[13px] font-extrabold">
-            {sub?.status === "ACTIVE" ? "نشطة" : sub?.status === "LATE" ? "متأخرة" : "متوقفة"}
+            {state === "TRIAL" ? <T ar="تجربة" /> : state === "ACTIVE" ? <T ar="نشطة" /> : state === "LATE" ? <T ar="متأخرة" /> : state === "NONE" ? <T ar="من غير اشتراك" /> : <T ar="متوقفة" />}
           </span>
         </div>
         <div className="mt-3 flex items-end gap-1.5">
@@ -80,7 +82,7 @@ export default async function SubscriptionPage() {
             <div className="num mt-0.5 text-[13px] font-bold">{sub ? shortDateIn(sub.renewsAt, locale) : "—"}</div>
           </div>
           <div>
-            <div className="text-[13px] font-semibold opacity-80"><T ar="باقي" /></div>
+            <div className="text-[13px] font-semibold opacity-80">{state === "TRIAL" ? <T ar="باقي من التجربة" /> : <T ar="باقي" />}</div>
             <div className="num mt-0.5 text-[13px] font-bold">{remaining} <T ar="يوم" /></div>
           </div>
         </div>

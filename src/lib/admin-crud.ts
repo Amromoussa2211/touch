@@ -13,6 +13,8 @@ import { currentUser } from "./session";
 import { egp } from "./money";
 import { asLocalPhone, CATEGORIES, validateSalon, validateService, validateStaff } from "./admin-validate";
 import { notifySalonOwner } from "./notifications";
+import { trialPeriod } from "./subscription";
+import { CONFIG } from "./config";
 
 export type FormState = { errors?: Record<string, string>; ok?: boolean };
 
@@ -109,6 +111,13 @@ export async function createSalon(_prev: FormState, fd: FormData): Promise<FormS
       isSuspended: false,
     },
     select: { id: true },
+  });
+
+  // a salon created by the admin starts on the free trial, not overdue: the row is what the
+  // owner's card and the admin list read, so it has to exist from the first second
+  const trial = trialPeriod();
+  await db.salonSubscription.create({
+    data: { salonId: salon.id, price: CONFIG.salonSubscriptionPrice, status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
   });
 
   revalidatePath("/admin");

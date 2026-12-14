@@ -269,9 +269,9 @@ export function StylistForm({
         <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => uploadAvatar(e.target.files)} />
       </Card>
 
-      <Card title="بياناتك" hint="الاسم اللي العميلات هيشوفوه">
+      <Card title="بياناتك" hint="الاسم اللي العميلات هيشوفوه" required>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">الاسم</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">الاسم (مطلوب)</span>
           <input
             name="name"
             value={name}
@@ -281,7 +281,7 @@ export function StylistForm({
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة (مطلوب)</span>
           <input type="hidden" name="district" value={district} />
           <div className="flex flex-wrap gap-1.5">
             {areas.map((a) => (
@@ -299,7 +299,7 @@ export function StylistForm({
           </div>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">رقم واتساب</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">رقم واتساب (مطلوب)</span>
           <input
             name="whatsapp"
             value={whatsapp}
@@ -312,7 +312,7 @@ export function StylistForm({
           <span className="mt-1 block text-[13px] font-semibold text-muted"><T ar={rule.hint} /></span>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">نبذة عنك</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">نبذة عنك (مطلوب)</span>
           <textarea
             name="bio"
             rows={4}
@@ -324,7 +324,7 @@ export function StylistForm({
         </label>
       </Card>
 
-      <Card title="بتشتغلي في إيه؟" hint="اختاري لحد ٥ تخصصات">
+      <Card title="بتشتغلي في إيه؟" hint="اختاري لحد ٥ تخصصات" required>
         <div className="flex flex-wrap gap-1.5">
           {SPECIALTIES.map((s) => {
             const on = specialties.includes(s);
@@ -345,7 +345,7 @@ export function StylistForm({
         </div>
       </Card>
 
-      <Card title="صور شغلك" hint="لازم صورة واحدة على الأقل — دي اللي بتقنع العميلة">
+      <Card title="صور شغلك" hint="لازم صورة واحدة على الأقل — دي اللي بتقنع العميلة" required>
         <div className="flex flex-wrap gap-2">
           {photos.map((p) => (
             <div key={p} className="relative h-[76px] w-[76px] overflow-hidden rounded-xl bg-blush">
@@ -390,6 +390,7 @@ export function StylistForm({
 
       <Card
         title="خدماتك وأسعارك"
+        required
         hint={
           <>
             <T ar="السعر بـ" /> {money} <T ar="— العميلة بتدفعلك انتي في الآخر، Touch مش بتاخد من العميلة حاجة" />
@@ -452,7 +453,7 @@ export function StylistForm({
         ) : null}
       </Card>
 
-      <Card title="مكانك على الخريطة" hint="الدبوس ده مكانك اللي بيظهر للعميلات — اسحبيه أو دوسي على الخريطة">
+      <Card title="مكانك على الخريطة" hint="الدبوس ده مكانك اللي بيظهر للعميلات — اسحبيه أو دوسي على الخريطة" required>
         {ready ? (
           <LocationPicker
             label="مكانك"
@@ -519,11 +520,16 @@ export function StylistForm({
   );
 }
 
-function Card({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
+function Card({ title, hint, required, children }: { title: string; hint?: React.ReactNode; required?: boolean; children: React.ReactNode }) {
   return (
     <div className="rounded-[20px] bg-card p-3.5 shadow-soft">
       <div className="mb-2.5">
-        <h3 className="text-[13px] font-bold">{title}</h3>
+        <h3 className="flex items-center gap-1.5 text-[13px] font-bold">
+          {title}
+          {required ? (
+            <span className="rounded bg-rosesoft px-1.5 py-0.5 text-[11px] font-extrabold text-rosedeep"><T ar="مطلوب" /></span>
+          ) : null}
+        </h3>
         {hint ? <p className="mt-0.5 text-[13px] font-semibold text-muted">{hint}</p> : null}
       </div>
       <div className="space-y-2.5">{children}</div>
