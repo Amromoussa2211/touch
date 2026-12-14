@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, homeFor } from "@/lib/session";
 import { customerPendingCount } from "@/lib/queries";
-import { hasPushSubscription, listNotifications, unreadCount } from "@/lib/notifications";
+import { hasPushSubscription, listNotifications, markAllNotificationsRead, unreadCount } from "@/lib/notifications";
 import { markAllRead } from "@/lib/notification-actions";
 import { db } from "@/lib/db";
 import { AdminNav, CustomerNav, OwnerNav } from "@/components/nav";
@@ -39,6 +39,10 @@ export default async function NotificationsPage() {
     readAt: r.readAt ? r.readAt.toISOString() : null,
     sortAt: r.sortAt.toISOString(),
   }));
+
+  // looking at the list is what clears the badge: everything on this screen has now been seen.
+  // Approvals and other events still write their own rows — this only marks what she has opened.
+  await markAllNotificationsRead(user.id).catch(() => 0);
 
   // the bottom nav is the same one the rest of the app shows, with its own badge
   const nav =
