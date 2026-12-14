@@ -15,14 +15,18 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
   if (!jar.get("touch_pending_phone")?.value) redirect("/login");
   // the market she signed in from: the same areas the filter offers there, not a shorter list
   const market = jar.get(COUNTRY_COOKIE)?.value ?? "EG";
-  const stylist = jar.get(SIGNUP_TYPE_COOKIE)?.value === "stylist";
+  const picked = jar.get(SIGNUP_TYPE_COOKIE)?.value ?? "customer";
   const areas = (await districtsFor({ country: market })).map((d) => d.name);
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="اسمك ومنطقتك" sub="عشان نوريكي الصالونات القريبة منك الأول." back="/login/otp" />
-      {stylist ? (
+      {picked !== "customer" ? (
         <div className="mt-2 rounded-xl bg-mintsoft p-2.5 text-[13px] font-bold text-ok">
-          <T ar="بتسجّلي ككوافيرة حرة — بعد الخطوة دي بنكمّل بيانات شغلك وأسعارك." />
+          {picked === "salon" ? (
+            <T ar="بتسجّلي صالون — بعد الخطوة دي بنكمّل بيانات الصالون وخدماته." />
+          ) : (
+            <T ar="بتسجّلي ككوافيرة حرة — بعد الخطوة دي بنكمّل بيانات شغلك وأسعارك." />
+          )}
         </div>
       ) : null}
       <form action={completeSignup} className="mt-1 flex flex-1 flex-col pb-6">

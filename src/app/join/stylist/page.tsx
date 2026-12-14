@@ -10,7 +10,9 @@ import { CONFIG } from "@/lib/config";
 import { IconBack } from "@/components/icons";
 import { T } from "@/components/t";
 import { BtnLink } from "@/components/ui";
+import { SIGNUP_TYPE_COOKIE } from "@/lib/session";
 import { StylistForm } from "./stylist-form";
+import { SalonForm } from "./salon-form";
 
 const ERRORS: Record<string, string> = {
   name: "اكتبي اسمك كامل (٣ حروف على الأقل)",
@@ -18,11 +20,16 @@ const ERRORS: Record<string, string> = {
   whatsapp: "اكتبي رقم واتساب صح لبلدك",
   bio: "النبذة قصيرة جداً — ٢٠ حرف على الأقل",
   specialties: "اختاري تخصص واحد على الأقل",
-  photos: "لازم صورة واحدة على الأقل من شغلك",
+  photos: "لازم صورة واحدة على الأقل",
   services: "ضيفي خدمة واحدة على الأقل بسعر ومدة صح",
   place: "اختاري مكان تقديم الخدمة",
   pin: "حددي مكانك على الخريطة",
   type: "الرقم ده متسجل كعميلة — سجّلي برقم تاني ككوافيرة",
+  nameEn: "اكتبي اسم الصالون بالإنجليزي",
+  tagline: "اكتبي وصف قصير للصالون",
+  taglineEn: "اكتبي الوصف بالإنجليزي",
+  phone: "اكتبي رقم تليفون صح لبلدك",
+  cover: "لازم صورة غلاف للصالون",
 };
 
 function allowedPlaces() {
@@ -37,7 +44,8 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   // her market, the one she signed in from: it decides the phone shape, the areas she can
   // pick, the currency her prices are in and where the map opens
-  const market = (await cookies()).get(COUNTRY_COOKIE)?.value ?? "EG";
+  const jar = await cookies();
+  const market = jar.get(COUNTRY_COOKIE)?.value ?? "EG";
   const country = countryOf(market);
   const areas = districtsForCountry(market);
 
@@ -73,6 +81,28 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
     include: { services: { orderBy: { sortOrder: "asc" } } },
   });
   if (salon && salon.status !== "REJECTED") redirect("/join/stylist/status");
+  // which application this is: her saved row is the truth once it exists, and before that
+  // it is the type she picked when she signed up
+  const providerType = salon ? (salon.type === "INDIVIDUAL" ? "stylist" : "salon") : jar.get(SIGNUP_TYPE_COOKIE)?.value === "salon" ? "salon" : "stylist";
+
+  const salonDefaults =
+    salon && providerType === "salon"
+      ? {
+          name: salon.name,
+          nameEn: salon.nameEn ?? "",
+          tagline: salon.tagline,
+          taglineEn: salon.taglineEn ?? "",
+          district: salon.district,
+          whatsapp: salon.whatsapp,
+          phone: salon.phone ?? "",
+          cover: salon.coverPhoto,
+          photos: salon.photos,
+          rows: salon.services.map((s) => ({ name: s.name, price: String(s.price / 100), min: String(s.durationMin) })),
+          address: salon.address,
+          lat: salon.lat,
+          lng: salon.lng,
+        }
+      : undefined;
 
   const defaults = salon
     ? {
@@ -99,21 +129,25 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
         </Link>
         <div className="min-w-0">
           <h1 className="font-kufi text-[16px] font-bold">
-            <T ar="سجّلي ككوافيرة" />
+            {providerType === "salon" ? <T ar="سجّلي صالونك" /> : <T ar="سجّلي ككوافيرة" />}
           </h1>
           <p className="text-[13px] font-semibold text-muted">
-            <T ar="شغلك لوحده، بمواعيدك وأسعارك" />
+            {providerType === "salon" ? <T ar="صالونك لوحده، بخدماته وأسعاره" /> : <T ar="شغلك لوحده، بمواعيدك وأسعارك" />}
           </p>
         </div>
       </div>
 
       <div className="mx-[22px] mt-3 rounded-[20px] bg-gradient-to-br from-blush2 to-[#F7E4E4] p-3.5">
         <div className="text-[13px] leading-relaxed font-bold text-ink2">
-          <T ar="بتشتغلي لحسابك؟ سجّلي بياناتك وصور شغلك وأسعارك، ولما نوافق على صفحتك هتظهر للعميلات في البحث ويتفتحلك لوحة تحكم بمواعيدك." />
+          {providerType === "salon" ? (
+            <T ar="عندك صالون؟ سجّلي بياناته وصوره وخدماته وأسعاره، ولما نوافق على صفحته هيظهر للعميلات في البحث ويتفتحلك لوحة تحكم بمواعيده." />
+          ) : (
+            <T ar="بتشتغلي لحسابك؟ سجّلي بياناتك وصور شغلك وأسعارك، ولما نوافق على صفحتك هتظهر للعميلات في البحث ويتفتحلك لوحة تحكم بمواعيدك." />
+          )}
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5 text-[13px] font-extrabold text-rosedeep">
           <span className="rounded-full bg-white/80 px-2 py-1">
-            <T ar="العميلة بتدفعلك في الآخر" />
+            {providerType === "salon" ? <T ar="العميلة بتدفع في الصالون" /> : <T ar="العميلة بتدفعلك في الآخر" />}
           </span>
           <span className="rounded-full bg-white/80 px-2 py-1">
             <T ar="Touch مش بتاخد من العميلة حاجة" />
@@ -121,20 +155,29 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      {sp.error && ERRORS[sp.error] ? (
-        <div className="mx-[22px] mt-2.5 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger">{ERRORS[sp.error]}</div>
-      ) : null}
-
       <div className="mt-3">
-        <StylistForm
-          defaults={defaults}
-          allowedPlaces={allowedPlaces()}
-          country={market}
-          areas={areas}
-          currency={country.currency}
-          center={country.center}
-          zoom={country.zoom}
-        />
+        {providerType === "salon" ? (
+          <SalonForm
+            serverError={sp.error && ERRORS[sp.error] ? ERRORS[sp.error] : undefined}
+            defaults={salonDefaults}
+            country={market}
+            areas={areas}
+            currency={country.currency}
+            center={country.center}
+            zoom={country.zoom}
+          />
+        ) : (
+          <StylistForm
+            serverError={sp.error && ERRORS[sp.error] ? ERRORS[sp.error] : undefined}
+            defaults={defaults}
+            allowedPlaces={allowedPlaces()}
+            country={market}
+            areas={areas}
+            currency={country.currency}
+            center={country.center}
+            zoom={country.zoom}
+          />
+        )}
       </div>
     </div>
   );

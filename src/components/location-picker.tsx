@@ -30,6 +30,7 @@ export function LocationPicker({
   center = [30.0444, 31.2357],
   zoom = 13,
   required = true,
+  onPick,
 }: {
   name?: string;
   label: string;
@@ -40,6 +41,8 @@ export function LocationPicker({
   center?: [number, number];
   zoom?: number;
   required?: boolean;
+  /** the parent hears every pin move: a form that keeps a draft needs the coordinates */
+  onPick?: (p: { address: string; lat: number; lng: number }) => void;
 }) {
   const locale = useLocale();
   const t = (ar: string) => translate(locale, ar);
@@ -54,6 +57,12 @@ export function LocationPicker({
     initialLat != null && initialLng != null ? [initialLat, initialLng] : null,
   );
   const [address, setAddress] = useState(initialAddress ?? "");
+  // held in a ref so a fresh callback on every render cannot re-run the effect below
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
+  useEffect(() => {
+    if (pos) onPickRef.current?.({ address, lat: pos[0], lng: pos[1] });
+  }, [pos, address]);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [busy, setBusy] = useState<"" | "search" | "gps" | "addr">("");

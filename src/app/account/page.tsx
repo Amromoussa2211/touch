@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import { cookies } from "next/headers";
 import { COUNTRY_COOKIE } from "@/lib/country-pref";
 import { districtsForCountry } from "@/lib/districts";
+import { SIGNUP_TYPE_COOKIE } from "@/lib/session";
 import { CustomerProfileForm } from "./profile-form";
 
 export default async function Account({ searchParams }: { searchParams: Promise<{ edit?: string; saved?: string; error?: string }> }) {
@@ -40,10 +41,11 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   const upcoming = bookings.find((b) => b.startsAt > new Date() && (b.status === "PENDING" || b.status === "CONFIRMED"));
   const salons = new Set(bookings.map((b) => b.salonId)).size;
   // the provider side of this number, when it is a stylist number: her application state
-  const mySalon = user.role === "SALON_OWNER" ? await db.salon.findUnique({ where: { ownerId: user.id }, select: { status: true } }) : null;
+  const mySalon = user.role === "SALON_OWNER" ? await db.salon.findUnique({ where: { ownerId: user.id }, select: { status: true, type: true } }) : null;
   const stylistState = mySalon?.status ?? "NONE";
   const stylistHref = !mySalon ? "/join/stylist" : mySalon.status === "APPROVED" ? "/owner" : "/join/stylist/status";
-  const stylistTitle = !mySalon ? "كمّلي تسجيلك ككوافيرة" : mySalon.status === "APPROVED" ? "لوحة التحكم" : "طلبك";
+  const providerKind = mySalon ? (mySalon.type === "INDIVIDUAL" ? "stylist" : "salon") : (await cookies()).get(SIGNUP_TYPE_COOKIE)?.value === "salon" ? "salon" : "stylist";
+  const stylistTitle = !mySalon ? (providerKind === "salon" ? "كمّلي تسجيل صالونك" : "كمّلي تسجيلك ككوافيرة") : mySalon.status === "APPROVED" ? "لوحة التحكم" : "طلبك";
   const stylistNote =
     !mySalon ? "بيانات شغلك وأسعارك وصورك" : mySalon.status === "APPROVED" ? "مواعيدك وعميلاتك" : "صفحتك مش ظاهرة للعميلات لحد الموافقة";
   const stamps = loyalty?.stamps ?? 0;

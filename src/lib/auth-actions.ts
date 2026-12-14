@@ -26,9 +26,12 @@ export async function requestOtp(formData: FormData) {
   jar.set(PENDING, phone, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
   // the market they signed in from, so the next screen does not default back to Egypt
   jar.set(COUNTRY_COOKIE, country, { httpOnly: false, sameSite: "lax", path: "/", maxAge: 31536000 });
-  // the type is asked once, on this screen, and it belongs to the number from here on
-  const signupType = String(formData.get("type") ?? "") === "stylist" ? "stylist" : "customer";
-  jar.set(SIGNUP_TYPE_COOKIE, signupType, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
+  // the type is asked once, on this screen, and it belongs to the number from here on:
+  // customer, a freelance stylist, or a salon that applies for its own page
+  const picked = String(formData.get("type") ?? "");
+  const signupType = picked === "stylist" ? "stylist" : picked === "salon" ? "salon" : "customer";
+  // it lives as long as the application takes to fill in, not just as long as the code
+  jar.set(SIGNUP_TYPE_COOKIE, signupType, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 30 });
 
   // how many codes this phone asked for in the last window
   const windowStart = new Date(Date.now() - CONFIG.otpSendWindowMinutes * 60000);
@@ -110,14 +113,15 @@ export async function completeSignup(formData: FormData) {
   // the pick from the phone screen decides the role this account is created with: a
   // stylist account starts as SALON_OWNER and finishes her application next, a customer
   // account starts as CUSTOMER and can never apply as a stylist with this number
-  const stylist = jar.get(SIGNUP_TYPE_COOKIE)?.value === "stylist";
+  const picked = jar.get(SIGNUP_TYPE_COOKIE)?.value ?? "customer";
+  const provider = picked === "stylist" || picked === "salon";
   const user = await db.user.create({
-    data: { phone, name, district, role: stylist ? "SALON_OWNER" : "CUSTOMER", avatarUrl: isStoredImage(avatarUrl) ? avatarUrl : null },
+    data: { phone, name, district, role: provider ? "SALON_OWNER" : "CUSTOMER", avatarUrl: isStoredImage(avatarUrl) ? avatarUrl : null },
   });
   await setSession({ userId: user.id, role: user.role, name: user.name, phone: user.phone });
   jar.delete(PENDING);
   jar.delete(SIGNUP_TYPE_COOKIE);
-  redirect(stylist ? "/join/stylist" : "/notifications");
+  redirect(provider ? "/join/stylist" : "/");
 }
 
 export async function logout() {
