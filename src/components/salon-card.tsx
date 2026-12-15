@@ -76,6 +76,9 @@ export function BigSalonCard({ salon }: { salon: CardSalon }) {
               <Rate value={salon.rating} size={10} />
               <span className="num">{salon.reviewCount} <T ar="تقييم" /></span>
               <span className="inline-block h-[3px] w-[3px] rounded-full bg-[#D6C0C4]" />
+              {/* the area, so the card says where it is and not only how far */}
+              <span className="truncate"><T ar={salon.district} /></span>
+              <span className="inline-block h-[3px] w-[3px] rounded-full bg-[#D6C0C4]" />
               <span className="num">{salon.distanceKm} <T ar="كم" /></span>
             </div>
           </div>

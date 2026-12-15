@@ -127,7 +127,8 @@ export function ButterflyCursor() {
       canvas!.style.width = W + "px";
       canvas!.style.height = H + "px";
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-      size = W < 520 ? 116 : clamp(W * 0.17, 150, 210);
+      // 15% down from 116 / 0.17 (150–210): still reads as a butterfly, no longer in the way
+      size = W < 520 ? 99 : clamp(W * 0.145, 128, 178);
     }
 
     function spawnStar() {

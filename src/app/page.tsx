@@ -19,6 +19,7 @@ import { Clock, Price } from "@/components/l10n";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { db as dbx } from "@/lib/db";
 import { wheelOptions } from "@/lib/wheel";
+import { NearMe } from "@/components/near-me";
 
 export default async function Home() {
   const locale = await getLocale();
@@ -71,6 +72,10 @@ export default async function Home() {
         <IconSearch size={16} className="text-muted" />
         <span className="text-[13px] font-medium text-muted"><T ar="ابحثي عن صالون أو خدمة" /></span>
       </Link>
+
+      <div className="mx-[22px] mt-2">
+        <NearMe />
+      </div>
 
       <SectionHead title="من المتجر" action="كل المنتجات" href="/shop" />
       <div className="flex gap-2.5 overflow-x-auto px-[22px] pb-1">
