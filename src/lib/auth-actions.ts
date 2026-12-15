@@ -67,6 +67,25 @@ export async function verifyOtp(formData: FormData) {
   if (!phone) redirect("/login");
   if (code.length !== CONFIG.otpLength) redirect("/login/otp?error=code");
 
+  // a SUPER_ADMIN or a SALON_OWNER never signs in on a code this site can show: their code
+  // is DEMO_STAFF_CODE from the environment, and when it is unset they cannot sign in here
+  // at all. Customers keep the demo flow exactly as it was.
+  const account = await db.user.findUnique({ where: { phone }, select: { role: true } });
+  const staff = !!account && account.role !== "CUSTOMER";
+  if (staff) {
+    if (!CONFIG.staffOtpCode || code !== CONFIG.staffOtpCode) redirect("/login/otp?error=code");
+    await db.otpCode.updateMany({ where: { phone, consumed: false }, data: { consumed: true } });
+    const person = await db.user.findUnique({ where: { phone } });
+    if (!person) redirect("/login");
+    if (!person.isActive) {
+      jar.delete(PENDING);
+      redirect("/login?error=blocked");
+    }
+    await setSession({ userId: person.id, role: person.role, name: person.name, phone: person.phone });
+    jar.delete(PENDING);
+    redirect(homeFor(person.role));
+  }
+
   const otp = await db.otpCode.findFirst({
     where: { phone, consumed: false, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
