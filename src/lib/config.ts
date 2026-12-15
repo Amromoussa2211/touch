@@ -34,6 +34,12 @@ export const CONFIG = {
   otpMaxAttempts: envNum(process.env.OTP_MAX_ATTEMPTS, 5),
   /** no WhatsApp/SMS provider is wired yet: the demo shows the code in a labelled banner */
   demoOtpBanner: process.env.DEMO_OTP_BANNER !== "0",
+  /**
+   * The only way a SUPER_ADMIN or a SALON_OWNER signs in while the demo shows its code to
+   * customers. It lives in the environment and is never written to a page or to the repo.
+   * Unset means privileged sign-in is closed, which is the safe default on a public site.
+   */
+  staffOtpCode: process.env.DEMO_STAFF_CODE ?? "",
   /** where uploaded photos are written (local disk; swap for blob storage in production) */
   uploadDir: process.env.UPLOAD_DIR ?? "public/uploads",
 };
