@@ -44,6 +44,10 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   const photoCount = (salon.coverPhoto ? 1 : 0) + salon.photos.filter((x) => x !== salon.coverPhoto).length;
   const sage = salon.type === "SPA";
   const individual = salon.type === "INDIVIDUAL";
+  // a row the directory importer created has no owner account behind it: there is nobody to
+  // confirm a slot and nobody to honour an offer, so the page stops promising either. It keeps
+  // its place in search and on the map, and it keeps its prices and its contact chips.
+  const directory = !salon.ownerId;
   // the contact chips read what the row actually carries: a salon with no number of its
   // own is offered the Touch line instead of a chip that would open a chat with nobody
   const hasNumber = Boolean((salon.whatsapp ?? "").trim() || (salon.phone ?? "").trim());
@@ -188,7 +192,16 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         </>
       ) : null}
 
-      {salon.offers.length ? (
+      {directory ? (
+        <div className="mx-[22px] mt-5 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="text-[13px] font-extrabold text-ink"><T ar="معلومات دليل" /></div>
+          <div className="mt-1 text-[13px] font-semibold text-muted">
+            <T ar="الصالون ده مسجّل من دليل عام. الأسماء والأسعار والعنوان صحيحة، لكن الحجز أونلاين مش متاح." />
+          </div>
+        </div>
+      ) : null}
+
+      {salon.offers.length && !directory ? (
         <>
           <div id="offers" className="mt-5 flex items-baseline justify-between px-[22px]">
             <h2 className="text-[15px] font-bold"><T ar="العروض" /></h2>
@@ -211,22 +224,31 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         <span className="num text-[13px] font-bold text-muted">{salon.services.length} <T ar="خدمات" /></span>
       </div>
       <div className="mt-2 space-y-1.5 px-[22px]">
-        {salon.services.map((s) => (
-          <Link key={s.id} href={`/salon/${salon.slug}/book?service=${s.id}`} className="flex items-center justify-between rounded-2xl bg-card px-3 py-2.5 shadow-soft">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[13px] font-bold">{s.name}</span>
-                {s.popular ? <Pill tone="rose"><T ar="الأكثر طلباً" /></Pill> : null}
+        {salon.services.map((s) => {
+          const row = (
+            <>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[13px] font-bold">{s.name}</span>
+                  {s.popular ? <Pill tone="rose"><T ar="الأكثر طلباً" /></Pill> : null}
+                </div>
+                <div className="mt-0.5 text-[13px] font-semibold text-muted">
+                  <span className="num">{s.durationMin}</span> <T ar="دقيقة" /> {s.note ? ` · ${s.note}` : ""}
+                </div>
               </div>
-              <div className="mt-0.5 text-[13px] font-semibold text-muted">
-                <span className="num">{s.durationMin}</span> <T ar="دقيقة" /> {s.note ? ` · ${s.note}` : ""}
+              <div className="shrink-0 text-left">
+                <b className="num block text-[13px] font-extrabold text-rosedeep"><Price p={s.price} currency={salon.currency as any} /></b>
               </div>
-            </div>
-            <div className="shrink-0 text-left">
-              <b className="num block text-[13px] font-extrabold text-rosedeep"><Price p={s.price} currency={salon.currency as any} /></b>
-            </div>
-          </Link>
-        ))}
+            </>
+          );
+          const cls = "flex items-center justify-between rounded-2xl bg-card px-3 py-2.5 shadow-soft";
+          // a price on a directory row is information, not a door into a booking screen
+          return directory ? (
+            <div key={s.id} className={cls}>{row}</div>
+          ) : (
+            <Link key={s.id} href={`/salon/${salon.slug}/book?service=${s.id}`} className={cls}>{row}</Link>
+          );
+        })}
       </div>
 
       {salon.staff.length ? (
@@ -282,12 +304,18 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             <div className="num text-[14px] font-extrabold text-rosedeep"><T ar="من" /> <Price p={salon.priceFrom} currency={salon.currency as any} /></div>
             <div className="flex items-center gap-1 text-[13px] font-semibold text-muted">
               <span className="shrink-0"><IconClock size={10} /></span>
-              <span className="truncate">{next.slot ? `${t("أقرب ميعاد")} ${clockIn(next.slot, locale)}` : t("المواعيد بتتأكد على واتساب")}</span>
+              <span className="truncate">{directory ? t("معلومات دليل") : next.slot ? `${t("أقرب ميعاد")} ${clockIn(next.slot, locale)}` : t("المواعيد بتتأكد على واتساب")}</span>
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <BtnLink href={`/salon/${salon.slug}/book`} tone={sage ? "sage" : "rose"}>
-              <IconWhatsApp size={16} /> <T ar="احجزي موعد" /> </BtnLink>
+            {directory ? (
+              <div className="flex tap44 items-center justify-center rounded-xl bg-line/60 px-3 py-2 text-[13px] font-extrabold text-muted">
+                <T ar="الحجز أونلاين مش متاح" />
+              </div>
+            ) : (
+              <BtnLink href={`/salon/${salon.slug}/book`} tone={sage ? "sage" : "rose"}>
+                <IconWhatsApp size={16} /> <T ar="احجزي موعد" /> </BtnLink>
+            )}
           </div>
         </div>
       </div>
