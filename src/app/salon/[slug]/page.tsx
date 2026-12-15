@@ -4,6 +4,8 @@ import { getSession } from "@/lib/session";
 import { salonPageData } from "@/lib/queries";
 import { BtnLink, Rate, Pill } from "@/components/ui";
 import { contactIntl, supportLink, telHrefFor, waLinkFor } from "@/lib/whatsapp";
+import { MapView } from "@/components/map-view";
+import { isApproximate } from "@/lib/area-centres";
 import { IconBack, IconPin, IconStore, IconClock, IconStar, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
 import { clock, shortDate, clockIn, longDateIn, shortDateIn, prettyPhone } from "@/lib/format";
@@ -106,6 +108,50 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         front={<SalonCardFront salon={salon} locale={locale} />}
         back={<SalonCardBack salon={salon} locale={locale} />}
       />
+
+      {/* where the salon is: the area, its pin on a small map, and a way to get there */}
+      <div className="mx-[clamp(8px,2.6vw,28px)] mt-2 rounded-[18px] bg-card p-3 shadow-soft">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <IconPin size={13} className="shrink-0 text-rosedeep" />
+            <b className="truncate text-[13px] font-bold text-ink">
+              <T ar={salon.area || salon.district} />
+              {salon.city ? <> · <T ar={salon.city} /></> : null}
+            </b>
+          </div>
+          <a
+            href={`https://www.google.com/maps/dir/?api=1&destination=${salon.lat},${salon.lng}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-sel px-2.5 text-[13px] font-bold text-selfg"
+          >
+            <IconPin size={11} /> <T ar="الاتجاهات" />
+          </a>
+        </div>
+        <div className="mt-2 h-[132px] overflow-hidden rounded-[14px] border border-line">
+          <MapView
+            key={salon.slug}
+            center={[salon.lat, salon.lng]}
+            zoom={15}
+            pins={[
+              {
+                slug: salon.slug,
+                name: salon.name,
+                lat: salon.lat,
+                lng: salon.lng,
+                rating: salon.rating,
+                priceLabel: formatEGP(salon.priceFrom),
+                area: salon.area ?? salon.district,
+              },
+            ]}
+          />
+        </div>
+        {isApproximate(salon.lat, salon.lng, salon.district, salon.country) ? (
+          <div className="mt-1.5 text-[13px] font-semibold text-muted">
+            <T ar="الدبوس على مركز المنطقة — الصالون لسه مضافش مكانه بالظبط." />
+          </div>
+        ) : null}
+      </div>
 
       <div className="mx-[clamp(8px,2.6vw,28px)] mt-2 flex gap-1.5">
         {hasNumber ? (
