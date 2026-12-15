@@ -12,8 +12,13 @@ export default async function OtpPage({ searchParams }: { searchParams: Promise<
   const jar = await cookies();
   const phone = jar.get("touch_pending_phone")?.value;
   if (!phone) redirect("/login");
+  // a staff number never gets its code printed: the demo box is for customers, and a
+  // SUPER_ADMIN or a SALON_OWNER signs in with the code in DEMO_STAFF_CODE instead, so a
+  // stranger who types a known staff number cannot read its way into that account
+  const account = await db.user.findUnique({ where: { phone }, select: { role: true } });
+  const staff = !!account && account.role !== "CUSTOMER";
   // demo mode only: the newest live code, so the flow can be shown without a provider
-  const live = CONFIG.demoOtpBanner
+  const live = CONFIG.demoOtpBanner && !staff
     ? await db.otpCode.findFirst({
         where: { phone, consumed: false, expiresAt: { gt: new Date() } },
         orderBy: { createdAt: "desc" },
