@@ -41,12 +41,12 @@ no component library, no ORM second-guessing (the Prisma schema is the model).
 
 ```
 touch/
-├── prisma/            schema.prisma (source of truth), seed scripts, idempotent data patches, SQL constraints
+├── prisma/            schema.prisma (source of truth), seed scripts and their data files, the SQL constraint
 ├── src/app/           every route: customer app, owner console, admin console, auth, API
 ├── src/components/    shared UI: nav, cards, forms, i18n helpers, icons
 ├── src/lib/           all server logic: queries, server actions, session, i18n, money, formatting
 ├── public/            static photos, icons, manifest
-├── scripts/           local database helper, video/recording tools, and the Puppeteer verification scripts
+├── scripts/           the local database helper (db.sh) and the booking-index script
 ├── docs/              design notes produced during the build
 ├── README.md          the build's own notes
 └── README-DEMO.md     how to run the demo, demo logins, what the seed creates
@@ -92,7 +92,9 @@ else is a server action.
 * **Session**: `src/lib/session.ts` stores `{userId, role, name, phone}` as base64 JSON plus an
   HMAC-SHA256 signature in an `httpOnly`, `sameSite=lax` cookie (`touch_session`, 30 days, `secure` in
   production). `currentUser()` reloads the row from the database, so a role change takes effect at once.
-  `SESSION_SECRET` must be set in production; the fallback is a dev-only string.
+  `SESSION_SECRET` must be set in production: `src/lib/session.ts` throws on startup rather than fall
+  back to a dev string, and refuses a value shorter than 32 characters. Outside production an unset
+  secret still falls back so `npm run dev` needs no setup.
 * **Roles**: `SUPER_ADMIN`, `SALON_OWNER`, `CUSTOMER` (`Role` enum). Each console layout redirects a
   signed-out visitor to `/welcome` and a wrong-role visitor to their own home (`homeFor(role)`).
 * **Ownership checks**: every owner action resolves the salon from the session (`ownerSalon(user.id)`), so
@@ -149,7 +151,7 @@ Money is stored as **integer piasters** (`Int`), never floats; `src/lib/money.ts
 
 | Model | Purpose |
 | --- | --- |
-| `Booking` | One visit: provider, customer, service, optional staff, `startsAt`, `durationMin`, `price`, `status` (`PENDING`/`CONFIRMED`/`COMPLETED`/`DECLINED`/`CANCELLED`/`NO_SHOW`), the WhatsApp message text, optional home address. A partial unique index (`prisma/sql/booking_slot_unique.sql`) stops two bookings taking the same stylist slot. |
+| `Booking` | One visit: provider, customer, service, optional staff, `startsAt`, `durationMin`, `price`, `status` (`PENDING`/`CONFIRMED`/`COMPLETED`/`DECLINED`/`CANCELLED`/`NO_SHOW`), the WhatsApp message text, optional home address. A partial unique index (`prisma/sql/booking_slot_unique.sql`) stops two bookings taking the same stylist slot; `scripts/ensure-constraints.mjs` re-applies it on every deploy (the `vercel-build` script), so it cannot be lost to a `prisma db push`. |
 | `Payment` | How a visit was paid: `CASH` or `CARD`, amount, when, by whom. |
 | `LedgerEntry` | Every platform money movement as its own line: `SUBSCRIPTION`, `COMMISSION`, `REFUND`, … Commission is written only for card payments. |
 | `LoyaltyCard`, `LoyaltyRedemption` | The stamp card (10 stamps, one free service) and each redemption. |
