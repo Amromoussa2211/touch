@@ -8,7 +8,7 @@ import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
 import { IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, tzCity, clockIn, longDateIn, shortDateIn } from "@/lib/format";
-import { salonBookingLink, supportConfigured, supportLink } from "@/lib/whatsapp";
+import { bookingTarget, supportConfigured, supportLink } from "@/lib/whatsapp";
 import { T } from "@/components/t";
 import { Clock, LongDate, Price } from "@/components/l10n";
 import { PushPrompt } from "@/components/push-prompt";
@@ -66,8 +66,9 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
       ? "الكوافيرة بترد عادة في 10 دقايق"
       : "الصالون بيرد عادة في 10 دقايق";
   // the card label makes the same claim, so it follows the same rule
-  // the tap has to reach the salon she booked, not a Touch number
-  const waHref = salonBookingLink(booking.salon.whatsapp || booking.salon.phone, booking.whatsappText);
+  // one configured line takes every booking request; the salon's own number is the
+  // fallback only if that line is ever cleared, and a row with neither says so
+  const waHref = bookingTarget(booking.whatsappText, booking.salon.whatsapp || booking.salon.phone);
   const messageLabel = pending
     ? booking.salon.type === "INDIVIDUAL"
       ? "الرسالة اللي هتبعتيها للكوافيرة"
@@ -200,10 +201,7 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
         {/* the request goes to the salon she picked. A row with no number is said out
             loud instead of opening a chat that reaches nobody. */}
         {waHref ? (
-          <WaButton
-            href={waHref}
-            label={booking.salon.type === "INDIVIDUAL" ? "ابعتي الطلب للكوافيرة على واتساب" : "ابعتي الطلب للصالون على واتساب"}
-          />
+          <WaButton href={waHref} label="ابعتي الطلب على واتساب Touch" />
         ) : (
           <div className="rounded-2xl bg-card p-3 shadow-soft">
             <div className="text-[13px] font-bold text-ink">
