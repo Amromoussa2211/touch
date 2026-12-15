@@ -6,9 +6,10 @@ node_modules
 *.log
 *.py
 *.sql
+# the booking index is applied by scripts/ensure-constraints.mjs during the build
+!prisma/sql/booking_slot_unique.sql
 tsconfig.tsbuildinfo
 docs
-scripts
 README*
 
 *.log
