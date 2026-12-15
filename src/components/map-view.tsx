@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import type { Map as LeafletMap } from "leaflet";
 
 export type MapPin = {
@@ -18,6 +19,7 @@ export type MapPin = {
  * The map is rebuilt when the country changes, and torn down on unmount.
  */
 export function MapView({ pins, center, zoom }: { pins: MapPin[]; center: [number, number]; zoom: number }) {
+  const router = useRouter();
   const holder = useRef<HTMLDivElement | null>(null);
   const map = useRef<LeafletMap | null>(null);
 
@@ -53,6 +55,8 @@ export function MapView({ pins, center, zoom }: { pins: MapPin[]; center: [numbe
       const markers = pins.map((pin) =>
         L.marker([pin.lat, pin.lng], { icon })
           .addTo(instance)
+          // a tap on a pin opens that salon: the popup names it, the tap goes there
+          .on("click", () => router.push(`/salon/${pin.slug}`))
           .bindPopup(
             `<div style="font-family:inherit;direction:rtl;text-align:right;min-width:140px">
                <b style="font-size:12px">${pin.name}</b>
@@ -94,7 +98,7 @@ export function MapView({ pins, center, zoom }: { pins: MapPin[]; center: [numbe
       map.current?.remove();
       map.current = null;
     };
-  }, [pins, center, zoom]);
+  }, [pins, center, zoom, router]);
 
   return <div ref={holder} className="h-full w-full" />;
 }
