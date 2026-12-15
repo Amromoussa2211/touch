@@ -6,8 +6,8 @@ import { db } from "./db";
  * Web push, with no dependency: the message body is encrypted exactly as RFC 8291
  * says (aes128gcm, RFC 8188 content coding) and signed with a VAPID JWT (RFC 8292),
  * using only node:crypto. A wrong byte here shows up as a push service rejection,
- * so the encryption is checked against the RFC's own test vector in
- * scripts/check-push.mjs.
+ * so the encryption is checked against the RFC's own test vector when this file changes
+ * (the check script that did it was removed in the cleanup).
  *
  * The keys are environment variables and never live in the repo:
  *   NEXT_PUBLIC_VAPID_PUBLIC_KEY  the public half, also handed to the browser
