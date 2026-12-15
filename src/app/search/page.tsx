@@ -7,6 +7,7 @@ import { CustomerNav, Shell } from "@/components/nav";
 import { SearchField } from "@/components/search-field";
 import { IconBack, IconChevron, IconChevronLeft, IconClose } from "@/components/icons";
 import { DistrictPicker } from "@/components/district-picker";
+import { NearMe } from "@/components/near-me";
 import { Empty } from "@/components/ui";
 import { T } from "@/components/t";
 import { COUNTRIES, countryOf } from "@/lib/countries";
@@ -18,7 +19,7 @@ import { chooseMarket } from "@/lib/country-actions";
 export default async function Search({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; cat?: string; sort?: string; who?: string; country?: string; seg?: string; area?: string }>;
+  searchParams: Promise<{ q?: string; cat?: string; sort?: string; who?: string; country?: string; seg?: string; area?: string; lat?: string; lng?: string }>;
 }) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
@@ -33,7 +34,37 @@ export default async function Search({
   const seg = segmentByKey(sp.seg);
   // the area is a filter of its own, picked from the districts this market's salons sit in
   const area = (sp.area ?? "").trim();
-  const salons = await listSalons({ q, cat, sort, who, take: 24, country: country.code, seg: seg?.key, area: area || undefined });
+  // the position the customer handed over: the listing is rebuilt around it, nearest first.
+  // A position that does not parse is ignored, so a mangled link still shows the normal list.
+  const nearLat = Number(sp.lat);
+  const nearLng = Number(sp.lng);
+  const near =
+    sp.lat != null &&
+    sp.lng != null &&
+    Number.isFinite(nearLat) &&
+    Number.isFinite(nearLng) &&
+    Math.abs(nearLat) <= 90 &&
+    Math.abs(nearLng) <= 180;
+  const rows = await listSalons({ q, cat, sort, who, take: near ? 60 : 24, country: country.code, seg: seg?.key, area: area || undefined });
+  // a real distance replaces the stored one, and the rows are ordered by it
+  const salons = near
+    ? rows
+        .map((s) => ({ ...s, distanceKm: Math.round(kmBetween(nearLat, nearLng, s.lat, s.lng) * 10) / 10 }))
+        .sort((a, b) =>
+          sort === "price" ? a.priceFrom - b.priceFrom : sort === "distance" ? a.distanceKm - b.distanceKm : b.rating - a.rating,
+        )
+        .slice(0, 24)
+    : rows;
+  const nearQS: Record<string, string> = near ? { lat: nearLat.toFixed(5), lng: nearLng.toFixed(5) } : {};
+  const plainFilters = {
+    ...(q ? { q } : {}),
+    ...(cat !== "all" ? { cat } : {}),
+    ...(who !== "all" ? { who } : {}),
+    ...(country.code !== "EG" ? { country: country.code } : {}),
+    ...(seg ? { seg: seg.key } : {}),
+    ...(area ? { area } : {}),
+  };
+  const clearNear = `/search?${new URLSearchParams({ ...plainFilters, sort: sort === "distance" ? "rating" : sort }).toString()}`;
   const districts = await districtsFor({ country: country.code, q, cat, who, seg: seg?.key });
   // the count in the header is the count under the filters, not the 24 rows we render
   const matched = area ? districts.find((d) => d.name === area)?.count ?? salons.length : districts.reduce((n, d) => n + d.count, 0) || salons.length;
@@ -51,6 +82,19 @@ export default async function Search({
           <IconBack size={15} />
         </Link>
         <SearchField initial={q} />
+      </div>
+
+      <div className="mx-[22px] mt-2.5 flex flex-wrap items-start gap-2">
+        <NearMe active={near} base={plainFilters} />
+        {near ? (
+          <Link
+            href={clearNear}
+            className="flex h-[34px] items-center gap-1 rounded-full bg-card px-3 text-[13px] font-bold text-soft shadow-soft"
+          >
+            <T ar="شيل القرب" />
+            <IconClose size={10} />
+          </Link>
+        ) : null}
       </div>
 
       <div className="mt-2 flex flex-wrap gap-x-1.5 gap-y-3.5 px-[22px]">
@@ -163,7 +207,7 @@ export default async function Search({
         ].map((s) => (
           <Link
             key={s.k}
-            href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat !== "all" ? { cat } : {}), ...(who !== "all" ? { who } : {}), sort: s.k }).toString()}`}
+            href={`/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(cat !== "all" ? { cat } : {}), ...(who !== "all" ? { who } : {}), ...nearQS, sort: s.k }).toString()}`}
             className={`rounded-lg px-2 py-1 text-[13px] font-extrabold ${sort === s.k ? "bg-sel text-selfg" : "bg-card text-soft"}`}
           >
             <T ar={s.l} />
@@ -198,4 +242,15 @@ export default async function Search({
       </div>
     </Shell>
   );
+}
+
+/** the real distance in km between the customer and a salon (great circle) */
+function kmBetween(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const R = 6371;
+  const dLat = ((bLat - aLat) * Math.PI) / 180;
+  const dLng = ((bLng - aLng) * Math.PI) / 180;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((aLat * Math.PI) / 180) * Math.cos((bLat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
