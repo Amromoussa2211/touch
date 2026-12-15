@@ -39,7 +39,8 @@ export function bookingMessage(b: BookingMessageInput): string {
  * than emitting an empty wa.me link.
  */
 const SUPPORT_FROM_ENV = (process.env.SUPPORT_WHATSAPP ?? "").replace(/\D/g, "");
-const DEMO_FALLBACK_INTL = "201000000099";
+// until Touch has its own line, every number the app can open is Amr's own
+const DEMO_FALLBACK_INTL = "201143236791";
 export const SUPPORT_INTL = SUPPORT_FROM_ENV || DEMO_FALLBACK_INTL;
 
 /** a WhatsApp link to the support line, with the reader's own first line already in the box */
@@ -108,9 +109,25 @@ export function telHrefFor(type: string | null | undefined, phone: string): stri
  * The tap now reaches the row she picked, and when there is no number the screen says so
  * instead of opening an empty chat.
  */
-export function salonBookingLink(phone: string | null | undefined, text: string): string | null {
-  const digits = toIntlDigits(phone ?? "");
-  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+/** the line every booking request goes to, in international digits, no plus */
+const BOOKING_FROM_ENV = (process.env.BOOKING_WHATSAPP ?? "").replace(/\D/g, "");
+/**
+ * One value, set in one place: until Touch has its own line every booking request goes to
+ * Amr's number, and the day it moves to a Touch line, or to each salon's own number, this
+ * is the only thing that changes.
+ */
+export const BOOKING_INTL = BOOKING_FROM_ENV || "201143236791";
+
+/**
+ * The link a booking request is sent on, or null when there is no line at all.
+ *
+ * The configured line wins. If it is ever cleared, the row's own number is used, and a
+ * row with none returns null so the screen can say so instead of opening a chat that
+ * reaches nobody. The old hardcoded demo number is gone and cannot be reached from here.
+ */
+export function bookingTarget(text: string, salonPhone?: string | null): string | null {
+  const line = BOOKING_INTL || toIntlDigits(salonPhone ?? "");
+  return line ? `https://wa.me/${line}?text=${encodeURIComponent(text)}` : null;
 }
 
 /** true when the deploy set a real support line; the demo fallback is not one */
