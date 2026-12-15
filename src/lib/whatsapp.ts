@@ -100,16 +100,22 @@ export function telHrefFor(type: string | null | undefined, phone: string): stri
 }
 
 /**
- * The line a booking request is sent to: one Touch number, the SUPPORT_WHATSAPP value,
- * for every salon type, until real salons carry real numbers.
+ * The link that sends a booking request to the salon she booked, or null when the row
+ * carries no number at all.
  *
- * It is its own function so that switching a booking onto the salon's own line later is
- * one change here, and so the row's own number stays the rule everywhere else: the salon
- * page chips (waLinkFor, telHrefFor) and the owner-side customer buttons keep pointing at
- * the salon or the customer they name.
+ * A booking tap used to open one Touch number for every salon, so the salon the customer
+ * booked never received the message: the customer saw WhatsApp open and nothing arrived.
+ * The tap now reaches the row she picked, and when there is no number the screen says so
+ * instead of opening an empty chat.
  */
-export function bookingLineLink(text: string): string {
-  return `https://wa.me/${SUPPORT_INTL}?text=${encodeURIComponent(text)}`;
+export function salonBookingLink(phone: string | null | undefined, text: string): string | null {
+  const digits = toIntlDigits(phone ?? "");
+  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null;
+}
+
+/** true when the deploy set a real support line; the demo fallback is not one */
+export function supportConfigured(): boolean {
+  return SUPPORT_FROM_ENV.length > 0;
 }
 
 /** deep link the app opens: the row's own number, support only when it has none */

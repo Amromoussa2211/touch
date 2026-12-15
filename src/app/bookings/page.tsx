@@ -7,7 +7,7 @@ import { Empty, Pill, Rate } from "@/components/ui";
 import { CancelBooking } from "@/components/cancel-booking";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, clockIn, longDateIn, shortDateIn } from "@/lib/format";
-import { bookingLineLink } from "@/lib/whatsapp";
+import { salonBookingLink } from "@/lib/whatsapp";
 import { IconCheck, IconWhatsApp } from "@/components/icons";
 import { T } from "@/components/t";
 import { Avatar } from "@/components/avatar";
@@ -25,6 +25,11 @@ const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "re
 };
 
 const CANCEL_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+/** the salon's own line for this booking, or null when the row has no number */
+function bookingWa(b: any, fallbackText: string) {
+  return salonBookingLink(b.salon.whatsapp || b.salon.phone, b.whatsappText || fallbackText);
+}
 
 export default async function Bookings({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string }> }) {
   const locale = await getLocale();
@@ -95,14 +100,27 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
               <span className="num text-[13px] font-extrabold"><Price p={b.price} currency={(b.salon.currency ?? "EGP") as any} /></span>
             </div>
             <div className="relative z-10 mt-2 flex gap-2">
-              <a
-                href={bookingLineLink(b.whatsappText || `${t("مساء الخير، بخصوص حجز")} ${b.service.name} ${t("يوم")} ${longDateIn(b.startsAt, locale, b.salon.timezone)}`)}
-                target="_blank"
-                rel="noreferrer"
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white"
-              >
-                {/* one line for every booking now: the button opens the Touch line, so it names Touch */}
-                <IconWhatsApp size={13} /> <T ar="ابعتي الطلب على واتساب Touch" /> </a>
+              {(() => {
+                const wa = bookingWa(
+                  b,
+                  `${t("مساء الخير، بخصوص حجز")} ${b.service.name} ${t("يوم")} ${longDateIn(b.startsAt, locale, b.salon.timezone)}`,
+                );
+                // the tap reaches the salon on this row, and a row without a number says so
+                return wa ? (
+                  <a
+                    href={wa}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white"
+                  >
+                    <IconWhatsApp size={13} /> <T ar="ابعتي الطلب للصالون على واتساب" />
+                  </a>
+                ) : (
+                  <span className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-sheets px-2 text-center text-[13px] font-bold text-muted">
+                    <T ar="الصالون مش حاطط رقم واتساب" />
+                  </span>
+                );
+              })()}
               {(b.status === "PENDING" || b.status === "CONFIRMED") && b.startsAt.getTime() - now.getTime() >= CANCEL_WINDOW_MS ? (
                 <div className="flex-1">
                   <CancelBooking id={b.id} />
