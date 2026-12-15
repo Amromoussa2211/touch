@@ -7,7 +7,7 @@ import { Empty, Pill, Rate } from "@/components/ui";
 import { CancelBooking } from "@/components/cancel-booking";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, clockIn, longDateIn, shortDateIn } from "@/lib/format";
-import { salonBookingLink } from "@/lib/whatsapp";
+import { bookingTarget } from "@/lib/whatsapp";
 import { IconCheck, IconWhatsApp } from "@/components/icons";
 import { T } from "@/components/t";
 import { Avatar } from "@/components/avatar";
@@ -28,7 +28,7 @@ const CANCEL_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 /** the salon's own line for this booking, or null when the row has no number */
 function bookingWa(b: any, fallbackText: string) {
-  return salonBookingLink(b.salon.whatsapp || b.salon.phone, b.whatsappText || fallbackText);
+  return bookingTarget(b.whatsappText || fallbackText, b.salon.whatsapp || b.salon.phone);
 }
 
 export default async function Bookings({ searchParams }: { searchParams: Promise<{ error?: string; cancelled?: string }> }) {
@@ -113,7 +113,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                     rel="noreferrer"
                     className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white"
                   >
-                    <IconWhatsApp size={13} /> <T ar="ابعتي الطلب للصالون على واتساب" />
+                    <IconWhatsApp size={13} /> <T ar="ابعتي الطلب على واتساب Touch" />
                   </a>
                 ) : (
                   <span className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-sheets px-2 text-center text-[13px] font-bold text-muted">
