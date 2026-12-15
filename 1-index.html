@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>لمسة · معاينة فراشة المؤشر</title>
+<meta name="theme-color" content="#FAF8FF">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="preload" href="/fonts/noto-sans-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/noto-kufi-arabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Noto Kufi Arabic';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/noto-kufi-arabic-400-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Noto Kufi Arabic';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/noto-kufi-arabic-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Noto Kufi Arabic';font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/noto-kufi-arabic-400-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Noto Sans Arabic';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/noto-sans-arabic-400-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:'Noto Sans Arabic';font-style:normal;font-weight:400;font-display:swap;src:url('/fonts/noto-sans-arabic-400-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Noto Sans Arabic';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/noto-sans-arabic-400-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+
+:root{
+  --violet:#8B5CF6; --violet-deep:#6D3FD6; --violet-soft:#EDE7FE;
+  --blush:#FAF8FF; --blush2:#F3EEFF; --ink:#2A1A4D; --ink2:#4A3A6B; --mut:#7A6A96;
+  --gold:#B99A6B; --card:#fff; --line:rgba(58,34,41,.09);
+  --kufi:'Noto Kufi Arabic',sans-serif; --sans:'Noto Sans Arabic',sans-serif;
+  --shadow-card:0 14px 34px -14px rgba(58,34,41,.28);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:var(--sans); color:var(--ink); line-height:1.5; font-size:16px;
+  background:
+    radial-gradient(900px 520px at 88% -6%, rgba(139,92,246,.17), transparent 62%),
+    radial-gradient(760px 460px at 4% 14%, rgba(139,92,246,.10), transparent 60%),
+    linear-gradient(180deg,#fbf9ff 0%,#f7f4ff 46%,#fdfbff 100%);
+  min-height:100dvh; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3{font-family:var(--kufi); margin:0; line-height:1.3; letter-spacing:-.2px}
+p{margin:0}
+a{color:inherit}
+
+#bf{position:fixed; inset:0; z-index:60; pointer-events:none; display:block}
+
+.wrap{width:100%; max-width:1080px; margin:0 auto; padding:0 20px 72px}
+
+.bar{display:flex; align-items:center; gap:12px; padding:18px 0 6px}
+.mark{
+  width:44px; height:44px; border-radius:14px; display:grid; place-items:center; flex:0 0 auto;
+  background:linear-gradient(140deg,#A78BFA,#6D3FD6 60%,#5B2FBE); color:#fff;
+  font-family:var(--kufi); font-weight:700; font-size:22px; line-height:1;
+  box-shadow:0 14px 28px -14px rgba(109,63,214,.85);
+}
+.brand{display:flex; flex-direction:column; line-height:1.2}
+.brand b{font-family:var(--kufi); font-size:17px}
+.brand span{font-size:12px; color:var(--mut)}
+.bar .spacer{flex:1}
+.pill{
+  font-size:12px; font-weight:700; color:var(--violet-deep);
+  background:rgba(255,255,255,.78); border:1px solid rgba(139,92,246,.2);
+  padding:7px 13px; border-radius:999px; white-space:nowrap;
+}
+
+.hero{padding:26px 0 8px}
+.eyebrow{
+  display:inline-flex; align-items:center; gap:7px; font-size:12px; font-weight:800;
+  color:var(--violet-deep); background:rgba(255,255,255,.72);
+  border:1px solid rgba(139,92,246,.16); padding:7px 13px; border-radius:999px;
+}
+.hero h1{font-size:clamp(28px,5.2vw,44px); margin:14px 0 10px}
+.hero .lede{font-size:clamp(15px,2.1vw,18px); color:var(--ink2); max-width:60ch}
+.hero .lede b{color:var(--ink); font-weight:600}
+
+.stage{
+  position:relative; margin-top:22px; border-radius:26px;
+  background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(246,242,255,.86));
+  border:1px solid rgba(139,92,246,.14); box-shadow:var(--shadow-card);
+  padding:20px 20px 12px; min-height:440px;
+  display:grid; gap:14px; grid-template-columns:1fr 1fr; align-items:start;
+}
+@media (max-width:760px){ .stage{grid-template-columns:1fr; min-height:0; padding-bottom:16px} }
+
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px;
+  box-shadow:0 6px 18px -10px rgba(58,34,41,.22); display:flex; flex-direction:column; gap:12px;
+}
+.card .top{display:flex; align-items:center; gap:12px}
+.thumb{width:52px; height:52px; border-radius:16px; flex:0 0 auto;
+  background:linear-gradient(140deg,#EDE7FE,#C9B4FF 55%,#8B5CF6);}
+.card h3{font-size:17px}
+.card .meta{font-size:13px; color:var(--mut); display:flex; gap:10px; flex-wrap:wrap}
+.chips{display:flex; gap:8px; flex-wrap:wrap}
+.chip{font-size:12.5px; color:var(--ink2); background:var(--blush2); border:1px solid rgba(139,92,246,.14);
+  padding:6px 11px; border-radius:999px; white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums; font-weight:600}
+.actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:auto}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; height:48px; padding:0 22px;
+  border-radius:15px; border:0; cursor:pointer; font-family:var(--kufi); font-size:14px; font-weight:700;
+  transition:transform .16s ease, box-shadow .16s ease;
+}
+.btn:active{transform:scale(.98)}
+.btn-main{color:#fff; background:linear-gradient(135deg,#A78BFA 0%,#6D3FD6 55%,#5B2FBE 100%);
+  box-shadow:0 18px 34px -16px rgba(109,63,214,.85)}
+.btn-ghost{color:var(--ink); background:rgba(255,255,255,.92); border:1px solid rgba(139,92,246,.18)}
+
+.offer{
+  background:linear-gradient(140deg,#8B5CF6,#5B2FBE); color:#fff; border-radius:20px; padding:20px;
+  min-height:196px;
+  display:flex; flex-direction:column; gap:8px; justify-content:center;
+  box-shadow:0 20px 40px -22px rgba(91,47,190,.9);
+}
+.offer .tag{align-self:flex-start; font-size:12px; font-weight:800; background:rgba(255,255,255,.22);
+  padding:5px 11px; border-radius:999px}
+.offer h3{font-size:20px; color:#fff}
+.offer p{font-size:13.5px; color:rgba(255,255,255,.82)}
+
+.row-full{grid-column:1 / -1; display:flex; flex-direction:column; gap:9px; padding:4px 4px 0}
+.mini-h{font-family:var(--kufi); font-size:13px; color:var(--ink2); font-weight:700}
+.hint{
+  grid-column:1 / -1; align-self:end; text-align:center; font-size:12.5px; color:var(--mut);
+  padding-top:6px;
+}
+
+.controls{
+  margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+  background:rgba(255,255,255,.7); border:1px solid rgba(139,92,246,.14);
+  border-radius:18px; padding:12px 14px;
+}
+.sw{display:inline-flex; align-items:center; gap:9px; font-size:13.5px; color:var(--ink2);
+  background:#fff; border:1px solid var(--line); border-radius:999px; padding:8px 14px; cursor:pointer;
+  font-family:var(--sans); user-select:none}
+.sw input{appearance:none; width:36px; height:21px; border-radius:999px; background:#DCD5EA;
+  position:relative; cursor:pointer; transition:background .18s ease; margin:0; flex:0 0 auto}
+.sw input::after{content:""; position:absolute; inset-inline-start:2px; top:2px; width:17px; height:17px;
+  border-radius:50%; background:#fff; transition:transform .18s ease; box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw input:checked{background:var(--violet)}
+.sw input:checked::after{transform:translateX(15px)}
+html[dir="rtl"] .sw input:checked::after{transform:translateX(-15px)}
+
+.notes{margin-top:26px; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.note{background:rgba(255,255,255,.72); border:1px solid rgba(139,92,246,.12); border-radius:16px; padding:14px 16px}
+.note h4{font-family:var(--kufi); font-size:13.5px; margin:0 0 6px}
+.note p{font-size:13px; color:var(--ink2)}
+.foot{margin-top:24px; font-size:12.5px; color:var(--mut); text-align:center; line-height:1.7}
+</style>
+</head>
+<body>
+<canvas id="bf" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="mark">T</div>
+    <div class="brand"><b>لمسة</b><span>Touch · معاينة</span></div>
+    <div class="spacer"></div>
+    <div class="pill">معاينة فقط</div>
+  </header>
+
+  <section class="hero">
+    <span class="eyebrow">تجربة جديدة قبل التطبيق</span>
+    <h1>فراشة تتبع المؤشر</h1>
+    <p class="lede">
+      حرّكي الماوس أو إصبعك في الصفحة، والفراشة هتطفو جانب المؤشر بأجنحة بتخفق فعلًا،
+      ومعاها ظل خفيف ونجوم صغيرة بتقع لما تتحرك بسرعة.
+      <b>الألوان والخطوط من لمسة</b>، والفكرة نفسها من موقع ilovelove.in.
+    </p>
+  </section>
+
+  <section class="stage">
+    <div class="card">
+      <div class="top">
+        <div class="thumb"></div>
+        <div>
+          <h3>صالون ليلى بيوتي</h3>
+          <div class="meta"><span>مدينة نصر</span><span>1.2 كم</span><span>مفتوح لحد 10 م</span></div>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">منيكير <b>150</b> ج.م</span>
+        <span class="chip">باديكير <b>200</b> ج.م</span>
+        <span class="chip">رموش <b>350</b> ج.م</span>
+      </div>
+      <div class="actions">
+        <button class="btn btn-main" type="button">احجزي الآن</button>
+        <button class="btn btn-ghost" type="button">كل الخدمات</button>
+      </div>
+    </div>
+
+    <div class="offer">
+      <span class="tag">عرض</span>
+      <h3>خصم 20% على أول زيارة</h3>
+      <p>على كل خدمات المنيكير، لحد آخر الشهر.</p>
+    </div>
+
+    <div class="row-full">
+      <div class="mini-h">خدمات شائعة</div>
+      <div class="chips">
+        <span class="chip">منيكير</span>
+        <span class="chip">باديكير</span>
+        <span class="chip">رموش</span>
+        <span class="chip">شعر</span>
+        <span class="chip">مكياج</span>
+        <span class="chip">سبا</span>
+        <span class="chip">حمام مغربي</span>
+      </div>
+    </div>
+
+    <div class="hint">حرّكي المؤشر هنا</div>
+  </section>
+
+  <div class="controls">
+    <label class="sw"><input type="checkbox" id="t-stars" checked> النجوم</label>
+    <label class="sw"><input type="checkbox" id="t-shadow" checked> الظل</label>
+    <label class="sw"><input type="checkbox" id="t-motion" checked> الحركة</label>
+    <span style="font-size:12.5px;color:var(--mut);margin-inline-start:auto">لو الجهاز مفعّل فيه تقليل الحركة، الفراشة بتظهر ثابتة من غير متابعة.</span>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h4>الأجنحة مش فيديو</h4>
+      <p>صورة الفراشة بتتقسم 160 شريحة رأسية، كل شريحة بتترسم بعرض بيتحسب من بعدها عن الجسم، وارتفاعها بيمشي على موجة خفقان.</p>
+    </div>
+    <div class="note">
+      <h4>الحركة بنابض</h4>
+      <p>الفراشة بتلحق المؤشر بنابض مخمّد، مش بانتقال مباشر، وعشان كده بتلف حوالين النقطة شوية قبل ما تستقر.</p>
+    </div>
+    <div class="note">
+      <h4>ميل بسيط</h4>
+      <p>بتميل 7 درجات على الأكثر مع سرعة الحركة الأفقية، ومش بتلف في اتجاه المؤشر.</p>
+    </div>
+  </div>
+
+  <p class="foot">
+    صفحة معاينة على فرع منفصل عن التطبيق. مفيش أي حاجة اتغيرت في لمسة، ومفيش دمج.
+  </p>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("bf");
+  var ctx = canvas.getContext("2d");
+
+  var SRC = 480;                 // the butterfly is drawn in a 480 x 480 box
+  var STRIPS = 160, HALF = STRIPS / 2, STRIP_W = 3;
+  var SS = 2;                    // raster supersampling
+  var reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  /* ---------- the butterfly: drawn here, not taken from anyone's image ---------- */
+  var WINGS_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">' +
+    '<defs>' +
+    '<linearGradient id="fw" x1="240" y1="110" x2="470" y2="250" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#E6DCFF"/><stop offset=".42" stop-color="#A78BFA"/><stop offset="1" stop-color="#6D3FD6"/>' +
+    '</linearGradient>' +
+    '<linearGradient id="hw" x1="240" y1="240" x2="420" y2="392" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#F1EAFE"/><stop offset=".45" stop-color="#9F7BF7"/><stop offset="1" stop-color="#5B2FBE"/>' +
+    '</linearGradient>' +
+    '</defs>' +
+    '<g id="right">' +
+    '<path d="M246 176 C262 128 320 92 396 92 C452 92 476 132 470 176 C462 224 414 250 356 252 C306 254 262 232 246 208 Z" ' +
+    'fill="url(#fw)" stroke="#B99A6B" stroke-opacity=".5" stroke-width="2"/>' +
+    '<path d="M248 232 C300 236 360 246 398 282 C428 312 414 366 372 384 C330 402 276 384 254 340 C244 316 244 262 248 232 Z" ' +
+    'fill="url(#hw)" stroke="#B99A6B" stroke-opacity=".5" stroke-width="2"/>' +
+    '<path d="M258 196 C310 168 366 150 440 150" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M262 210 C320 208 380 218 432 244" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M262 262 C310 280 348 320 366 366" fill="none" stroke="#fff" stroke-opacity=".26" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="418" cy="150" r="7" fill="#B99A6B" fill-opacity=".55"/>' +
+    '<circle cx="392" cy="188" r="4.6" fill="#B99A6B" fill-opacity=".45"/>' +
+    '<circle cx="330" cy="300" r="6" fill="#B99A6B" fill-opacity=".42"/>' +
+    '</g>' +
+    '<use href="#right" transform="translate(480,0) scale(-1,1)"/>' +
+    '</svg>';
+
+  var BODY_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">' +
+    '<defs><linearGradient id="bd" x1="228" y1="170" x2="256" y2="345" gradientUnits="userSpaceOnUse">' +
+    '<stop offset="0" stop-color="#6B5158"/><stop offset=".5" stop-color="#4C2E36"/><stop offset="1" stop-color="#2A1A2E"/>' +
+    '</linearGradient></defs>' +
+    '<path d="M232 158 C216 130 202 112 186 100" fill="none" stroke="#4C2E36" stroke-width="4.5" stroke-linecap="round"/>' +
+    '<path d="M248 158 C264 130 278 112 294 100" fill="none" stroke="#4C2E36" stroke-width="4.5" stroke-linecap="round"/>' +
+    '<circle cx="184" cy="98" r="5" fill="#4C2E36"/><circle cx="296" cy="98" r="5" fill="#4C2E36"/>' +
+    '<ellipse cx="240" cy="258" rx="13" ry="82" fill="url(#bd)"/>' +
+    '<ellipse cx="240" cy="258" rx="5" ry="74" fill="#fff" fill-opacity=".14"/>' +
+    '<circle cx="240" cy="168" r="16" fill="#4C2E36"/>' +
+    '<circle cx="234" cy="164" r="4" fill="#fff" fill-opacity=".5"/>' +
+    '</svg>';
+
+  function raster(svg) {
+    return new Promise(function (res, rej) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement("canvas");
+        c.width = SRC * SS; c.height = SRC * SS;
+        c.getContext("2d").drawImage(img, 0, 0, SRC * SS, SRC * SS);
+        res(c);
+      };
+      img.onerror = rej;
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    });
+  }
+
+  var wingCanvas = null, bodyCanvas = null;
+
+  /* ---------- state ---------- */
+  var W = 0, H = 0, dpr = 1, size = 190, raf = 0;
+  var st = {
+    x: 0, y: 0, vx: 0, vy: 0,
+    sx: 0, sy: 0, svx: 0, svy: 0,
+    px: 0, py: 0,
+    near: false,
+    stars: [],
+    last: 0,
+    lastMove: 0,
+    idleAnchor: null,
+    moving: !reduceMQ.matches,
+    starsOn: true,
+    shadowOn: true,
+    started: false
+  };
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    size = W < 520 ? 116 : clamp(W * 0.17, 150, 210);
+  }
+
+  function spawnStar() {
+    var ang = Math.random() * Math.PI * 2;
+    var sp = 18 + Math.random() * 46;
+    st.stars.push({
+      x: st.x + (Math.random() - 0.5) * size * 0.7,
+      y: st.y + (Math.random() - 0.5) * size * 0.55,
+      vx: Math.cos(ang) * sp - st.vx * 0.06,
+      vy: Math.sin(ang) * sp - st.vy * 0.06,
+      r: 4 + Math.random() * 5.5,
+      rot: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 3.4,
+      max: 0.85 + Math.random() * 0.7,
+      life: 0.85 + Math.random() * 0.7,
+      color: Math.random() < 0.45 ? "#B99A6B" : "#A78BFA"
+    });
+    if (st.stars.length > 90) st.stars.shift();
+  }
+
+  function update(dt, now) {
+    // idle: after three seconds without a pointer, drift on a slow path
+    var idle = (now - st.lastMove) / 1000;
+    if (idle > 3 && st.moving) {
+      if (!st.idleAnchor) st.idleAnchor = { x: st.px, y: st.py, t: now };
+      var d = (now - st.idleAnchor.t) / 1000;
+      st.px = clamp(st.idleAnchor.x + Math.sin(d * 0.55) * W * 0.17, 40, W - 40);
+      st.py = clamp(st.idleAnchor.y + Math.sin(d * 0.85 + 1.2) * H * 0.11, 40, H - 40);
+    } else {
+      st.idleAnchor = null;
+    }
+
+    var tx, ty;
+    if (st.moving) {
+      var ox = size * (st.near ? 0.46 : 0.28);
+      var oy = size * (st.near ? 0.34 : 0.24);
+      tx = st.px + ox; ty = st.py + oy;
+      if (tx > W - size * 0.62) tx = st.px - ox;   // keep the wing inside the screen
+      if (ty > H - size * 0.55) ty = st.py - oy;
+    } else {
+      tx = W / 2; ty = H * 0.36;
+    }
+
+    // damped spring, not a lerp
+    st.vx += ((tx - st.x) * 13 - st.vx * 4.6) * dt;
+    st.vy += ((ty - st.y) * 13 - st.vy * 4.6) * dt;
+    st.x += st.vx * dt;
+    st.y += st.vy * dt;
+
+    // the shadow lags behind on its own, softer spring
+    var shx = st.x + size * 0.10, shy = st.y + size * 0.42;
+    st.svx += ((shx - st.sx) * 7 - st.svx * 3.2) * dt;
+    st.svy += ((shy - st.sy) * 7 - st.svy * 3.2) * dt;
+    st.sx += st.svx * dt;
+    st.sy += st.svy * dt;
+
+    var speed = Math.sqrt(st.vx * st.vx + st.vy * st.vy);
+    if (st.starsOn && st.moving && speed > 200 && Math.random() < Math.min(0.95, speed / 1200)) spawnStar();
+
+    for (var i = st.stars.length - 1; i >= 0; i--) {
+      var s = st.stars[i];
+      s.life -= dt;
+      if (s.life <= 0) { st.stars.splice(i, 1); continue; }
+      s.vy += 130 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.rot += s.spin * dt;
+    }
+  }
+
+  function drawStar(s) {
+    var a = Math.max(0, s.life / s.max);
+    var r = s.r * (0.55 + 0.45 * a);
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.rot);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = s.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.quadraticCurveTo(0, 0, 0, r);
+    ctx.quadraticCurveTo(0, 0, -r, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -r);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // recording aid: ?cursor=1 draws a small ring where the pointer is, so a screen
+  // recording shows what the butterfly is following (the OS cursor is not captured)
+  var showCursor = /(^|[?&])cursor=1(&|$)/.test(location.search);
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    if (!wingCanvas) return;
+    if (showCursor) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(109,63,214,.55)";
+      ctx.fillStyle = "rgba(109,63,214,.75)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(st.px, st.py, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(st.px, st.py, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (st.shadowOn) {
+      var rad = size * 0.52;
+      var g = ctx.createRadialGradient(st.sx, st.sy, 0, st.sx, st.sy, rad);
+      g.addColorStop(0, "rgba(74,40,120,.20)");
+      g.addColorStop(0.55, "rgba(74,40,120,.09)");
+      g.addColorStop(1, "rgba(74,40,120,0)");
+      ctx.save();
+      ctx.translate(st.sx, st.sy);
+      ctx.scale(1, 0.42);
+      ctx.translate(-st.sx, -st.sy);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(st.sx, st.sy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (var i = 0; i < st.stars.length; i++) drawStar(st.stars[i]);
+
+    var scale = size / SRC;
+    var tilt = clamp(st.vx * 0.011, -7, 7) * Math.PI / 180;
+    var w = st.moving ? t * 9 : 1.15;          // flap phase
+    var bob = st.moving ? Math.sin(t * 4.5) * 1.7 : 0;
+
+    ctx.save();
+    ctx.translate(st.x, st.y + bob);
+    ctx.rotate(tilt);
+
+    var cum = 0;
+    for (var k = 0; k < HALF; k++) {
+      var u = k / (HALF - 1);
+      var ang = u * 1.25;                      // the further from the body, the more it turns
+      var dw = STRIP_W * Math.cos(ang) * scale;
+      var hf = (24 + 46 * Math.sin(w - 1.2 * u)) / 70;   // the flap wave
+      var dh = SRC * scale * hf;
+
+      var rSrc = (240 + k * STRIP_W) * SS;
+      var lSrc = (240 - (k + 1) * STRIP_W) * SS;
+
+      ctx.drawImage(wingCanvas, rSrc, 0, STRIP_W * SS, SRC * SS, cum, -dh / 2, dw + 0.7, dh);
+      ctx.drawImage(wingCanvas, lSrc, 0, STRIP_W * SS, SRC * SS, -cum - dw - 0.7, -dh / 2, dw + 0.7, dh);
+      cum += dw;
+    }
+
+    // the body sits on top of the strips so the wave never squashes it
+    var bodyScale = 1 + (st.moving ? Math.sin(w) * 0.02 : 0);
+    ctx.drawImage(bodyCanvas, -size / 2, (-size / 2) * bodyScale, size, size * bodyScale);
+    ctx.restore();
+  }
+
+  function frame(now) {
+    if (!st.last) st.last = now;
+    var dt = Math.min(0.05, (now - st.last) / 1000);
+    st.last = now;
+    update(dt, now);
+    draw(now / 1000);
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* ---------- pointer ---------- */
+  function onMove(e) {
+    st.px = e.clientX;
+    st.py = e.clientY;
+    st.lastMove = performance.now();
+    var t = e.target;
+    st.near = !!(t && t.closest && t.closest("button, a, .btn"));
+  }
+  window.addEventListener("pointermove", onMove, { passive: true });
+  window.addEventListener("pointerdown", onMove, { passive: true });
+  window.addEventListener("resize", resize);
+
+  /* ---------- controls ---------- */
+  var tStars = document.getElementById("t-stars");
+  var tShadow = document.getElementById("t-shadow");
+  var tMotion = document.getElementById("t-motion");
+
+  tStars.addEventListener("change", function () {
+    st.starsOn = tStars.checked;
+    if (!st.starsOn) st.stars.length = 0;
+  });
+  tShadow.addEventListener("change", function () { st.shadowOn = tShadow.checked; });
+  tMotion.addEventListener("change", function () {
+    st.moving = tMotion.checked;
+    if (!st.moving) { st.stars.length = 0; st.vx = 0; st.vy = 0; }
+  });
+
+  if (reduceMQ.matches) tMotion.checked = false;
+  if (reduceMQ.addEventListener) {
+    reduceMQ.addEventListener("change", function (e) {
+      st.moving = !e.matches;
+      tMotion.checked = st.moving;
+    });
+  }
+
+  /* ---------- start ---------- */
+  resize();
+  st.px = W * 0.5;
+  st.py = H * 0.42;
+  st.x = st.px + size * 0.28;
+  st.y = st.py + size * 0.24;
+  st.sx = st.x + size * 0.1;
+  st.sy = st.y + size * 0.42;
+  st.lastMove = performance.now();
+
+  Promise.all([raster(WINGS_SVG), raster(BODY_SVG)]).then(function (c) {
+    wingCanvas = c[0];
+    bodyCanvas = c[1];
+    st.last = 0;
+    raf = requestAnimationFrame(frame);
+  }).catch(function () {
+    // no canvas art: the page still reads, it just has no butterfly
+  });
+})();
+</script>
+</body>
+</html>
