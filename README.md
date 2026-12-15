@@ -62,8 +62,13 @@ npm run build && npm start -- -p 3100
 
 `npm run setup` runs `scripts/db.sh start`, `prisma db push --force-reset`,
 `npm run db:constraints` (the unique index in `prisma/sql/booking_slot_unique.sql`) and
-`prisma/seed.ts`. `prisma/schema.prisma` is the source of truth; the folders in
-`prisma/migrations/` are history and are not needed for a fresh local database.
+`prisma/seed.ts`. `prisma/schema.prisma` is the source of truth: a database is built with
+`prisma db push`, and the repo carries no migrations folder.
+
+The booking index is also applied on every deploy, not by hand: Vercel runs the `vercel-build` script,
+which executes `scripts/ensure-constraints.mjs` against `DIRECT_URL` (or `DATABASE_URL`) before
+`next build` and fails the deploy if the partial unique index is not there afterwards. `prisma db push`
+does not know about an index the schema cannot express, which is why it is re-applied this way.
 
 To use another Postgres or Supabase instead: set `DATABASE_URL` (pooled, port 6543) and `DIRECT_URL`
 (direct, port 5432) in `.env`, then `npx prisma db push && npm run db:seed`.
@@ -77,7 +82,7 @@ locally beyond the two database URLs and a session secret.
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL`, `DIRECT_URL` | Postgres connection strings (pooled for the app, direct for migrations) |
+| `DATABASE_URL`, `DIRECT_URL` | Postgres connection strings (pooled for the app, direct for schema pushes and the booking index) |
 | `SESSION_SECRET` | Signs the session cookie. Use a long random string in production |
 | — | The demo password gate was removed on 14 Dec 2026 at Amr's request, before launch: the site is public, and every private screen keeps its own sign-in check (`/admin` and `/owner` layouts, the API routes) |
 | `DEMO_OTP_BANNER` | Shows the login code on screen in the demo. `0` switches it off |
@@ -124,7 +129,7 @@ src/components/     design components: cards, the flip card, navigation, icons
 src/lib/            db, session, money, i18n and dictionary, queries, WhatsApp text, per-area actions
 prisma/             schema.prisma, seed and its data files, SQL constraints
 public/             icons, fonts, manifest, service worker, photos (credits alongside)
-scripts/            local database, screenshots, video capture, i18n and route checks
+scripts/            the local database helper (db.sh) and the booking-index script
 docs/               architecture and file map, release gates, i18n status, screenshots
 ```
 
@@ -135,10 +140,14 @@ review flow, deployment order, and a file-by-file map of `src/lib` and the route
 
 ```bash
 npm run build              # type check and build
-node scripts/verify.mjs    # role separation and owner service editing
-node scripts/verify3.mjs   # booking lifecycle, cancel window, duplicate guard, suspend and resume
-node scripts/scan-i18n.mjs # translation coverage (needs NEXT_PUBLIC_I18N_READY=1)
+npx tsc --noEmit           # types only, no build output
+npm run db:constraints     # re-apply the booking index to the local database
 ```
+
+The Puppeteer verification scripts (`verify.mjs`, `verify3.mjs`, `verify5.mts`), the i18n scanner
+(`scan-i18n.mjs`) and the preflight check (`preflight.mjs`) were removed in the cleanup PR. Nothing in
+`scripts/` runs against a running server now: `scripts/db.sh` is the local database helper, and the
+checks that remain are the build, the type check and the index script above.
 
 ## What is deliberately not built
 
@@ -148,17 +157,24 @@ node scripts/scan-i18n.mjs # translation coverage (needs NEXT_PUBLIC_I18N_READY=
   is no online checkout, no subscription billing and no payout flow.
 - **No calendar sync.** Booking is a request; the provider confirms in the app, and nothing is written
   to Google Calendar or a salon's own system.
-- **No push notifications.** In-app only.
+- **Web push is built but not configured.** `src/lib/push.ts` encrypts and signs a push per RFC 8291/8292
+  with `node:crypto` (no dependency), the browser subscribes through `/api/push/subscribe`, and every
+  notification row is queued the moment it is written. It stays silent until the deployment sets
+  `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `NOTIFICATIONS_DISPATCH_SECRET`
+  and something calls `/api/notifications/dispatch` on a schedule (a Vercel cron or any scheduler) for
+  the reminders whose moment has come.
 - **Uploads go to local disk** unless Supabase storage is configured, which will not survive a
   serverless deploy.
 - **Translation is partial.** The infrastructure and the Arabic source are complete; English coverage
   is tracked in `docs/i18n-status.md`.
-- **No automated test suite in CI.** The `scripts/` checks are run by hand against a running server.
+- **No automated test suite in CI.** The verification scripts were removed in the cleanup; the build and
+  the type check are what run, and neither talks to a database.
 - **The demo login is not production auth.** A real deployment needs an SMS or WhatsApp provider, rate
   limits backed by something other than the database, and a proper review of the session cookie.
 
 ## Photos
 
-Demo photos under `public/photos/` come from Wikimedia Commons, filtered to reusable licences at
-fetch time (`scripts/fetch-work-photos.mjs`). Each folder carries a `CREDITS.json` with the source
-page, licence and author for every file.
+Demo photos under `public/photos/` come from Wikimedia Commons, filtered to reusable licences when
+they were fetched. The fetch script was removed in the cleanup, so the photos that are in the repo are
+the ones it produced. Each folder carries a `CREDITS.json` with the source page, licence and author for
+every file.
