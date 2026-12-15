@@ -1,14 +1,16 @@
 /**
- * Where each area on the app's list actually is, so a salon that was added before the
- * map existed still has a place to stand on.
+ * Where each area on the app's list sits, so a pin can be labelled as the area rather than
+ * as the shop's own door.
  *
- * These are district centres, not street addresses: a pin dropped here is the middle of
- * the area, which is why the app labels such a salon as approximate. A salon that has its
- * own pin is never moved: this table is only read for rows with no usable coordinates.
+ * These are district centres, not street addresses. Nothing in this file invents or moves a
+ * salon's coordinates: `lat`/`lng` always come from the salon's own row, and a salon with no
+ * usable coordinates simply has no pin. What this table is used for is the label:
+ * `isApproximate` compares a salon's own pin with its area's centre and, when they match to
+ * four decimal places, the salon page says the pin is the area, not the door.
  *
  * A handful of names exist in more than one city (الروضة is in Riyadh and in Jeddah,
  * الحمراء in Abu Dhabi and in Sharjah). Each of those carries the market it belongs to,
- * and the pair is the key, so the script can say which one it used.
+ * and the pair is the key, so a lookup can say which one it used.
  */
 export type Centre = { lat: number; lng: number };
 

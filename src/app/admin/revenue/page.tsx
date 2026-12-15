@@ -6,7 +6,10 @@ import { Price } from "@/components/l10n";
 export default async function RevenuePage() {
   const stats = await platformStats();
   const count = stats.subs.length || 1;
-  const avgCommission = stats.commissionTotal / count;
+  // commission is 1% of a card payment, so the average is over the salons that paid one this
+  // month, not over every subscription row: stylists pay no subscription and a salon with no
+  // card booking carries no commission, and dividing by them reported a number nobody earned
+  const avgCommission = stats.commissionSalons > 0 ? Math.round(stats.commissionTotal / stats.commissionSalons) : 0;
 
   return (
     <div className="pb-4">
@@ -71,7 +74,7 @@ export default async function RevenuePage() {
           <span className="num font-kufi text-[14px] font-bold text-warnon"><Price p={stats.total} /></span>
         </div>
         <div className="num mt-1.5 text-[13px] font-semibold text-white/40">
-          <T ar="متوسط العمولة للصالون الشهر ده:" /> <Price p={Math.round(avgCommission)} />
+          <T ar="متوسط العمولة للصالون الشهر ده:" /> <Price p={avgCommission} />
         </div>
       </div>
 

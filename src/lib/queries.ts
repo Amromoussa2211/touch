@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { db } from "./db";
 import { subState } from "./subscription";
-import { cairoParts, partsIn, utcFromZoned } from "./format";
+import { cairoParts, monthStartIn, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
 import { getLocale } from "./locale";
 import { segmentByKey, serviceWhere } from "./wheel";
@@ -456,8 +456,7 @@ export async function subscriptionFor(salonId: string) {
     db.invoice.findMany({ where: { salonId }, orderBy: { dueDate: "desc" }, take: 6 }),
     db.ledgerEntry.findMany({ where: { salonId, kind: "COMMISSION" }, orderBy: { occurredAt: "desc" }, take: 8, include: { booking: { include: { service: true } } } }),
   ]);
-  const p = cairoParts(new Date());
-  const monthStart = new Date(Date.UTC(p.y, p.m - 1, 1, -2, 0, 0));
+  const monthStart = monthStartIn("Africa/Cairo");
   const monthCommission = await db.ledgerEntry.aggregate({
     where: { salonId, kind: "COMMISSION", occurredAt: { gte: monthStart } },
     _sum: { amount: true },
@@ -468,11 +467,11 @@ export async function subscriptionFor(salonId: string) {
 /* ---------------- admin ---------------- */
 
 export async function platformStats() {
-  const now = new Date();
-  const p = cairoParts(now);
-  const monthStart = new Date(Date.UTC(p.y, p.m - 1, 1, -2, 0, 0));
+  // the month is Cairo's calendar month, not the server's (UTC on Vercel) and not a fixed
+  // UTC+2: Egypt moves to UTC+3 in summer, so a fixed offset moves the boundary by an hour
+  const monthStart = monthStartIn("Africa/Cairo");
 
-  const [subs, invoices, commissions, commissionRows, monthBookings, salons, paidByMethod] = await Promise.all([
+  const [subs, invoices, commissions, commissionRows, monthBookings, salons, paidByMethod, commissionSalons] = await Promise.all([
     db.salonSubscription.findMany({ include: { salon: { select: { name: true, nameEn: true, type: true } } } }),
     db.invoice.findMany({
       select: { id: true, status: true, dueDate: true, amount: true, salon: { select: { name: true, nameEn: true } } },
@@ -487,6 +486,9 @@ export async function platformStats() {
     }),
     // one pass over the month's payments instead of one per method
     db.payment.groupBy({ by: ["method"], where: { createdAt: { gte: monthStart } }, _sum: { amount: true } }),
+    // the salons that actually carried commission this month: the only honest denominator
+    // for "average commission per salon", since a salon with no card booking has no commission
+    db.ledgerEntry.groupBy({ by: ["salonId"], where: { kind: "COMMISSION", occurredAt: { gte: monthStart } } }),
   ]);
 
   // salon subscriptions are one number; individual stylists pay no subscription; commissions are their own lines
@@ -515,6 +517,8 @@ export async function platformStats() {
     mrr,
     individualMrr,
     commissionTotal,
+    /** how many salons had at least one commission line this month */
+    commissionSalons: commissionSalons.length,
     collectedCard,
     collectedCash,
     collectedTotal: collectedCard + collectedCash,
@@ -532,9 +536,12 @@ export async function platformStats() {
 }
 
 export async function monthlyRevenue() {
-  const now = new Date();
+  // Cairo's calendar months: a ledger line at 23:30 on the 31st belongs to that month in the
+  // market, and the boundary must move with the offset (UTC+2 in winter, UTC+3 in summer)
+  const tz = "Africa/Cairo";
+  const now = cairoParts(new Date());
   // the chart covers six months; anything older was read and thrown away before
-  const first = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 5, 1));
+  const first = utcFromZoned(tz, now.y, now.m - 5, 1, 0, 0);
   // one grouped read: the database does the summing, and only for the window drawn
   const rows = await db.ledgerEntry.groupBy({
     by: ["kind", "occurredAt"],
@@ -543,11 +550,12 @@ export async function monthlyRevenue() {
   });
   const buckets = new Map<string, { sub: number; comm: number }>();
   for (let i = 5; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1));
+    const d = new Date(Date.UTC(now.y, now.m - 1 - i, 1));
     buckets.set(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`, { sub: 0, comm: 0 });
   }
   for (const r of rows) {
-    const key = `${r.occurredAt.getUTCFullYear()}-${String(r.occurredAt.getUTCMonth() + 1).padStart(2, "0")}`;
+    const at = cairoParts(r.occurredAt);
+    const key = `${at.y}-${String(at.m).padStart(2, "0")}`;
     const b = buckets.get(key);
     if (!b) continue;
     if (r.kind === "SUBSCRIPTION") b.sub += r._sum.amount ?? 0;

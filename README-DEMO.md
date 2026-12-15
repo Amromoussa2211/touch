@@ -14,8 +14,8 @@ npm run build && npm start -- -p 3100
 ```
 
 `npm run setup` = `scripts/db.sh start` + `prisma db push --force-reset` + `npm run db:constraints` + `prisma/seed.ts`.
-The schema file is the source of truth; the older folders in `prisma/migrations/` are history and are not
-needed for this flow.
+The schema file is the source of truth: the database is built with `prisma db push`, and there is no
+migrations folder in the repo.
 
 ## Demo logins (no password: a login code is shown on screen)
 
@@ -54,5 +54,5 @@ and `DEMO_SEED_CONFIRM=yes` is set. Locally (localhost or 127.0.0.1) it runs wit
 ## Photos
 
 Demo photos under `public/photos/` come from Wikimedia Commons, filtered to reusable licences when
-they were fetched (`scripts/fetch-work-photos.mjs`). Each folder has a `CREDITS.json` with the source
-page, licence and author.
+they were fetched (that script was removed in the cleanup). Each folder has a `CREDITS.json` with the
+source page, licence and author.

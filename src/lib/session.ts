@@ -3,17 +3,16 @@ import { redirect } from "next/navigation";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import type { Role } from "@prisma/client";
+import { sessionSecret } from "./session-secret";
 
 const COOKIE = "touch_session";
 
 /** the type she picked on the phone screen: the number keeps it, so signup reads it here */
 export const SIGNUP_TYPE_COOKIE = "touch_signup_type";
-const SECRET = process.env.SESSION_SECRET ?? "dev-only-secret";
-
 export type Session = { userId: string; role: Role; name: string; phone: string };
 
 function sign(payload: string): string {
-  return createHmac("sha256", SECRET).update(payload).digest("base64url");
+  return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
 }
 
 function encode(s: Session): string {
