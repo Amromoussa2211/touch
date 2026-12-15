@@ -5,6 +5,7 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { notifySalonOwner } from "./notifications";
+import { nextMonthStartIn } from "./format";
 
 async function requireAdmin() {
   const user = await currentUser();
@@ -37,7 +38,8 @@ export async function markInvoicePaid(formData: FormData) {
   });
   await db.salonSubscription.update({
     where: { salonId: inv.salonId },
-    data: { status: "ACTIVE", renewsAt: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1) },
+    // the next billing period starts on the 1st of next month in Cairo, whatever the server's clock says
+    data: { status: "ACTIVE", renewsAt: nextMonthStartIn("Africa/Cairo") },
   });
   await db.salon.update({ where: { id: inv.salonId }, data: { hiddenFromSearch: false } });
 
