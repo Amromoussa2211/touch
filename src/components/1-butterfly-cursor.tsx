@@ -1,0 +1,361 @@
+"use client";
+
+import { useEffect } from "react";
+
+/**
+ * A butterfly that floats beside the pointer: 160 vertical strips of one drawn butterfly,
+ * each strip's width and height driven by a beating wave, a damped spring for the follow,
+ * a slower shadow behind it and a small star trail when it moves fast.
+ *
+ * Nothing here reads the database, the session or the locale: it is a cursor layer that
+ * sits above whatever screen is rendered. Reduced motion rests the butterfly, and on a
+ * touch screen a finger drag steers it (the touch events are passive, so scrolling still
+ * works under the finger).
+ */
+
+const SRC = 480; // the butterfly is drawn in a 480 x 480 box
+const STRIPS = 160;
+const HALF = STRIPS / 2;
+const STRIP_W = 3;
+const SS = 2; // raster supersampling
+
+const WINGS_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">' +
+  "<defs>" +
+  '<linearGradient id="fw" x1="240" y1="100" x2="472" y2="252" gradientUnits="userSpaceOnUse">' +
+  '<stop offset="0" stop-color="#f7e6bb"/><stop offset=".34" stop-color="#e2bd66"/>' +
+  '<stop offset=".68" stop-color="#c99b3f"/><stop offset="1" stop-color="#a97c28"/>' +
+  "</linearGradient>" +
+  '<linearGradient id="hw" x1="240" y1="238" x2="416" y2="392" gradientUnits="userSpaceOnUse">' +
+  '<stop offset="0" stop-color="#f6e3b4"/><stop offset=".38" stop-color="#dbb35c"/>' +
+  '<stop offset="1" stop-color="#9d7226"/>' +
+  "</linearGradient>" +
+  '<radialGradient id="blush" cx=".28" cy=".42" r=".75">' +
+  '<stop offset="0" stop-color="#ec85a6" stop-opacity=".42"/><stop offset="1" stop-color="#ec85a6" stop-opacity="0"/>' +
+  "</radialGradient>" +
+  "</defs>" +
+  '<g id="right">' +
+  '<path d="M246 176 C262 128 320 92 396 92 C452 92 476 132 470 176 C462 224 414 250 356 252 C306 254 262 232 246 208 Z" ' +
+  'fill="url(#fw)" stroke="#8a6522" stroke-opacity=".7" stroke-width="2"/>' +
+  '<path d="M248 232 C300 236 360 246 398 282 C428 312 414 366 372 384 C330 402 276 384 254 340 C244 316 244 262 248 232 Z" ' +
+  'fill="url(#hw)" stroke="#8a6522" stroke-opacity=".7" stroke-width="2"/>' +
+  '<path d="M246 176 C262 128 320 92 396 92 C452 92 476 132 470 176 C462 224 414 250 356 252 C306 254 262 232 246 208 Z" ' +
+  'fill="url(#blush)" opacity=".85"/>' +
+  '<path d="M258 196 C310 168 366 150 440 150" fill="none" stroke="#fffdf4" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round"/>' +
+  '<path d="M262 210 C320 208 380 218 432 244" fill="none" stroke="#fffdf4" stroke-opacity=".32" stroke-width="2" stroke-linecap="round"/>' +
+  '<path d="M262 262 C310 280 348 320 366 366" fill="none" stroke="#fffdf4" stroke-opacity=".32" stroke-width="2" stroke-linecap="round"/>' +
+  '<circle cx="418" cy="150" r="7.5" fill="#fdf8e9" fill-opacity=".85"/>' +
+  '<circle cx="392" cy="188" r="4.8" fill="#fdf8e9" fill-opacity=".7"/>' +
+  '<circle cx="330" cy="300" r="6" fill="#fdf8e9" fill-opacity=".6"/>' +
+  '<circle cx="352" cy="132" r="4" fill="#fdf8e9" fill-opacity=".55"/>' +
+  "</g>" +
+  '<use href="#right" transform="translate(480,0) scale(-1,1)"/>' +
+  "</svg>";
+
+const BODY_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">' +
+  '<defs><linearGradient id="bd" x1="228" y1="170" x2="256" y2="345" gradientUnits="userSpaceOnUse">' +
+  '<stop offset="0" stop-color="#8a6522"/><stop offset=".45" stop-color="#5b4520"/><stop offset="1" stop-color="#3b2c14"/>' +
+  "</linearGradient></defs>" +
+  '<path d="M232 158 C216 130 202 112 186 100" fill="none" stroke="#5b4520" stroke-width="4.5" stroke-linecap="round"/>' +
+  '<path d="M248 158 C264 130 278 112 294 100" fill="none" stroke="#5b4520" stroke-width="4.5" stroke-linecap="round"/>' +
+  '<circle cx="184" cy="98" r="5" fill="#5b4520"/><circle cx="296" cy="98" r="5" fill="#5b4520"/>' +
+  '<ellipse cx="240" cy="258" rx="13" ry="82" fill="url(#bd)"/>' +
+  '<ellipse cx="240" cy="258" rx="5" ry="74" fill="#fffdf4" fill-opacity=".18"/>' +
+  '<circle cx="240" cy="168" r="16" fill="#5b4520"/>' +
+  '<circle cx="234" cy="164" r="4" fill="#fffdf4" fill-opacity=".55"/>' +
+  "</svg>";
+
+function raster(svg: string): Promise<HTMLCanvasElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = SRC * SS;
+      c.height = SRC * SS;
+      const cx = c.getContext("2d");
+      if (!cx) return reject(new Error("no 2d context"));
+      cx.drawImage(img, 0, 0, SRC * SS, SRC * SS);
+      resolve(c);
+    };
+    img.onerror = reject;
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+}
+
+function clamp(v: number, a: number, b: number) {
+  return v < a ? a : v > b ? b : v;
+}
+
+export function ButterflyCursor() {
+  useEffect(() => {
+    const canvas = document.getElementById("touch-butterfly") as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let W = 0;
+    let H = 0;
+    let dpr = 1;
+    let size = 190;
+    let raf = 0;
+    let wingCanvas: HTMLCanvasElement | null = null;
+    let bodyCanvas: HTMLCanvasElement | null = null;
+    let disposed = false;
+
+    const st = {
+      x: 0, y: 0, vx: 0, vy: 0,
+      sx: 0, sy: 0, svx: 0, svy: 0,
+      px: 0, py: 0,
+      near: false,
+      stars: [] as { x: number; y: number; vx: number; vy: number; r: number; rot: number; spin: number; max: number; life: number; color: string }[],
+      last: 0,
+      lastMove: 0,
+      idleAnchor: null as null | { x: number; y: number; t: number },
+      moving: !reduceMQ.matches,
+      starsOn: true,
+      shadowOn: true,
+    };
+
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas!.width = Math.round(W * dpr);
+      canvas!.height = Math.round(H * dpr);
+      canvas!.style.width = W + "px";
+      canvas!.style.height = H + "px";
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      size = W < 520 ? 116 : clamp(W * 0.17, 150, 210);
+    }
+
+    function spawnStar() {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = 18 + Math.random() * 46;
+      st.stars.push({
+        x: st.x + (Math.random() - 0.5) * size * 0.7,
+        y: st.y + (Math.random() - 0.5) * size * 0.55,
+        vx: Math.cos(ang) * sp - st.vx * 0.06,
+        vy: Math.sin(ang) * sp - st.vy * 0.06,
+        r: 4 + Math.random() * 5.5,
+        rot: Math.random() * Math.PI,
+        spin: (Math.random() - 0.5) * 3.4,
+        max: 0.85 + Math.random() * 0.7,
+        life: 0.85 + Math.random() * 0.7,
+        color: Math.random() < 0.5 ? "#bd9435" : "#ec85a6",
+      });
+      if (st.stars.length > 90) st.stars.shift();
+    }
+
+    function update(dt: number, now: number) {
+      const idle = (now - st.lastMove) / 1000;
+      if (idle > 3 && st.moving) {
+        if (!st.idleAnchor) st.idleAnchor = { x: st.px, y: st.py, t: now };
+        const d = (now - st.idleAnchor.t) / 1000;
+        st.px = clamp(st.idleAnchor.x + Math.sin(d * 0.55) * W * 0.17, 40, W - 40);
+        st.py = clamp(st.idleAnchor.y + Math.sin(d * 0.85 + 1.2) * H * 0.11, 40, H - 40);
+      } else {
+        st.idleAnchor = null;
+      }
+
+      let tx: number;
+      let ty: number;
+      if (st.moving) {
+        const ox = size * (st.near ? 0.46 : 0.28);
+        const oy = size * (st.near ? 0.34 : 0.24);
+        tx = st.px + ox;
+        ty = st.py + oy;
+        if (tx > W - size * 0.62) tx = st.px - ox;
+        if (ty > H - size * 0.55) ty = st.py - oy;
+      } else {
+        tx = W / 2;
+        ty = H * 0.36;
+      }
+
+      st.vx += ((tx - st.x) * 13 - st.vx * 4.6) * dt;
+      st.vy += ((ty - st.y) * 13 - st.vy * 4.6) * dt;
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+
+      const shx = st.x + size * 0.1;
+      const shy = st.y + size * 0.42;
+      st.svx += ((shx - st.sx) * 7 - st.svx * 3.2) * dt;
+      st.svy += ((shy - st.sy) * 7 - st.svy * 3.2) * dt;
+      st.sx += st.svx * dt;
+      st.sy += st.svy * dt;
+
+      const speed = Math.sqrt(st.vx * st.vx + st.vy * st.vy);
+      if (st.starsOn && st.moving && speed > 200 && Math.random() < Math.min(0.95, speed / 1200)) spawnStar();
+
+      for (let i = st.stars.length - 1; i >= 0; i--) {
+        const s = st.stars[i];
+        s.life -= dt;
+        if (s.life <= 0) {
+          st.stars.splice(i, 1);
+          continue;
+        }
+        s.vy += 130 * dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.rot += s.spin * dt;
+      }
+    }
+
+    function drawStar(s: { x: number; y: number; r: number; rot: number; life: number; max: number; color: string }) {
+      const a = Math.max(0, s.life / s.max);
+      const r = s.r * (0.55 + 0.45 * a);
+      ctx!.save();
+      ctx!.translate(s.x, s.y);
+      ctx!.rotate(s.rot);
+      ctx!.globalAlpha = a;
+      ctx!.fillStyle = s.color;
+      ctx!.beginPath();
+      ctx!.moveTo(0, -r);
+      ctx!.quadraticCurveTo(0, 0, r, 0);
+      ctx!.quadraticCurveTo(0, 0, 0, r);
+      ctx!.quadraticCurveTo(0, 0, -r, 0);
+      ctx!.quadraticCurveTo(0, 0, 0, -r);
+      ctx!.fill();
+      ctx!.restore();
+    }
+
+    function draw(t: number) {
+      ctx!.clearRect(0, 0, W, H);
+      if (!wingCanvas || !bodyCanvas) return;
+
+      if (st.shadowOn) {
+        const rad = size * 0.52;
+        const g = ctx!.createRadialGradient(st.sx, st.sy, 0, st.sx, st.sy, rad);
+        g.addColorStop(0, "rgba(120,92,40,.22)");
+        g.addColorStop(0.55, "rgba(120,92,40,.1)");
+        g.addColorStop(1, "rgba(120,92,40,0)");
+        ctx!.save();
+        ctx!.translate(st.sx, st.sy);
+        ctx!.scale(1, 0.42);
+        ctx!.translate(-st.sx, -st.sy);
+        ctx!.fillStyle = g;
+        ctx!.beginPath();
+        ctx!.arc(st.sx, st.sy, rad, 0, Math.PI * 2);
+        ctx!.fill();
+        ctx!.restore();
+      }
+
+      for (const s of st.stars) drawStar(s);
+
+      const scale = size / SRC;
+      const tilt = (clamp(st.vx * 0.011, -7, 7) * Math.PI) / 180;
+      const w = st.moving ? t * 9 : 1.15;
+      const bob = st.moving ? Math.sin(t * 4.5) * 1.7 : 0;
+
+      ctx!.save();
+      ctx!.translate(st.x, st.y + bob);
+      ctx!.rotate(tilt);
+
+      let cum = 0;
+      for (let k = 0; k < HALF; k++) {
+        const u = k / (HALF - 1);
+        const ang = u * 1.25;
+        const dw = STRIP_W * Math.cos(ang) * scale;
+        const hf = (24 + 46 * Math.sin(w - 1.2 * u)) / 70;
+        const dh = SRC * scale * hf;
+        const rSrc = (240 + k * STRIP_W) * SS;
+        const lSrc = (240 - (k + 1) * STRIP_W) * SS;
+        ctx!.drawImage(wingCanvas, rSrc, 0, STRIP_W * SS, SRC * SS, cum, -dh / 2, dw + 0.7, dh);
+        ctx!.drawImage(wingCanvas, lSrc, 0, STRIP_W * SS, SRC * SS, -cum - dw - 0.7, -dh / 2, dw + 0.7, dh);
+        cum += dw;
+      }
+
+      const bodyScale = 1 + (st.moving ? Math.sin(w) * 0.02 : 0);
+      ctx!.drawImage(bodyCanvas, -size / 2, (-size / 2) * bodyScale, size, size * bodyScale);
+      ctx!.restore();
+    }
+
+    function frame(now: number) {
+      if (disposed) return;
+      if (!st.last) st.last = now;
+      const dt = Math.min(0.05, (now - st.last) / 1000);
+      st.last = now;
+      update(dt, now);
+      draw(now / 1000);
+      raf = requestAnimationFrame(frame);
+    }
+
+    function onMove(e: PointerEvent) {
+      st.px = e.clientX;
+      st.py = e.clientY;
+      st.lastMove = performance.now();
+      const el = e.target as Element | null;
+      st.near = !!(el && el.closest && el.closest("button, a, .btn"));
+    }
+
+    // iOS Safari does not always deliver pointermove during a finger drag (it scrolls),
+    // so the touch events steer it too. Passive: the page still scrolls under the finger.
+    function onTouch(e: TouchEvent) {
+      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      if (!t) return;
+      st.px = t.clientX;
+      st.py = t.clientY;
+      st.lastMove = performance.now();
+      const el = e.target as Element | null;
+      st.near = !!(el && el.closest && el.closest("button, a, .btn"));
+    }
+
+    function onTouchEnd() {
+      st.lastMove = performance.now();
+    }
+
+    function onMotionPref(e: MediaQueryListEvent) {
+      st.moving = !e.matches;
+    }
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerdown", onMove, { passive: true });
+    window.addEventListener("touchstart", onTouch, { passive: true });
+    window.addEventListener("touchmove", onTouch, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("resize", resize);
+    if (reduceMQ.addEventListener) reduceMQ.addEventListener("change", onMotionPref);
+
+    resize();
+    st.px = W * 0.5;
+    st.py = H * 0.42;
+    st.x = st.px + size * 0.28;
+    st.y = st.py + size * 0.24;
+    st.sx = st.x + size * 0.1;
+    st.sy = st.y + size * 0.42;
+    st.lastMove = performance.now();
+
+    Promise.all([raster(WINGS_SVG), raster(BODY_SVG)])
+      .then(([wings, body]) => {
+        if (disposed) return;
+        wingCanvas = wings;
+        bodyCanvas = body;
+        st.last = 0;
+        raf = requestAnimationFrame(frame);
+      })
+      .catch(() => {
+        /* no canvas art: the app still works, it just has no butterfly */
+      });
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onMove);
+      window.removeEventListener("touchstart", onTouch);
+      window.removeEventListener("touchmove", onTouch);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("resize", resize);
+      if (reduceMQ.removeEventListener) reduceMQ.removeEventListener("change", onMotionPref);
+    };
+  }, []);
+
+  return (
+    <canvas
+      id="touch-butterfly"
+      aria-hidden
+      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 60 }}
+    />
+  );
+}
