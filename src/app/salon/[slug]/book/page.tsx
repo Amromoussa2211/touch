@@ -25,6 +25,9 @@ export default async function BookPage({
   const { service, error } = await searchParams;
   const salon = await getSalon(slug);
   if (!salon) notFound();
+  // a directory row has no owner to confirm a slot, so the booking screen is not a place it
+  // can send anyone: the page it came from already says booking is not available
+  if (!salon.ownerId) redirect(`/salon/${slug}`);
 
   // every time on this screen is the salon's own wall clock, not the phone's
   const tz = salon.timezone;
