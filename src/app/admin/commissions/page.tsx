@@ -1,12 +1,12 @@
 import { db } from "@/lib/db";
 import { formatEGP } from "@/lib/money";
-import { clock, longDate } from "@/lib/format";
+import { clock, longDate, monthStartIn } from "@/lib/format";
 import { T } from "@/components/t";
 import { Clock, LongDate, Price } from "@/components/l10n";
 
 export default async function CommissionsPage() {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  // Cairo's month, not the server's: Vercel runs in UTC and Egypt is UTC+2 in winter, UTC+3 in summer
+  const monthStart = monthStartIn("Africa/Cairo");
   const [rows, total, subs] = await Promise.all([
     db.ledgerEntry.findMany({
       // every ledger line that names a booking, so a redeemed reward is not invisible
