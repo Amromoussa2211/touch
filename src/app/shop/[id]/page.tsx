@@ -15,10 +15,11 @@ import { PhotoHero } from "@/components/photo-gallery";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salon?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
   const { id } = await params;
+  const { salon } = await searchParams;
   const locale = await getLocale();
   const p = await db.product.findUnique({ where: { id }, include: { salon: { select: { slug: true, name: true, nameEn: true, type: true } } } });
   if (!p || !p.isActive) notFound();
@@ -30,7 +31,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       <div className="relative">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <PhotoHero src={p.image} photos={[p.image]} className="h-[240px]" />
-        <Link href="/shop" className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-card/90 text-[16px] font-bold text-ink shadow-soft">
+        <Link href={salon ? `/shop?salon=${salon}` : "/shop"} aria-label="رجوع" className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-card/90 text-[16px] font-bold text-ink shadow-soft">
           ‹
         </Link>
         <div className="absolute top-4 left-4">
