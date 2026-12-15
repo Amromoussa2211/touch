@@ -37,6 +37,26 @@ export function cairoParts(date: Date) {
   return partsIn(date, "Africa/Cairo");
 }
 
+/**
+ * The first instant of the month `date` falls in, on the tz's own clock.
+ *
+ * A month is a calendar month in the market, not 720 hours from an instant: Egypt is UTC+2
+ * in winter and UTC+3 in summer, so a fixed offset (or the server's own clock, which is UTC
+ * on Vercel) puts the boundary an hour off for half the year and files the first or last
+ * hour of a month into the wrong one. `utcFromZoned` resolves the offset for the date it is
+ * given, which is what makes this correct in both halves of the year.
+ */
+export function monthStartIn(tz: string, date = new Date()): Date {
+  const p = partsIn(date, tz);
+  return utcFromZoned(tz, p.y, p.m, 1, 0, 0);
+}
+
+/** the first instant of the month after the one `date` falls in, on the tz's own clock */
+export function nextMonthStartIn(tz: string, date = new Date()): Date {
+  const p = partsIn(date, tz);
+  return utcFromZoned(tz, p.y, p.m + 1, 1, 0, 0);
+}
+
 /** "11 م" / "11:30 ص" (stored text) in the reader's language */
 export function openUntilIn(value: string, locale: "ar" | "en"): string {
   if (locale === "ar") return value;
