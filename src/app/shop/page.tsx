@@ -10,6 +10,7 @@ import { type ProductCategoryName } from "@/lib/shop";
 import { CATEGORY_LABEL, PRODUCT_CATEGORIES } from "@/lib/shop";
 import { getLocale } from "@/lib/locale";
 import { Photo } from "@/components/photo";
+import { IconBack } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,21 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
   return (
     <Shell nav={<CustomerNav pending={pending} />}>
       <div className="px-[22px] pt-4">
+        {seller ? (
+          <div className="mb-2 flex items-center gap-2.5">
+            {/* the way back to the salon this store belongs to: the page is reached from her page, not from the shop tab */}
+            <Link
+              href={`/salon/${salon}`}
+              aria-label="رجوع للصالون"
+              className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft"
+            >
+              <IconBack size={15} />
+            </Link>
+            <Link href={`/salon/${salon}`} className="truncate text-[13px] font-semibold text-muted">
+              <T ar="رجوع لصفحة الصالون" />
+            </Link>
+          </div>
+        ) : null}
         <h1 className="font-kufi text-[19px] font-bold text-ink">
           {seller ? <>{locale === "en" && seller.nameEn ? seller.nameEn : seller.name} · <T ar="المتجر" /></> : <T ar="المتجر" />}
         </h1>
@@ -98,7 +114,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-3 px-[22px]">
           {products.map((p) => (
-            <Link key={p.id} href={`/shop/${p.id}`} className="overflow-hidden rounded-2xl bg-card shadow-soft">
+            <Link key={p.id} href={`/shop/${p.id}${seller ? `?salon=${salon}` : ""}`} className="overflow-hidden rounded-2xl bg-card shadow-soft">
               <div className="relative">
                 <div className="relative h-[132px] w-full">
                   <Photo src={p.image} fill sizes="(max-width: 430px) 45vw, 200px" className="object-cover" />
