@@ -8,7 +8,7 @@ import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
 import { IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, tzCity, clockIn, longDateIn, shortDateIn } from "@/lib/format";
-import { bookingLineLink } from "@/lib/whatsapp";
+import { salonBookingLink, supportConfigured, supportLink } from "@/lib/whatsapp";
 import { T } from "@/components/t";
 import { Clock, LongDate, Price } from "@/components/l10n";
 import { PushPrompt } from "@/components/push-prompt";
@@ -66,6 +66,8 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
       ? "الكوافيرة بترد عادة في 10 دقايق"
       : "الصالون بيرد عادة في 10 دقايق";
   // the card label makes the same claim, so it follows the same rule
+  // the tap has to reach the salon she booked, not a Touch number
+  const waHref = salonBookingLink(booking.salon.whatsapp || booking.salon.phone, booking.whatsappText);
   const messageLabel = pending
     ? booking.salon.type === "INDIVIDUAL"
       ? "الرسالة اللي هتبعتيها للكوافيرة"
@@ -195,8 +197,33 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
       <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
 
       <div className="mt-4 space-y-2">
-        {/* the request goes to the Touch line for now, whatever the salon type */}
-        <WaButton href={bookingLineLink(booking.whatsappText)} />
+        {/* the request goes to the salon she picked. A row with no number is said out
+            loud instead of opening a chat that reaches nobody. */}
+        {waHref ? (
+          <WaButton
+            href={waHref}
+            label={booking.salon.type === "INDIVIDUAL" ? "ابعتي الطلب للكوافيرة على واتساب" : "ابعتي الطلب للصالون على واتساب"}
+          />
+        ) : (
+          <div className="rounded-2xl bg-card p-3 shadow-soft">
+            <div className="text-[13px] font-bold text-ink">
+              <T ar="الصالون ده لسه مضافش رقم واتساب، فمفيش رسالة هتوصله." />
+            </div>
+            <div className="mt-1 text-[13px] font-semibold leading-snug text-muted">
+              <T ar="حجزك محفوظ وهتلاقيه في حجوزاتك. ولو حبيتي، كلّمينا واحنا نوصلهم التفاصيل." />
+            </div>
+            {supportConfigured() ? (
+              <a
+                href={supportLink(booking.whatsappText)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 flex h-10 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white"
+              >
+                <IconWhatsApp size={13} /> <T ar="واتساب Touch" />
+              </a>
+            ) : null}
+          </div>
+        )}
         <BtnLink href="/bookings" tone="ghost"><T ar="حجوزاتي" /></BtnLink>
       </div>
     </div>
