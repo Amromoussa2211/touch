@@ -23,7 +23,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#FAF8FF",
+  // the brand red: the manifest theme_color, the landing hero and the splash mark are the same identity
+  themeColor: "#8C1226",
 };
 
 import { DEFAULT_BRAND } from "@/lib/brand";
