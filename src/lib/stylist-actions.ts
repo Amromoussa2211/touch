@@ -12,7 +12,7 @@ import { districtsForCountry } from "./districts";
 import { normalizePhone } from "./phone";
 import { translate } from "./i18n";
 import { notify, notifyAdmins } from "./notifications";
-import { trialPeriod } from "./subscription";
+import { monthlyPrice, trialPeriod } from "./subscription";
 import { CONFIG } from "./config";
 import { categoryFor } from "./specialties";
 
@@ -282,7 +282,9 @@ export async function approveStylist(formData: FormData) {
     await db.salonSubscription.create({
       data: {
         salonId: salon.id,
-        price: CONFIG.salonSubscriptionPrice,
+        // a free stylist has no monthly fee: her row is created at 0, so the revenue figures
+        // and every screen that reads the price agree with the promise on her page
+        price: monthlyPrice(salon.type),
         status: "ACTIVE",
         startedAt: trial.startedAt,
         renewsAt: trial.renewsAt,
