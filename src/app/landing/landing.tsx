@@ -161,7 +161,7 @@ const MARKETS = [
 /** real, recognisable pro products a salon would stock. Names are theirs; the prices are
  *  demo prices in the local currency, and the packaging is drawn, never photographed. */
 const WHEEL_PRIZES = ["منيكير مجاني", "خصم 20%", "باديكير -50%", "رموش 30%", "ماسك مجاني", "هدية"];
-const WHEEL_COLORS = ["#8B5CF6", "#A78BFA", "#BE5F72", "#6D3FD6", "#C4B5FD", "#E4819A"];
+const WHEEL_COLORS = ["#D20A35", "#F3B0C0", "#F3B0C0", "#B00829", "#F8D3DC", "#F3B0C0"];
 
 /** one loyalty stamp: an eye with lashes, drawn inline so it stays crisp in both themes.
  *  Empty is an outline with no pupil; filled is solid with the pupil in. */
@@ -518,19 +518,19 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
               <p>سبا نسائي بجلساته ومدده وسعره، بيتحجز بنفس الطريقة، والدفع في المكان زي الصالون.</p>
               <div className="art">
                 <svg className="lp-spa" viewBox="0 0 200 96" aria-hidden>
-                  <ellipse cx="100" cy="84" rx="52" ry="6" fill="rgba(139,92,246,.14)" />
+                  <ellipse cx="100" cy="84" rx="52" ry="6" fill="rgba(210,10,53,.14)" />
                   <g className="stones">
-                    <ellipse cx="78" cy="74" rx="18" ry="7" fill="#cdbdf0" />
-                    <ellipse cx="104" cy="66" rx="14" ry="6" fill="#b9a4e6" />
-                    <ellipse cx="96" cy="56" rx="10" ry="5" fill="#a78bfa" />
+                    <ellipse cx="78" cy="74" rx="18" ry="7" fill="#E9C9CF" />
+                    <ellipse cx="104" cy="66" rx="14" ry="6" fill="#E0B9BF" />
+                    <ellipse cx="96" cy="56" rx="10" ry="5" fill="#F3B0C0" />
                   </g>
                   <g className="candle">
-                    <rect x="134" y="56" width="22" height="26" rx="4" fill="#f6e9ff" />
-                    <rect x="134" y="56" width="22" height="26" rx="4" fill="none" stroke="rgba(139,92,246,.35)" />
+                    <rect x="134" y="56" width="22" height="26" rx="4" fill="#FFF9E9" />
+                    <rect x="134" y="56" width="22" height="26" rx="4" fill="none" stroke="rgba(210,10,53,.35)" />
                     <path className="flame" d="M145 54 C141 48 145 42 145 38 C147 43 151 47 148 54 Z" fill="#f7b267" />
                     <path className="flame core" d="M145 52 C143 48 145 45 145 43 C146 46 148 48 146 52 Z" fill="#ffe6a7" />
                   </g>
-                  <g className="steamlines" stroke="rgba(139,92,246,.55)" strokeWidth="2.4" strokeLinecap="round" fill="none">
+                  <g className="steamlines" stroke="rgba(210,10,53,.55)" strokeWidth="2.4" strokeLinecap="round" fill="none">
                     <path className="s1" d="M52 44 q6 -8 0 -16" />
                     <path className="s2" d="M64 40 q6 -8 0 -16" />
                     <path className="s3" d="M42 40 q6 -8 0 -16" />
@@ -601,7 +601,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
             </div>
 
             <div className="lp-price" data-rv="left">
-              <span className="chip" style={{ background: "rgba(139,92,246,.12)", borderColor: "transparent", color: "var(--c2)" }}>
+              <span className="chip" style={{ background: "rgba(210,10,53,.12)", borderColor: "transparent", color: "var(--c2)" }}>
                 <IconHeart size={11} /> للكوافيرة الحرة
               </span>
               <div className="lp-amount" style={{ color: "var(--c2)" }}>
@@ -656,13 +656,13 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
       <section className="lp-sec" id="numbers" style={{ paddingTop: 10 }}>
         <div className="lp-wrap">
           <div className="lp-numbers" data-rv="zoom">
-            <span className="eyebrow" style={{ background: "rgba(255,255,255,.14)", borderColor: "transparent", color: "#e7dcff" }}>
+            <span className="eyebrow" style={{ background: "rgba(255,255,255,.14)", borderColor: "transparent", color: "#F4EAD8" }}>
               أرقام واضحة، من غير مفاجآت
             </span>
             <h2 style={{ marginTop: 14, fontSize: "clamp(22px,3vw,32px)", fontWeight: 800 }}>
               {providers > 0 ? countries + " دول · " + providers + " مزوّد خدمة" : "سعر واحد واضح، من غير مفاجآت"}
             </h2>
-            <p style={{ marginTop: 10, fontSize: 13.5, color: "#cbbce8" }}>
+            <p style={{ marginTop: 10, fontSize: 13.5, color: "#E9C9CF" }}>
               الأرقام دي بتتقرا من قاعدة بيانات التطبيق نفسها، مش من سلايد.
             </p>
             <div className="lp-stats">
@@ -698,7 +698,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
                     </g>
                   ))}
                   <circle cx="50" cy="50" r="7.5" fill="#fff" />
-                  <circle cx="50" cy="50" r="3" fill="#6D3FD6" />
+                  <circle cx="50" cy="50" r="3" fill="#B00829" />
                 </svg>
                 <button type="button" className="lp-spin" onClick={() => spinWheel()}>
                   <IconFlip size={14} /> لفي العجلة
@@ -783,7 +783,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
                 {sheet === "wheel" ? (
                   <>
                     <svg className="spinner" viewBox="0 0 100 100" aria-hidden style={spinning ? undefined : { animationPlayState: "paused" }}>
-                      {["#8B5CF6", "#A78BFA", "#BE5F72", "#6D3FD6", "#C4B5FD", "#E4819A"].map((c, i) => (
+                      {["#D20A35", "#F3B0C0", "#F3B0C0", "#B00829", "#F8D3DC", "#F3B0C0"].map((c, i) => (
                         <path key={c} d="M50 50 L50 4 A46 46 0 0 1 89.8 27 Z" fill={c} transform={"rotate(" + i * 60 + " 50 50)"} />
                       ))}
                       <circle cx="50" cy="50" r="7" fill="#fff" />

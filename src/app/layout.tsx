@@ -6,6 +6,7 @@ import { getLocale } from "@/lib/locale";
 import { cookies } from "next/headers";
 import { LocaleProvider } from "@/components/t";
 import { Splash } from "@/components/splash";
+import { ButterflyCursor } from "@/components/butterfly-cursor";
 
 export const metadata: Metadata = {
   title: "Touch · لمسة",
@@ -47,6 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <LocaleProvider locale={locale}>
           <Splash />
+          <ButterflyCursor />
           {children}
         </LocaleProvider>
       </body>
