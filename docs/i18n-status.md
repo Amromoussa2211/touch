@@ -1,15 +1,14 @@
 # AR/EN status (measured, not estimated)
 
-`scripts/scan-i18n.mjs` loads every screen in English, walks the rendered text nodes, filters out
-real data (salon / customer / service / staff / offer names, which stay Arabic on purpose) and
-counts what is still Arabic.
-
-Run it with the flag on:
+The numbers below were measured by `scripts/scan-i18n.mjs`, which loaded every screen in English,
+walked the rendered text nodes, filtered out real data (salon / customer / service / staff / offer
+names, which stay Arabic on purpose) and counted what was still Arabic. That scanner was removed in
+the cleanup PR, so the count is the last measurement, not something the repo can reproduce today:
 
 ```bash
 NEXT_PUBLIC_I18N_READY=1 npm run build
 NEXT_PUBLIC_I18N_READY=1 npm start
-node scripts/scan-i18n.mjs
+# then walk the English screens and count the Arabic by hand
 ```
 
 **Baseline after the first pass: 1,596 untranslated strings across 21 screens.**
@@ -39,5 +38,5 @@ node scripts/scan-i18n.mjs
 
 ## Definition of done
 
-`node scripts/scan-i18n.mjs` prints `0`, every screen has an English screenshot that was looked at,
+The Arabic count reaches `0`, every screen has an English screenshot that was looked at,
 then `I18N_READY` flips to true and the switch ships.
