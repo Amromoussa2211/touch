@@ -128,7 +128,9 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             <IconPin size={11} /> <T ar="الاتجاهات" />
           </a>
         </div>
-        <div className="mt-2 h-[132px] overflow-hidden rounded-[14px] border border-line">
+        {/* the map's own panes and controls carry z-index up to 1000, so the block gets its own
+            stacking context: without it Leaflet paints over the sticky booking bar at the bottom */}
+        <div className="relative isolate z-0 mt-2 h-[132px] overflow-hidden rounded-[14px] border border-line">
           <MapView
             key={salon.slug}
             center={[salon.lat, salon.lng]}
@@ -322,7 +324,9 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         </>
       ) : null}
 
-      <div className="fixed inset-x-0 bottom-[calc(74px+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-[430px] border-t border-line bg-card/95 p-3">
+      {/* above the map (Leaflet reaches z-index 1000), opaque, and the page keeps 196px of
+          bottom padding so nothing scrolls under it */}
+      <div className="fixed inset-x-0 bottom-[calc(74px+env(safe-area-inset-bottom))] z-[1100] mx-auto w-full max-w-[430px] border-t border-line bg-card p-3 shadow-[0_-10px_24px_-18px_rgba(58,34,41,.55)]">
         <div className="flex items-center gap-3">
           <div className="min-w-0 max-w-[45%] shrink-0">
             <div className="num text-[14px] font-extrabold text-rosedeep"><T ar="من" /> <Price p={salon.priceFrom} currency={salon.currency as any} /></div>
