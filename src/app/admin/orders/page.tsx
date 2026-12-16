@@ -64,7 +64,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
                 </div>
                 <div className="mt-0.5 text-[13px] font-semibold text-white/45">
                   {o.salon?.name ?? <T ar="منتج المنصة" />} · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}
-                  {o.paymentMethod === "INSTAPAY" && !o.paidAt ? <span className="text-amber-300"> · <T ar="مستني تأكيد التحويل" /></span> : null}
+                  {o.paymentMethod === "INSTAPAY" && !o.paidAt ? <span className="text-warnon"> · <T ar="مستني تأكيد التحويل" /></span> : null}
                 </div>
               </div>
               <OrderStatusActions orderId={o.id} status={o.status} method={o.paymentMethod} admin />

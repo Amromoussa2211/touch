@@ -14,7 +14,7 @@ import { getLocale } from "@/lib/locale";
 export const dynamic = "force-dynamic";
 
 const TONE: Record<string, string> = {
-  AWAITING_PAYMENT: "bg-warnsoft text-[#5A3A0B]",
+  AWAITING_PAYMENT: "bg-warnsoft text-ink",
   PAID: "bg-oksoft text-ok",
   SHIPPED: "bg-blush2 text-ink2",
   PENDING: "bg-blush2 text-ink2",
@@ -50,11 +50,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
       </div>
 
       {justPlaced ? (
-        <div className={`mx-[22px] mt-3 rounded-2xl p-3 ${justNowInstapay ? "bg-warnsoft" : "bg-oksoft"}`}>
-          <p className={`text-[13px] font-bold ${justNowInstapay ? "text-[#5A3A0B]" : "text-ok"}`}>
+        <div className={`mx-[22px] mt-3 rounded-2xl border-s-[3px] p-3 ${justNowInstapay ? "border-warn bg-warnsoft" : "border-ok bg-oksoft"}`}>
+          <p className={`text-[13px] font-bold ${justNowInstapay ? "text-ink" : "text-ok"}`}>
             <T ar="طلبك اتسجل — رقم" /> <span className="num">{justPlaced}</span>
           </p>
-          <p className={`mt-1 text-[13px] font-semibold ${justNowInstapay ? "text-[#5A3A0B]/90" : "text-ok/90"}`}>
+          <p className={`mt-1 text-[13px] font-semibold ${justNowInstapay ? "text-ink2" : "text-ok/90"}`}>
             {justNowInstapay ? (
               <T ar="الطلب مستني تحويلك على إنستا باي. مش متأكد لحد ما نتأكد إن الفلوس وصلت، وبعدها بنشحنه ونبلغك." />
             ) : (
@@ -98,7 +98,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                 <> · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}</>
               </div>
               {o.status === "AWAITING_PAYMENT" ? (
-                <div className="mt-1 rounded-xl bg-warnsoft px-2 py-1.5 text-[13px] font-semibold text-[#5A3A0B]">
+                <div className="mt-1 rounded-xl border-s-[3px] border-warn bg-warnsoft px-2.5 py-2 text-[13px] font-semibold text-ink">
                   <T ar="الطلب مستني تأكيد تحويل الإنستا باي — مش متأكد لحد ما الفلوس توصل." />
                 </div>
               ) : null}
