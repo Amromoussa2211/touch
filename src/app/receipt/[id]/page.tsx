@@ -5,7 +5,6 @@ import { currentUser } from "@/lib/session";
 import { formatEGP } from "@/lib/money";
 import { bookingRef } from "@/lib/receipt";
 import { getLocale } from "@/lib/locale";
-import { T } from "@/components/t";
 import { clock, longDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -126,7 +125,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
 
       <div className="mt-4 text-center">
         <Link href="/bookings" className="inline-flex h-10 items-center rounded-xl bg-[#6D3FD6] px-4 text-[12px] font-bold text-[#FAF8FF]">
-          <T ar="حجوزاتي" /> · My bookings
+          حجوزاتي · My bookings
         </Link>
       </div>
     </div>
