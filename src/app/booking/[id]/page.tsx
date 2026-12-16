@@ -5,7 +5,8 @@ import { getLocale } from "@/lib/locale";
 import { translate } from "@/lib/i18n";
 import { currentUser } from "@/lib/session";
 import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
-import { IconCard, IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
+import { IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
+import Image from "next/image";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, tzCity, clockIn, longDateIn, shortDateIn } from "@/lib/format";
 import { bookingTarget, supportConfigured, supportLink } from "@/lib/whatsapp";
@@ -22,7 +23,7 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const booking = await db.booking.findUnique({
     where: { id },
-    include: { salon: true, service: true, staff: true },
+    include: { salon: true, service: true, staff: true, payment: true },
   });
   if (!booking) notFound();
   if (booking.customerId !== user.id) redirect("/bookings");
@@ -228,14 +229,19 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
               href={booking.salon.instapayUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex h-[46px] items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-rosedeep"
+              aria-label="ادفعي بإنستا باي · Pay with InstaPay"
+              className="flex h-[52px] items-center justify-center rounded-xl bg-white px-5 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
             >
-              <IconCard size={14} /> <T ar="ادفعي بإنستا باي" />
+              {/* InstaPay's own logo, from instapay.eg, used as the button itself */}
+              <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[24px] w-auto" />
             </a>
             <div className="mt-1.5 text-center text-[12px] font-semibold leading-snug text-muted">
               <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز لسه مسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
             </div>
           </div>
+        ) : null}
+        {booking.payment ? (
+          <BtnLink href={`/receipt/${booking.id}`} tone="ghost"><T ar="الإيصال" /></BtnLink>
         ) : null}
         <BtnLink href="/bookings" tone="ghost"><T ar="حجوزاتي" /></BtnLink>
       </div>
