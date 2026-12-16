@@ -100,6 +100,7 @@ export default async function BookPage({
         currency={salon.currency}
         travelMin={salon.travelMin}
         defaultAddress={salon.type === "INDIVIDUAL" ? (user.district ?? undefined) : undefined}
+        instapayUrl={salon.instapayUrl}
         initialService={service}
         services={salon.services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price, note: s.note, popular: s.popular }))}
         slots={slots}
