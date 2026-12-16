@@ -454,6 +454,19 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
   const facebook = channel(txt("facebook"), salon.facebook, "facebook", /^[A-Za-z0-9._-]{1,60}$/);
   if (facebook.bad) errors.facebook = "اسم صفحة فيسبوك مش صحيح";
 
+  // her InstaPay link: the money moves on InstaPay, outside the app, so this is only a link
+  // she publishes. Empty clears it; anything that is not an ipn.eg link is refused.
+  const instapayRaw = txt("instapayUrl").trim();
+  const storedInstapay = (salon.instapayUrl ?? "").trim();
+  let instapayUrl: string | null = null;
+  if (instapayRaw) {
+    if (instapayRaw !== storedInstapay && !/^https?:\/\/(www\.)?ipn\.eg\/\S+$/i.test(instapayRaw)) {
+      errors.instapayUrl = "لينك إنستا باي لازم يبدأ بـ https://ipn.eg/";
+    } else {
+      instapayUrl = instapayRaw;
+    }
+  }
+
   // a free stylist's page is the only one that draws a description and specialties,
   // so those two are only read from her form; a salon keeps whatever it has
   const individual = salon.type === "INDIVIDUAL";
@@ -495,6 +508,7 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
       tiktok: tiktok.value,
       xHandle: xHandle.value,
       facebook: facebook.value,
+      instapayUrl,
       lat: Number.isFinite(Number(v.lat)) && v.lat ? Number(v.lat) : salon.lat,
       lng: Number.isFinite(Number(v.lng)) && v.lng ? Number(v.lng) : salon.lng,
       ...(individual
