@@ -5,26 +5,35 @@ import { placeOrder } from "@/lib/shop-actions";
 import { type ShopState } from "@/lib/shop";
 import { Price } from "@/components/l10n";
 import { T } from "@/components/t";
+import Image from "next/image";
 
 export function CheckoutForm({
   items,
   subtotal,
   deliveryFee,
   district,
+  phone,
+  instapayUrl,
 }: {
   items: { id: string; name: string; qty: number; price: number }[];
   subtotal: number;
   deliveryFee: number;
   district: string;
+  /** her own number, editable: the courier calls whoever she writes here */
+  phone: string;
+  /** the shop's InstaPay link, from the one setting in config */
+  instapayUrl: string;
 }) {
   const [state, action, pending] = useActionState<ShopState, FormData>(placeOrder, {});
   const [how, setHow] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
+  const [pay, setPay] = useState<"COD" | "INSTAPAY">("COD");
   const e = state.errors ?? {};
   const fee = how === "DELIVERY" ? deliveryFee : 0;
 
   return (
     <form action={action} className="px-[22px]">
       <input type="hidden" name="fulfillment" value={how} />
+      <input type="hidden" name="payment" value={pay} />
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         {(["DELIVERY", "PICKUP"] as const).map((k) => (
@@ -58,6 +67,20 @@ export function CheckoutForm({
       )}
 
       <label className="mt-3 block">
+        <span className="text-[13px] font-bold text-ink"><T ar="رقم الموبايل للتوصيل" /></span>
+        <input
+          name="phone"
+          type="tel"
+          dir="ltr"
+          inputMode="tel"
+          defaultValue={phone}
+          placeholder="01xxxxxxxxx"
+          className="num mt-1 h-[44px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold text-ink outline-none placeholder:text-muted focus:border-rose"
+        />
+        {e.phone ? <span className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">{e.phone}</span> : null}
+      </label>
+
+      <label className="mt-3 block">
         <span className="text-[13px] font-bold text-ink"><T ar="ملاحظة للطلب (اختياري)" /></span>
         <input
           name="note"
@@ -66,6 +89,46 @@ export function CheckoutForm({
         />
       </label>
       <input type="hidden" name="addressNote" value="" />
+
+      <div className="mt-4 rounded-2xl bg-card p-3 shadow-soft">
+        <h3 className="text-[13px] font-bold text-ink"><T ar="طريقة الدفع" /></h3>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setPay("COD")}
+            className={`rounded-2xl border px-3 py-2.5 text-center ${pay === "COD" ? "border-rose bg-rosesoft" : "border-line bg-card"}`}
+          >
+            <span className="block text-[13px] font-extrabold text-ink"><T ar="كاش عند الاستلام" /></span>
+            <span className="mt-0.5 block text-[12px] font-semibold text-muted"><T ar="تدفعي للساعي وقت التسليم" /></span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPay("INSTAPAY")}
+            className={`rounded-2xl border px-3 py-2.5 text-center ${pay === "INSTAPAY" ? "border-rose bg-rosesoft" : "border-line bg-card"}`}
+          >
+            <span className="block text-[13px] font-extrabold text-ink"><T ar="إنستا باي" /></span>
+            <span className="mt-0.5 block text-[12px] font-semibold text-muted"><T ar="تحويل قبل الشحن" /></span>
+          </button>
+        </div>
+
+        {pay === "INSTAPAY" ? (
+          <div className="mt-2 rounded-xl bg-blush p-2.5">
+            <a
+              href={instapayUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="ادفعي بإنستا باي · Pay with InstaPay"
+              className="flex h-[46px] items-center justify-center rounded-lg bg-white px-4 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
+            >
+              {/* InstaPay's own logo, from instapay.eg, used as the button itself */}
+              <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[22px] w-auto" />
+            </a>
+            <div className="mt-1.5 text-center text-[12px] font-semibold leading-snug text-muted">
+              <T ar="التحويل بيتم على إنستا باي بره التطبيق، في تاب جديد. مفيش حاجة بتتأكد أوتوماتيك." />
+            </div>
+          </div>
+        ) : null}
+      </div>
 
       <div className="mt-4 rounded-2xl bg-card p-3 shadow-soft">
         {items.map((i) => (
@@ -85,7 +148,11 @@ export function CheckoutForm({
       </div>
 
       <p className="mt-3 rounded-2xl bg-blush p-3 text-[13px] font-semibold text-ink2">
-        <T ar="الدفع كاش عند الاستلام. Touch مش بتقبض منك أونلاين ومفيش أي خصم من الكارت." />
+        {pay === "INSTAPAY" ? (
+          <T ar="بعد التحويل، الطلب بيفضل «مستني الدفع» لحد ما نتأكد إن الفلوس وصلت — مش بيتأكد لوحده. أول ما نتأكد هنشحنه ونبلغك." />
+        ) : (
+          <T ar="الدفع كاش عند الاستلام. Touch مش بتقبض منك أونلاين ومفيش أي خصم من الكارت." />
+        )}
       </p>
 
       {e.cart ? <p className="mt-2 rounded-xl bg-dangersoft px-3 py-2 text-[13px] font-bold text-danger">{e.cart}</p> : null}
@@ -95,7 +162,13 @@ export function CheckoutForm({
         disabled={pending}
         className="grad-rose mt-4 flex h-[52px] w-full items-center justify-center rounded-2xl font-kufi text-[14.5px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]"
       >
-        {pending ? <T ar="بنسجل الطلب…" /> : <T ar="أكدي الطلب — كاش عند الاستلام" />}
+        {pending ? (
+          <T ar="بنسجل الطلب…" />
+        ) : pay === "INSTAPAY" ? (
+          <T ar="أكدي الطلب — هحوّل على إنستا باي" />
+        ) : (
+          <T ar="أكدي الطلب — كاش عند الاستلام" />
+        )}
       </button>
     </form>
   );

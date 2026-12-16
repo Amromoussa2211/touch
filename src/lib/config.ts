@@ -36,6 +36,11 @@ export const CONFIG = {
   demoOtpBanner: process.env.DEMO_OTP_BANNER !== "0",
   /** where uploaded photos are written (local disk; swap for blob storage in production) */
   uploadDir: process.env.UPLOAD_DIR ?? "public/uploads",
+  /**
+   * The shop's InstaPay link. One setting, so it changes in one place: here, or by setting
+   * SHOP_INSTAPAY_URL in the deploy. The checkout never hardcodes it.
+   */
+  shopInstapayUrl: (process.env.SHOP_INSTAPAY_URL ?? "").trim() || "https://ipn.eg/S/amr_kaza/instapay/2eTug2",
 };
 
   /** cash payments carry no commission unless this is turned on */

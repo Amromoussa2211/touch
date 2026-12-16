@@ -60,7 +60,7 @@ export default async function Cart() {
               <span><T ar="التوصيل (لو اخترتي توصيل)" /></span>
               <span className="font-bold text-ink"><Price p={DELIVERY_FEE} /></span>
             </div>
-            <p className="mt-2 text-[13px] font-semibold text-muted"><T ar="الدفع كاش عند الاستلام — Touch مش بتقبض منك أونلاين." /></p>
+            <p className="mt-2 text-[13px] font-semibold text-muted"><T ar="الدفع كاش عند الاستلام أو تحويل إنستا باي — بتختاري في آخر خطوة." /></p>
           </div>
 
           <div className="mx-[22px] mt-4">

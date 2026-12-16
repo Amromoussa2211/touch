@@ -30,7 +30,11 @@ export type NotificationKind =
   // platform admin
   | "STYLIST_APPLICATION"
   | "SALON_REQUEST"
-  | "COMMISSION_EARNED";
+  | "COMMISSION_EARNED"
+  // shop orders, to the customer
+  | "ORDER_PAID"
+  | "ORDER_SHIPPED"
+  | "ORDER_DELIVERED";
 
 export type NotificationIcon =
   | "calendar"
@@ -235,6 +239,36 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `${d.salonEn || salon} recorded a card payment — commission ${money(Number(d.amount ?? 0)).en}.`,
         href: "/admin/commissions",
         icon: "cash",
+      };
+
+    case "ORDER_PAID":
+      return {
+        title: "تحويلك وصل — طلبك اتأكد",
+        titleEn: "Your transfer arrived — order confirmed",
+        body: `طلب ${d.number ?? ""} (${money(Number(d.amount ?? 0)).ar}) اتأكد دفعه، وهنشحنه على ${d.address || "العنوان اللي كتبتيه"}.`,
+        bodyEn: `Order ${d.number ?? ""} (${money(Number(d.amount ?? 0)).en}) is marked paid, and it ships to ${d.addressEn || d.address || "your address"}.`,
+        href: "/orders",
+        icon: "check",
+      };
+
+    case "ORDER_SHIPPED":
+      return {
+        title: "طلبك في الطريق",
+        titleEn: "Your order is on its way",
+        body: `طلب ${d.number ?? ""} اتشحن على ${d.address || "عنوانك"}.`,
+        bodyEn: `Order ${d.number ?? ""} shipped to ${d.addressEn || d.address || "your address"}.`,
+        href: "/orders",
+        icon: "store",
+      };
+
+    case "ORDER_DELIVERED":
+      return {
+        title: "طلبك وصل",
+        titleEn: "Your order arrived",
+        body: `طلب ${d.number ?? ""} اتسلّم. شكراً ليكي 🤍`,
+        bodyEn: `Order ${d.number ?? ""} was delivered. Thank you 🤍`,
+        href: "/orders",
+        icon: "check",
       };
   }
 }

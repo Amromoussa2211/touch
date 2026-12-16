@@ -4,8 +4,8 @@ import { T } from "@/components/t";
 import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Price, ShortDate } from "@/components/l10n";
-import { ORDER_STATUSES, ORDER_STATUS_LABEL } from "@/lib/shop";
-import { OrderStatusSelect } from "@/components/order-status";
+import { ORDER_STATUSES, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
+import { OrderStatusActions } from "@/components/order-status";
 import { prettyPhone } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -63,10 +63,11 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
                   <ShortDate at={o.createdAt} /> · {o.customer.name} · <span dir="ltr" className="num">{prettyPhone(o.phone)}</span>
                 </div>
                 <div className="mt-0.5 text-[13px] font-semibold text-white/45">
-                  {o.salon?.name ?? <T ar="منتج المنصة" />}
+                  {o.salon?.name ?? <T ar="منتج المنصة" />} · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}
+                  {o.paymentMethod === "INSTAPAY" && !o.paidAt ? <span className="text-amber-300"> · <T ar="مستني تأكيد التحويل" /></span> : null}
                 </div>
               </div>
-              <OrderStatusSelect orderId={o.id} status={o.status} />
+              <OrderStatusActions orderId={o.id} status={o.status} method={o.paymentMethod} admin />
             </div>
             <div className="mt-2 space-y-0.5 rounded-xl bg-black/20 px-2 py-1.5">
               {o.items.map((it) => (

@@ -493,7 +493,18 @@ enum Fulfillment {
   PICKUP
 }
 
+/// how a shop order is paid: cash on delivery, or an InstaPay transfer the admin confirms by hand
+enum OrderPaymentMethod {
+  COD
+  INSTAPAY
+}
+
 enum OrderStatus {
+  /// an InstaPay order waiting for the transfer to be confirmed — nothing verifies it
+  AWAITING_PAYMENT
+  PAID
+  SHIPPED
+  /// a cash-on-delivery order, waiting to be prepared and shipped
   PENDING
   CONFIRMED
   READY
@@ -554,6 +565,9 @@ model Order {
   customerId    String
   salonId       String?
   status        OrderStatus   @default(PENDING)
+  paymentMethod OrderPaymentMethod @default(COD)
+  /// when the money was confirmed; null on a cash order until it is delivered
+  paidAt        DateTime?
   fulfillment   Fulfillment   @default(DELIVERY)
   subtotal      Int
   deliveryFee   Int           @default(0)

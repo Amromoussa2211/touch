@@ -6,13 +6,18 @@ import { CustomerNav, Shell } from "@/components/nav";
 import { customerPendingCount } from "@/lib/queries";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
-import { ORDER_STATUS_LABEL } from "@/lib/shop";
+import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
+import { CONFIG } from "@/lib/config";
+import Image from "next/image";
 import { getLocale } from "@/lib/locale";
 
 export const dynamic = "force-dynamic";
 
 const TONE: Record<string, string> = {
-  PENDING: "bg-warnsoft text-[#5A3A0B]",
+  AWAITING_PAYMENT: "bg-warnsoft text-[#5A3A0B]",
+  PAID: "bg-oksoft text-ok",
+  SHIPPED: "bg-blush2 text-ink2",
+  PENDING: "bg-blush2 text-ink2",
   CONFIRMED: "bg-blush2 text-ink2",
   READY: "bg-blush2 text-ink2",
   DELIVERED: "bg-oksoft text-ok",
@@ -30,6 +35,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
     include: { items: { include: { product: { select: { nameEn: true } } } }, salon: { select: { name: true, nameEn: true } } },
     orderBy: { createdAt: "desc" },
   });
+  // the order she just placed decides what the banner says: a cash order is placed,
+  // an InstaPay order is waiting for a transfer nobody has confirmed yet
+  const justNow = justPlaced ? orders.find((o) => o.number === justPlaced) : undefined;
+  const justNowInstapay = justNow?.paymentMethod === "INSTAPAY";
 
   return (
     <Shell nav={<CustomerNav pending={pending} />}>
@@ -41,13 +50,28 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
       </div>
 
       {justPlaced ? (
-        <div className="mx-[22px] mt-3 rounded-2xl bg-oksoft p-3">
-          <p className="text-[13px] font-bold text-ok">
+        <div className={`mx-[22px] mt-3 rounded-2xl p-3 ${justNowInstapay ? "bg-warnsoft" : "bg-oksoft"}`}>
+          <p className={`text-[13px] font-bold ${justNowInstapay ? "text-[#5A3A0B]" : "text-ok"}`}>
             <T ar="طلبك اتسجل — رقم" /> <span className="num">{justPlaced}</span>
           </p>
-          <p className="mt-1 text-[13px] font-semibold text-ok/90">
-            <T ar="هيتواصل معاك الصالون لتأكيد التسليم، والدفع كاش عند الاستلام." />
+          <p className={`mt-1 text-[13px] font-semibold ${justNowInstapay ? "text-[#5A3A0B]/90" : "text-ok/90"}`}>
+            {justNowInstapay ? (
+              <T ar="الطلب مستني تحويلك على إنستا باي. مش متأكد لحد ما نتأكد إن الفلوس وصلت، وبعدها بنشحنه ونبلغك." />
+            ) : (
+              <T ar="هيتواصل معاك الصالون لتأكيد التسليم، والدفع كاش عند الاستلام." />
+            )}
           </p>
+          {justNowInstapay ? (
+            <a
+              href={CONFIG.shopInstapayUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="ادفعي بإنستا باي · Pay with InstaPay"
+              className="mt-2 flex h-[42px] items-center justify-center rounded-lg bg-white px-4 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
+            >
+              <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[20px] w-auto" />
+            </a>
+          ) : null}
         </div>
       ) : null}
 
@@ -71,7 +95,24 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
               <div className="mt-1 text-[13px] font-semibold text-muted">
                 {o.fulfillment === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من الصالون" />}
                 {o.salon ? <> · {locale === "en" && o.salon.nameEn ? o.salon.nameEn : o.salon.name}</> : null}
+                <> · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}</>
               </div>
+              {o.status === "AWAITING_PAYMENT" ? (
+                <div className="mt-1 rounded-xl bg-warnsoft px-2 py-1.5 text-[13px] font-semibold text-[#5A3A0B]">
+                  <T ar="الطلب مستني تأكيد تحويل الإنستا باي — مش متأكد لحد ما الفلوس توصل." />
+                </div>
+              ) : null}
+              {o.status === "AWAITING_PAYMENT" && o.paymentMethod === "INSTAPAY" ? (
+                <a
+                  href={CONFIG.shopInstapayUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="ادفعي بإنستا باي · Pay with InstaPay"
+                  className="mt-1.5 flex h-[40px] items-center justify-center rounded-xl bg-white px-4 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
+                >
+                  <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[19px] w-auto" />
+                </a>
+              ) : null}
               <div className="mt-2 space-y-1">
                 {o.items.map((i) => (
                   <div key={i.id} className="flex items-center justify-between text-[13px] font-semibold text-ink2">
@@ -81,7 +122,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                 ))}
               </div>
               <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[13px] font-bold text-ink">
-                <span><T ar="الإجمالي (كاش)" /></span>
+                <span>
+                  <T ar="الإجمالي" />
+                  {o.paymentMethod === "COD" ? <span className="font-semibold text-muted"> · <T ar="كاش عند الاستلام" /></span> : null}
+                </span>
                 <span><Price p={o.total} /></span>
               </div>
             </div>

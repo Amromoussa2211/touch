@@ -8,8 +8,8 @@ import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Pill } from "@/components/ui";
 import { Price, ShortDate } from "@/components/l10n";
-import { ORDER_STATUS_LABEL } from "@/lib/shop";
-import { OrderStatusSelect } from "@/components/order-status";
+import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
+import { OrderStatusActions } from "@/components/order-status";
 import { prettyPhone } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -62,8 +62,11 @@ export default async function OwnerOrders() {
                   <div className="num mt-1 text-[13px] font-semibold text-muted">
                     <ShortDate at={o.createdAt} /> · {o.customer.name} · <span dir="ltr" className="num">{prettyPhone(o.phone)}</span>
                   </div>
+                  <div className="mt-0.5 text-[13px] font-semibold text-muted">
+                    {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}
+                  </div>
                 </div>
-                <OrderStatusSelect orderId={o.id} status={o.status} />
+                <OrderStatusActions orderId={o.id} status={o.status} method={o.paymentMethod} />
               </div>
 
               <div className="mt-2 space-y-0.5 rounded-xl bg-neutralsoft px-2 py-1.5">

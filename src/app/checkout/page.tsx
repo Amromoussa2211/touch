@@ -7,6 +7,7 @@ import { customerPendingCount } from "@/lib/queries";
 import { T } from "@/components/t";
 import { CheckoutForm } from "./checkout-form";
 import { DELIVERY_FEE } from "@/lib/shop";
+import { CONFIG } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,8 @@ export default async function Checkout() {
         subtotal={subtotal}
         deliveryFee={DELIVERY_FEE}
         district={user.district ?? ""}
+        phone={user.phone}
+        instapayUrl={CONFIG.shopInstapayUrl}
         items={items.map((i) => ({ id: i.id, name: i.product.name, qty: i.qty, price: i.product.price }))}
       />
       <div className="h-24" />

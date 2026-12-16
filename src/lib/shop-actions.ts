@@ -11,8 +11,17 @@ import { revalidatePath } from "./revalidate";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { currentUser } from "./session";
+import { notify } from "./notifications";
 import { egp } from "./money";
-import { DELIVERY_FEE, ORDER_STATUS_LABEL, PRODUCT_CATEGORIES, type ProductCategoryName, type ShopState } from "./shop";
+import {
+  DELIVERY_FEE,
+  MAX_QTY_PER_PRODUCT,
+  ORDER_STATUS_LABEL,
+  nextOrderStatuses,
+  PRODUCT_CATEGORIES,
+  type ProductCategoryName,
+  type ShopState,
+} from "./shop";
 
 const txt = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const int = (fd: FormData, k: string) => Number(String(fd.get(k) ?? "").replace(/[^\d-]/g, ""));
@@ -41,7 +50,9 @@ export async function addToCart(productId: string, qty = 1): Promise<{ ok: boole
 
   const cart = await myCart(user.id);
   const existing = await db.cartItem.findUnique({ where: { cartId_productId: { cartId: cart.id, productId } } });
-  const want = Math.min(product.stock, (existing?.qty ?? 0) + Math.max(1, qty));
+  // stock is the hard limit; MAX_QTY_PER_PRODUCT is the sane one a single order never passes
+  const cap = Math.min(product.stock, MAX_QTY_PER_PRODUCT);
+  const want = Math.min(cap, (existing?.qty ?? 0) + Math.max(1, qty));
   if (existing) await db.cartItem.update({ where: { id: existing.id }, data: { qty: want } });
   else await db.cartItem.create({ data: { cartId: cart.id, productId, qty: want } });
   cartPaths();
@@ -53,7 +64,7 @@ export async function setCartQty(itemId: string, qty: number) {
   if (!user) redirect("/welcome");
   const item = await db.cartItem.findUnique({ where: { id: itemId }, include: { product: true, cart: true } });
   if (!item || item.cart.userId !== user.id) return;
-  const next = Math.max(0, Math.min(item.product.stock, qty));
+  const next = Math.max(0, Math.min(item.product.stock, MAX_QTY_PER_PRODUCT, qty));
   if (next === 0) await db.cartItem.delete({ where: { id: itemId } });
   else await db.cartItem.update({ where: { id: itemId }, data: { qty: next } });
   cartPaths();
@@ -74,7 +85,7 @@ function orderNumber() {
   return `TC-${stamp}-${String(Math.floor(1000 + Math.random() * 9000))}`;
 }
 
-/** cash on delivery: the order is placed, nothing is charged here */
+/** the order is placed, nothing is charged here: cash on delivery, or an InstaPay transfer */
 export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopState> {
   const user = await me();
   if (!user) redirect("/welcome");
@@ -83,6 +94,11 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
   const address = txt(fd, "address");
   const addressNote = txt(fd, "addressNote");
   const note = txt(fd, "note");
+  // how she pays: cash on delivery, or an InstaPay transfer nobody can verify from here
+  const payment = txt(fd, "payment") === "INSTAPAY" ? "INSTAPAY" : "COD";
+  // the number the courier calls: hers by default, and editable, because a delivery
+  // often goes to someone else's door
+  const phone = txt(fd, "phone").replace(/[^\d+]/g, "").replace(/^\+/, "");
 
   const cart = await db.cart.findUnique({ where: { userId: user.id }, include: { items: { include: { product: true } } } });
   const items = cart?.items ?? [];
@@ -91,8 +107,10 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
   for (const it of items) {
     if (!it.product.isActive) errors.cart = `«${it.product.name}» بقى مش متاح، شيله من السلة.`;
     else if (it.product.stock < it.qty) errors.cart = `المتبقي من «${it.product.name}» ${it.product.stock} بس، عدّلي الكمية.`;
+    else if (it.qty > MAX_QTY_PER_PRODUCT) errors.cart = `أقصى كمية في الطلب الواحد من «${it.product.name}» ${MAX_QTY_PER_PRODUCT}.`;
   }
   if (fulfillment === "DELIVERY" && address.length < 8) errors.address = "اكتبي العنوان بالتفصيل: الشارع ورقم العمارة والدور.";
+  if (phone.length < 10 || phone.length > 15) errors.phone = "اكتبي رقم موبايل صحيح — بيتكلم عليه اللي هيوصّل الطلب.";
 
   const subtotal = items.reduce((n, i) => n + i.product.price * i.qty, 0);
   const deliveryFee = fulfillment === "DELIVERY" ? DELIVERY_FEE : 0;
@@ -106,9 +124,13 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
     const created = await tx.order.create({
       data: {
         number: orderNumber(), customerId: user.id, salonId, fulfillment,
+        // an InstaPay order is not confirmed and is not paid: it waits for the admin
+        // to see the transfer land, and only then does it move to PAID
+        status: payment === "INSTAPAY" ? "AWAITING_PAYMENT" : "PENDING",
+        paymentMethod: payment,
         subtotal, deliveryFee, total: subtotal + deliveryFee,
         address: fulfillment === "DELIVERY" ? address : null,
-        addressNote: addressNote || null, note: note || null, phone: user.phone,
+        addressNote: addressNote || null, note: note || null, phone,
         items: { create: items.map((i) => ({ productId: i.productId, name: i.product.name, price: i.product.price, qty: i.qty })) },
       },
     });
@@ -137,7 +159,23 @@ export async function setOrderStatus(orderId: string, status: string) {
   const isAdmin = user.role === "SUPER_ADMIN";
   const ownsSalon = user.role === "SALON_OWNER" && order.salon?.ownerId === user.id;
   if (!isAdmin && !ownsSalon) return;
-  await db.order.update({ where: { id: orderId }, data: { status: status as never } });
+  // only a step the ladder allows, so an order can never jump from awaiting payment to shipped
+  if (!nextOrderStatuses(order.status, order.paymentMethod).includes(status)) return;
+  // an InstaPay transfer is confirmed by the platform alone: the money reaches its own
+  // link, so the salon cannot mark its own order paid
+  if (status === "PAID" && !isAdmin) return;
+
+  await db.order.update({
+    where: { id: orderId },
+    data: { status: status as never, ...(status === "PAID" ? { paidAt: new Date() } : {}) },
+  });
+
+  // the customer hears about the steps she cannot see on her own screen
+  const data = { number: order.number, amount: order.total, address: order.address, addressEn: order.addressEn };
+  if (status === "PAID") await notify(order.customerId, "ORDER_PAID", data);
+  else if (status === "SHIPPED") await notify(order.customerId, "ORDER_SHIPPED", data);
+  else if (status === "DELIVERED") await notify(order.customerId, "ORDER_DELIVERED", data);
+
   revalidatePath("/owner/orders");
   revalidatePath("/admin/orders");
   revalidatePath("/orders");
