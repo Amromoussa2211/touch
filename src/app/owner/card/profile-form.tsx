@@ -49,6 +49,7 @@ export type OwnerSalonValues = {
   tiktok: string;
   xHandle: string;
   facebook: string;
+  instapayUrl: string;
   district: string;
   districtEn: string;
   lat: number;
@@ -266,6 +267,16 @@ export function SalonProfileForm({ values }: { values: OwnerSalonValues }) {
         </Field>
         <Field label={<T ar="فيسبوك" />} error={e.facebook}>
           <input name="facebook" defaultValue={shown.facebook} dir="ltr" placeholder="fb.com/yasmine.beauty" className={input} />
+        </Field>
+      </div>
+
+      <div className="mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="text-[13px] font-bold text-ink"><T ar="الدفع بإنستا باي" /></div>
+        <p className="mt-1 text-[13px] font-semibold leading-relaxed text-muted">
+          <T ar="لو عندك لينك دفع من إنستا باي، العميلة هتلاقي زرار «ادفعي بإنستا باي» في صفحة الحجز. الفلوس بتروحلك على إنستا باي على طول، Touch مش بتمسكها. سيبيه فاضي لو مش عايزة." />
+        </p>
+        <Field label={<T ar="لينك إنستا باي" />} error={e.instapayUrl}>
+          <input name="instapayUrl" defaultValue={shown.instapayUrl} dir="ltr" placeholder="https://ipn.eg/S/name/instapay/xxxxx" className={input} />
         </Field>
       </div>
 
