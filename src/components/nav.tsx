@@ -7,11 +7,11 @@ import { IconCalendar, IconChart, IconHeart, IconHome, IconReceipt, IconSearch, 
 
 type Tab = { href: string; label: string; icon: (p: { size?: number }) => React.ReactNode; badge?: number };
 
-function Nav({ tabs, dark }: { tabs: Tab[]; dark?: boolean }) {
+function Nav({ tabs, dark, wide }: { tabs: Tab[]; dark?: boolean; wide?: boolean }) {
   const path = usePathname();
   return (
     <nav
-      className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[74px] w-full max-w-[430px] items-start gap-1 border-t px-2 pt-2 md:max-w-[1100px] ${
+      className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[74px] w-full max-w-[430px] items-start gap-1 border-t px-2 pt-2 ${wide ? "md:max-w-[1100px]" : ""} ${
         dark ? "border-white/10 bg-[#251419] text-white/70" : "border-line bg-card text-muted"
       }`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
@@ -72,6 +72,7 @@ export function AdminNav() {
   return (
     <Nav
       dark
+      wide
       tabs={[
         { href: "/admin", label: "المنصة", icon: (p) => <IconChart {...p} /> },
         { href: "/admin/salons", label: "الصالونات", icon: (p) => <IconStore {...p} /> },
