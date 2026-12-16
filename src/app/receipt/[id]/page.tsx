@@ -106,7 +106,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
         ))}
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-[#3A2229] px-3 py-2 text-[#FAF8FF]">
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-[#6D3FD6] px-3 py-2 text-white">
         <span className="text-[10px] font-semibold text-white/90">
           الإيصال كامل على اللينك
           <em className="block text-[9px] not-italic text-white/85" dir="ltr">Full receipt</em>
