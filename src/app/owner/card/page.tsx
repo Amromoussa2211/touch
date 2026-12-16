@@ -267,6 +267,7 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
                 email: salon.email ?? "",
                 website: salon.website ?? "",
                 instagram: salon.instagram ?? "",
+                instapayUrl: salon.instapayUrl ?? "",
                 tiktok: salon.tiktok ?? "",
                 xHandle: salon.xHandle ?? "",
                 facebook: salon.facebook ?? "",

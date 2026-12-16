@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { createBooking } from "@/lib/booking-actions";
 import { formatEGP } from "@/lib/money";
-import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
+import { IconCard, IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
 import { T, useLocale } from "@/components/t";
 import { translate } from "@/lib/i18n";
 import { Price } from "@/components/l10n";
@@ -27,6 +27,7 @@ export function BookingForm({
   individual,
   travelMin,
   defaultAddress,
+  instapayUrl,
   currency = "EGP",
 }: {
   salonId: string;
@@ -41,6 +42,8 @@ export function BookingForm({
   individual?: boolean;
   travelMin?: number;
   defaultAddress?: string;
+  /** her published InstaPay link: shown only when she has one, never a dead button */
+  instapayUrl?: string | null;
   currency?: string;
 }) {
   const locale = useLocale();
@@ -237,6 +240,21 @@ export function BookingForm({
           <span className="font-semibold text-muted"><T ar="الدفع" /></span>
           <span className="font-bold">{individual ? <T ar="في البيت · كاش أو كارت" /> : <T ar="في الصالون · كاش أو كارت" />}</span>
         </div>
+        {instapayUrl ? (
+          <div className="mt-2 rounded-xl bg-blush p-2.5">
+            <a
+              href={instapayUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-[40px] items-center justify-center gap-1.5 rounded-lg bg-card text-[13px] font-bold text-rosedeep"
+            >
+              <IconCard size={13} /> <T ar="ادفعي بإنستا باي" />
+            </a>
+            <div className="mt-1.5 text-center text-[12px] font-semibold leading-snug text-muted">
+              <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
+            </div>
+          </div>
+        ) : null}
         <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
           <span className="text-[13px] font-bold"><T ar="الإجمالي" /></span>
           <b className="num text-[14px] font-extrabold text-rosedeep"><Price p={service?.price ?? 0} currency={currency as any} /></b>

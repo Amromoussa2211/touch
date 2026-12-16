@@ -5,7 +5,7 @@ import { getLocale } from "@/lib/locale";
 import { translate } from "@/lib/i18n";
 import { currentUser } from "@/lib/session";
 import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
-import { IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
+import { IconCard, IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, tzCity, clockIn, longDateIn, shortDateIn } from "@/lib/format";
 import { bookingTarget, supportConfigured, supportLink } from "@/lib/whatsapp";
@@ -222,6 +222,21 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
             ) : null}
           </div>
         )}
+        {booking.salon.instapayUrl ? (
+          <div className="rounded-2xl bg-card p-3 shadow-soft">
+            <a
+              href={booking.salon.instapayUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-[46px] items-center justify-center gap-1.5 rounded-xl bg-blush text-[13px] font-bold text-rosedeep"
+            >
+              <IconCard size={14} /> <T ar="ادفعي بإنستا باي" />
+            </a>
+            <div className="mt-1.5 text-center text-[12px] font-semibold leading-snug text-muted">
+              <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز لسه مسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
+            </div>
+          </div>
+        ) : null}
         <BtnLink href="/bookings" tone="ghost"><T ar="حجوزاتي" /></BtnLink>
       </div>
     </div>

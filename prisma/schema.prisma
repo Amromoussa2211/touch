@@ -200,6 +200,8 @@ model Salon {
   email            String?
   website          String?
   instagram        String?
+  /// her InstaPay payment link (ipn.eg): the customer pays her there, outside the app
+  instapayUrl      String?
   tiktok           String?
   xHandle          String?
   facebook         String?
