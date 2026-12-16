@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { createBooking } from "@/lib/booking-actions";
 import { formatEGP } from "@/lib/money";
-import { IconCard, IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
+import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
+import Image from "next/image";
 import { T, useLocale } from "@/components/t";
 import { translate } from "@/lib/i18n";
 import { Price } from "@/components/l10n";
@@ -246,12 +247,18 @@ export function BookingForm({
               href={instapayUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex h-[40px] items-center justify-center gap-1.5 rounded-lg bg-card text-[13px] font-bold text-rosedeep"
+              aria-label="ادفعي بإنستا باي · Pay with InstaPay"
+              className="flex h-[46px] items-center justify-center rounded-lg bg-white px-4 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
             >
-              <IconCard size={13} /> <T ar="ادفعي بإنستا باي" />
+              {/* InstaPay's own logo, from instapay.eg, used as the button itself */}
+              <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[22px] w-auto" />
             </a>
             <div className="mt-1.5 text-center text-[12px] font-semibold leading-snug text-muted">
-              <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
+              {individual ? (
+                <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في البيت» لحد ما الكوافيرة تأكد إن الفلوس وصلتها." />
+              ) : (
+                <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
+              )}
             </div>
           </div>
         ) : null}
