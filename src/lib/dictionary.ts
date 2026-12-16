@@ -1000,4 +1000,13 @@ export const EN: Record<string, string> = {
   "جيرماسويا": "Germasogeia",
   "سترافولوس": "Strovolos",
   "لاكاثيا": "Lakatamia",
+  "الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها.":
+    "Payment happens on InstaPay, outside the app. The booking stays recorded as paid at the salon until the salon confirms the money arrived.",
+  "الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في البيت» لحد ما الكوافيرة تأكد إن الفلوس وصلتها.":
+    "Payment happens on InstaPay, outside the app. The booking stays recorded as paid at home until the stylist confirms the money arrived.",
+  "لو عندك لينك دفع من إنستا باي، العميلة هتلاقي زرار «ادفعي بإنستا باي» في صفحة الحجز. الفلوس بتروحلك على إنستا باي على طول، Touch مش بتمسكها. سيبيه فاضي لو مش عايزة.":
+    "If you have an InstaPay payment link, the customer sees a Pay with InstaPay button on the booking screen. The money goes straight to you on InstaPay, Touch never holds it. Leave it empty if you do not want one.",
+  "لينك إنستا باي": "InstaPay link",
+  "الدفع بإنستا باي": "InstaPay payment",
+  "لينك إنستا باي لازم يبدأ بـ https://ipn.eg/": "The InstaPay link has to start with https://ipn.eg/",
 };

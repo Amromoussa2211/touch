@@ -347,7 +347,9 @@ function channel(raw: string, stored: string | null, platform: Platform, pattern
 }
 
 /** a cover is one of the stock photos the admin form offers, or a file this app stored */
-const STOCK_COVER = /^\/photos\/[a-z0-9_-]+\.jpg$/;
+// the stock set, and the team portraits under /photos/team/ that the seeded stylist
+// pages use as their cover: both are photos this app ships, so a save must not refuse them
+const STOCK_COVER = /^\/photos\/(?:[a-z0-9_-]+\/)?[a-z0-9_-]+\.jpg$/;
 
 /**
  * A photo this app stored: a file under /uploads, or an object in the Supabase bucket.

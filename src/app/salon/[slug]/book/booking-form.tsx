@@ -254,7 +254,11 @@ export function BookingForm({
               <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[22px] w-auto" />
             </a>
             <div className="mt-1.5 text-center text-[12px] font-semibold leading-snug text-muted">
-              <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
+              {individual ? (
+                <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في البيت» لحد ما الكوافيرة تأكد إن الفلوس وصلتها." />
+              ) : (
+                <T ar="الدفع بيتم على إنستا باي بره التطبيق. الحجز بيتسجل «الدفع في الصالون» لحد ما الصالون تأكد إن الفلوس وصلتها." />
+              )}
             </div>
           </div>
         ) : null}
