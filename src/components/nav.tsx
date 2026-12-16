@@ -11,7 +11,7 @@ function Nav({ tabs, dark }: { tabs: Tab[]; dark?: boolean }) {
   const path = usePathname();
   return (
     <nav
-      className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[74px] w-full max-w-[430px] items-start gap-1 border-t px-2 pt-2 ${
+      className={`fixed inset-x-0 bottom-0 z-40 mx-auto flex h-[74px] w-full max-w-[430px] items-start gap-1 border-t px-2 pt-2 md:max-w-[1100px] ${
         dark ? "border-white/10 bg-[#251419] text-white/70" : "border-line bg-card text-muted"
       }`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}

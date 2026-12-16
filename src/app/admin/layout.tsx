@@ -14,7 +14,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (user.role !== "SUPER_ADMIN") redirect(user.role === "SALON_OWNER" ? "/owner" : "/");
   const [unread, pushOn] = await Promise.all([unreadCount(user.id), hasPushSubscription(user.id)]);
   return (
-    <div className="dark-bg mx-auto min-h-dvh w-full max-w-[430px] pb-[92px] text-white">
+    <div className="dark-bg mx-auto min-h-dvh w-full max-w-[430px] pb-[92px] text-white md:max-w-[1100px] md:px-6">
       {/* a clear way out of the admin account: Amr switches to a customer to test */}
       <div className="flex items-center justify-between px-[22px] pt-3">
         <span className="text-[13px] font-bold text-white/40">

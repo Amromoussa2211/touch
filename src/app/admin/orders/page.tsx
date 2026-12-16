@@ -28,21 +28,21 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
 
   return (
     <div className="pb-4">
-      <div className="px-[22px] pt-5">
+      <div className="px-[22px] pt-5 md:px-0">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="طلبات المتجر" /></h1>
         <div className="num mt-1 text-[13px] font-semibold text-white/45">
           {orders.length} <T ar="طلب معروض ·" /> <Price p={total} /> <T ar="إجمالي" />
         </div>
       </div>
 
-      <div className="mt-3 flex gap-1.5 px-[22px]">
+      <div className="mt-3 flex gap-1.5 px-[22px] md:px-0">
         <Link href="/admin/products" className="rounded-full bg-white/[.07] px-3 py-1.5 text-[13px] font-bold text-white/60">
           <T ar="المنتجات" />
         </Link>
         <span className="rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-bold text-white"><T ar="الطلبات" /></span>
       </div>
 
-      <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
+      <div className="mt-2 flex flex-wrap gap-1.5 px-[22px] pb-1 md:px-0">
         <Link href="/admin/orders" className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-bold ${!status ? "bg-white/15 text-white" : "bg-white/[.06] text-white/50"}`}>
           <T ar="الكل" /> <span className="num">{counts.reduce((a, c) => a + c._count._all, 0)}</span>
         </Link>
@@ -53,7 +53,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <div className="mt-2 space-y-1.5 px-[22px]">
+      <div className="mt-2 grid grid-cols-1 gap-1.5 px-[22px] md:grid-cols-2 md:items-start md:gap-2 md:px-0">
         {orders.map((o) => (
           <div key={o.id} className="rounded-2xl bg-white/[.07] p-3">
             <div className="flex items-start justify-between gap-2">
