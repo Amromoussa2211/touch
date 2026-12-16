@@ -1,5 +1,8 @@
 /** Arabic source text → English. Keys are the exact strings used in the UI. */
 export const EN: Record<string, string> = {
+  "الدفع كاش عند الاستلام، أو تحويل إنستا باي وقت إتمام الطلب.": "Pay cash on delivery, or transfer on InstaPay at checkout.",
+  "منتجات من صالونات وسبا وكوافيرات Touch — الدفع كاش عند الاستلام أو تحويل إنستا باي.": "Products from Touch salons, spas and stylists — pay cash on delivery or transfer on InstaPay.",
+  "منتجات من Touch — الدفع كاش عند الاستلام أو تحويل إنستا باي.": "Products from Touch — pay cash on delivery or transfer on InstaPay.",
   "الطلب مستني تحويلك على إنستا باي. مش متأكد لحد ما نتأكد إن الفلوس وصلت، وبعدها بنشحنه ونبلغك.": "Your order is waiting for your InstaPay transfer. It is not confirmed until we see the money arrive, then we ship it and tell you.",
   "رقم الموبايل للتوصيل": "Delivery mobile number",
   "طريقة الدفع": "How you pay",

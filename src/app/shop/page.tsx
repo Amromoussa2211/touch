@@ -65,9 +65,9 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
         </h1>
         <p className="mt-1 text-[13px] font-semibold text-muted">
           {seller || view === "salons" ? (
-            <T ar="منتجات من صالونات وسبا وكوافيرات Touch — الدفع كاش عند الاستلام." />
+            <T ar="منتجات من صالونات وسبا وكوافيرات Touch — الدفع كاش عند الاستلام أو تحويل إنستا باي." />
           ) : (
-            <T ar="منتجات من Touch — الدفع كاش عند الاستلام." />
+            <T ar="منتجات من Touch — الدفع كاش عند الاستلام أو تحويل إنستا باي." />
           )}
         </p>
       </div>

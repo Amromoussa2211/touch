@@ -64,11 +64,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <div className="mt-4 rounded-2xl bg-card p-3 shadow-soft">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-ink2">
             <span className="text-[15px]">💵</span>
-            {p.salon?.type === "INDIVIDUAL" ? (
-              <T ar="الدفع كاش عند الاستلام أو عند الاستلام من الكوافيرة." />
-            ) : (
-              <T ar="الدفع كاش عند الاستلام أو عند الاستلام من الصالون." />
-            )}
+            <T ar="الدفع كاش عند الاستلام، أو تحويل إنستا باي وقت إتمام الطلب." />
           </div>
         </div>
 

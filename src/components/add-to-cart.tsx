@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { addToCart } from "@/lib/shop-actions";
+import { MAX_QTY_PER_PRODUCT } from "@/lib/shop";
 import { T, useLocale } from "./t";
 
 /** the product page's one action: put it in the cart, or say honestly why not */
@@ -11,6 +12,8 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
   const [pending, start] = useTransition();
   const locale = useLocale();
   const soldOut = stock <= 0;
+  // the stepper stops at the lower of what is left and the per-order maximum
+  const cap = Math.min(stock, MAX_QTY_PER_PRODUCT);
 
   const add = () =>
     start(async () => {
@@ -40,7 +43,7 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
               <button
                 type="button"
                 aria-label={locale === "en" ? "more" : "أكتر"}
-                onClick={() => setQty((q) => Math.min(stock, q + 1))}
+                onClick={() => setQty((q) => Math.min(cap, q + 1))}
                 className="tap44 h-[34px] w-[34px] rounded-xl bg-blush2 text-[16px] font-bold text-ink"
               >
                 +
@@ -57,6 +60,7 @@ export function AddToCart({ productId, stock }: { productId: string; stock: numb
           </div>
           <p className="num mt-2 text-[13px] font-semibold text-muted">
             <T ar="متاح" /> {stock} <T ar="قطعة" />
+            {stock > MAX_QTY_PER_PRODUCT ? <> · <T ar="أقصى كمية" /> {MAX_QTY_PER_PRODUCT}</> : null}
           </p>
         </>
       )}
