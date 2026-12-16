@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { currentUser } from "@/lib/session";
+import { formatEGP } from "@/lib/money";
+import { bookingRef } from "@/lib/receipt";
+import { getLocale } from "@/lib/locale";
+import { T } from "@/components/t";
+import { clock, longDate } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * The receipt for one booking, in Arabic with the English under every line.
+ *
+ * It is a record, not a claim: it only exists once a payment is recorded, it says who
+ * paid what, and it never says more than the salon actually recorded. Only the customer
+ * who booked it, the salon it belongs to and the platform admin can open it.
+ */
+export default async function Receipt({ params }: { params: Promise<{ id: string }> }) {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+  const { id } = await params;
+  const locale = await getLocale();
+
+  const booking = await db.booking.findUnique({
+    where: { id },
+    include: {
+      salon: { select: { id: true, name: true, nameEn: true, ownerId: true, currency: true, timezone: true } },
+      service: { select: { name: true, nameEn: true } },
+      staff: { select: { name: true, nameEn: true } },
+      customer: { select: { id: true, name: true } },
+      payment: true,
+    },
+  });
+  if (!booking) notFound();
+
+  const isCustomer = booking.customerId === user.id;
+  const isSalon = !!booking.salon.ownerId && booking.salon.ownerId === user.id;
+  if (!isCustomer && !isSalon && user.role !== "SUPER_ADMIN") notFound();
+
+  const en = locale === "en";
+  const salonName = en && booking.salon.nameEn ? booking.salon.nameEn : booking.salon.name;
+  const serviceName = en && booking.service.nameEn ? booking.service.nameEn : booking.service.name;
+  const staffName = booking.staff ? (en && booking.staff.nameEn ? booking.staff.nameEn : booking.staff.name) : null;
+  const paid = booking.payment;
+  const method = paid?.method === "CARD" ? "CARD" : "CASH";
+  const ref = bookingRef(booking.id);
+
+  return (
+    <div className="mx-auto min-h-dvh w-full max-w-[430px] bg-[#FFF9E9] px-[18px] pb-10 pt-4 text-[#3A1820]">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#8C1226] text-[15px] font-extrabold text-[#FFF9E9]">T</span>
+          <span className="text-[17px] font-extrabold">Touch</span>
+          <span className="text-[11px] font-bold text-[#8C1226]/85">لمسة</span>
+        </div>
+        <span className="rounded-full bg-[#F4EAD8] px-2.5 py-1 text-[10px] font-bold text-[#6B5158]">إيصال دفع · Payment receipt</span>
+      </div>
+
+      <div className="mt-3 rounded-[18px] border border-[#F4EAD8] bg-white px-4 py-5 text-center shadow-[0_10px_26px_-14px_rgba(58,24,32,.35)]">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#12864A] text-white shadow-[0_10px_18px_-8px_rgba(18,134,74,.55)]">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4.5 12.5l5 5 10-11" />
+          </svg>
+        </span>
+        <div className="mt-2 text-[18px] font-extrabold">شكرًا لاستخدامك</div>
+        <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">Thank you for choosing Touch</div>
+        {paid ? (
+          <>
+            <div className="mt-3 flex items-baseline justify-center gap-1.5 text-[#8C1226]">
+              <b className="num text-[34px] font-extrabold leading-none">{formatEGP(paid.amount).replace(/\s*ج\.م/, "")}</b>
+              <span className="text-[13px] font-extrabold">ج.م <i className="not-italic text-[10px] font-semibold text-[#8A6B72]">EGP</i></span>
+            </div>
+            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#E7F5EC] px-2.5 py-1 text-[11px] font-bold text-[#0F6B3B]">
+              <i className="inline-block h-1.5 w-1.5 rounded-full bg-[#12864A]" />
+              اتدفع في الصالون · Paid at the salon
+            </div>
+          </>
+        ) : (
+          <div className="mt-3 text-[13px] font-bold text-[#8C1226]">لسه مفيش دفعة متسجلة على الحجز ده · No payment recorded yet</div>
+        )}
+      </div>
+
+      <div className="mt-3 rounded-[16px] border border-[#F4EAD8] bg-white px-3.5 py-1 shadow-[0_6px_18px_-14px_rgba(58,24,32,.3)]">
+        {[
+          { k: "الصالون", ke: "Salon", v: salonName },
+          { k: "الخدمة", ke: "Service", v: serviceName },
+          ...(staffName ? [{ k: "الكوافيرة", ke: "Stylist", v: staffName }] : []),
+          { k: "التاريخ", ke: "Date", v: longDate(booking.startsAt, booking.salon.timezone) },
+          { k: "الميعاد", ke: "Time", v: `${clock(booking.startsAt, booking.salon.timezone)} · ${booking.durationMin} دقيقة` },
+          { k: "طريقة الدفع", ke: "Payment", v: method === "CARD" ? "كارت على ماكينة الصالون" : "كاش في الصالون" },
+          { k: "العميلة", ke: "Customer", v: booking.customer.name },
+          { k: "رقم الحجز", ke: "Booking ref", v: ref },
+        ].map((row) => (
+          <div key={row.ke} className="flex items-center justify-between gap-3 border-b border-dashed border-[#EFE2CC] py-2 last:border-b-0">
+            <span className="whitespace-nowrap text-[11px] font-semibold text-[#6B5158]">
+              {row.k}
+              <em className="mt-0.5 block text-[9px] not-italic text-[#8A6B72]" dir="ltr">{row.ke}</em>
+            </span>
+            <span className="text-right text-[12px] font-bold text-[#3A1820]">
+              {row.v}
+              {row.ke === "Payment" ? <em className="mt-0.5 block text-[9px] font-semibold not-italic text-[#8A6B72]" dir="ltr">{method === "CARD" ? "Card at the salon" : "Cash at the salon"}</em> : null}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-[#3A1820] px-3 py-2 text-[#FFF9E9]">
+        <span className="text-[10px] font-semibold text-[#FFF9E9]/80">
+          الإيصال كامل على اللينك
+          <em className="block text-[9px] not-italic text-[#FFF9E9]/55" dir="ltr">Full receipt</em>
+        </span>
+        <span className="mono text-[10px] font-extrabold text-[#F5DB77]" dir="ltr">/r/{booking.id.slice(-6).toLowerCase()}</span>
+      </div>
+
+      <p className="mt-3 rounded-[14px] bg-[#F4EAD8] px-3 py-2 text-center text-[10px] font-semibold leading-relaxed text-[#6B5158]">
+        الإيصال ده بيوصل على واتساب بعد ما الصالون تسجّل الدفع.
+        <em className="mt-0.5 block text-[9px] not-italic text-[#8A6B72]" dir="ltr">Sent on WhatsApp once the salon records the payment.</em>
+      </p>
+
+      <p className="mt-4 text-center text-[9px] font-semibold leading-relaxed text-[#8A6B72]">
+        Touch · لمسة — الحجز والدفع في المكان، من غير رسوم على العميلة
+        <em className="mt-0.5 block text-[9px] not-italic text-[#A0858B]" dir="ltr">Book and pay at the salon, no fees for the customer</em>
+      </p>
+
+      <div className="mt-4 text-center">
+        <Link href="/bookings" className="inline-flex h-10 items-center rounded-xl bg-[#8C1226] px-4 text-[12px] font-bold text-[#FFF9E9]">
+          <T ar="حجوزاتي" /> · My bookings
+        </Link>
+      </div>
+    </div>
+  );
+}
