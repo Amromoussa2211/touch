@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { salonPageData } from "@/lib/queries";
+import { hiddenImageUrls, salonPageData } from "@/lib/queries";
 import { BtnLink, Rate, Pill } from "@/components/ui";
 import { contactIntl, supportLink, telHrefFor, waLinkFor } from "@/lib/whatsapp";
 import { MapView } from "@/components/map-view";
@@ -35,6 +35,8 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   // the whole screen in two round-trips: the reader and the salon first, then
   // everything keyed on the salon, instead of seven waits in a row
   const { user, salon, saved, loyalty, next, products: salonProducts } = await salonPageData(slug, session.userId);
+  const hidden = await hiddenImageUrls([salon.coverPhoto, ...salon.photos]);
+  const coverPhoto = salon.coverPhoto && !hidden.has(salon.coverPhoto) ? salon.coverPhoto : null;
   const pending = user ? await customerPendingCount(user.id) : 0;
   if (!user) redirect("/welcome");
 
@@ -62,11 +64,11 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         </Link>
       </div>
       <div className="relative h-[186px] overflow-hidden">
-        {salon.coverPhoto ? (
+        {coverPhoto ? (
           <>
             <PhotoHero
-              src={salon.coverPhoto}
-              photos={[salon.coverPhoto, ...salon.photos.filter((x) => x !== salon.coverPhoto)]}
+              src={coverPhoto}
+              photos={[coverPhoto, ...salon.photos.filter((x) => x !== salon.coverPhoto && !hidden.has(x))]}
               className="h-[186px]"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />

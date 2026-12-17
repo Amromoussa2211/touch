@@ -41,7 +41,22 @@ export default async function AdminHome() {
           <span className="h-1.5 w-1.5 rounded-full bg-warnsoft" /> <T ar="وضع تجريبي" /> </span>
       </div>
 
-      <div className="mt-3 flex gap-2 px-[22px]">
+      <div className="mt-3 flex flex-wrap gap-1.5 px-[22px]">
+        <Link href="/admin/bookings" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
+          <T ar="كل الحجوزات" />
+        </Link>
+        <Link href="/admin/moderation" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
+          <T ar="الإشراف" />
+        </Link>
+        <Link href="/admin/audit" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
+          <T ar="السجل" />
+        </Link>
+        <Link href="/admin/errors" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
+          <T ar="الأخطاء" />
+        </Link>
+      </div>
+
+      <div className="mt-2 flex gap-2 px-[22px]">
         <Link href="/admin/products" className="flex flex-1 items-center gap-2 rounded-2xl bg-white/[.07] p-3">
           <span className="flex tap44 h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-white"><IconStore size={16} /></span>
           <div className="min-w-0 flex-1">

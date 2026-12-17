@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { CustomerNav, Shell } from "@/components/nav";
-import { customerPendingCount } from "@/lib/queries";
+import { customerPendingCount, hiddenImageUrls } from "@/lib/queries";
 import { T, } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { type ProductCategoryName } from "@/lib/shop";
@@ -38,6 +38,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
   // wigs stay available but never lead the shop
   const products = [...rows].sort((a, b) => Number(a.category === "WIGS") - Number(b.category === "WIGS"));
 
+  const hidden = await hiddenImageUrls(products.map((p) => p.image));
   const label = (p: (typeof products)[number]) => (locale === "en" && p.nameEn ? p.nameEn : p.name);
   const catAr = (c: ProductCategoryName) => CATEGORY_LABEL[c].ar;
   const catLabel = (c: ProductCategoryName) => (locale === "en" ? CATEGORY_LABEL[c].en : CATEGORY_LABEL[c].ar);
@@ -117,7 +118,13 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
             <Link key={p.id} href={`/shop/${p.id}${seller ? `?salon=${salon}` : ""}`} className="overflow-hidden rounded-2xl bg-card shadow-soft">
               <div className="relative">
                 <div className="relative h-[132px] w-full">
-                  <Photo src={p.image} fill sizes="(max-width: 430px) 45vw, 200px" className="object-cover" />
+                  {hidden.has(p.image) ? (
+                    <div className="grid h-full w-full place-items-center bg-line/40 text-[11px] font-bold text-muted">
+                      <T ar="الصورة اتشالت للمراجعة" />
+                    </div>
+                  ) : (
+                    <Photo src={p.image} fill sizes="(max-width: 430px) 45vw, 200px" className="object-cover" />
+                  )}
                 </div>
                 {p.stock <= 0 ? (
                   <div className="absolute inset-0 flex items-center justify-center bg-[rgba(20,10,30,.55)]">

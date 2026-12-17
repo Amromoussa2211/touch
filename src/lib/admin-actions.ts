@@ -8,6 +8,7 @@ import { notifySalonOwner } from "./notifications";
 import { egp } from "./money";
 import { periodLabel, writeLedger } from "./money-ledger";
 import { utcFromZoned } from "./format";
+import { audit } from "./audit";
 import { nextMonthStartIn } from "./format";
 
 async function requireAdmin() {
@@ -18,7 +19,7 @@ async function requireAdmin() {
 
 /** ops: the salon paid its monthly subscription outside the app (wallet / card / cash) */
 export async function markInvoicePaid(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = String(formData.get("id"));
   const method = String(formData.get("method") ?? "فودافون كاش");
   const inv = await db.invoice.findUnique({ where: { id } });
@@ -48,6 +49,7 @@ export async function markInvoicePaid(formData: FormData) {
 
   // the salon is told its subscription is settled; the admin did this herself
   await notifySalonOwner(inv.salonId, "INVOICE_PAID", { period: inv.period, amount: inv.amount });
+  await audit({ action: "INVOICE_PAID", targetType: "Invoice", targetId: inv.id, detail: `${inv.number} · ${inv.amount / 100} EGP · ${method}`, actor: admin });
 
   revalidatePath("/admin");
   revalidatePath("/admin/invoices");
@@ -89,6 +91,7 @@ export async function recordSalonTransfer(formData: FormData) {
   });
 
   await notifySalonOwner(salonId, "TRANSFER_RECORDED", { amount, period: periodLabel(period), method, reference });
+  await audit({ action: "TRANSFER_RECORDED", targetType: "Salon", targetId: salonId, detail: `${period} · ${amount / 100} EGP · ${method}`, actor: admin });
 
   revalidatePath("/admin/money");
   revalidatePath("/owner/statement");
@@ -114,6 +117,7 @@ export async function setSubscriptionRenewal(formData: FormData) {
     where: { salonId },
     data: { renewsAt, status: "ACTIVE", ...(Number.isFinite(price) && price > 0 ? { price: egp(price) } : {}) },
   });
+  await audit({ action: "SUBSCRIPTION_RENEWAL", targetType: "Salon", targetId: salonId, detail: `renewsAt ${renewsAt.toISOString().slice(0, 10)}` });
   revalidatePath(`/admin/salons/${salonId}`);
   revalidatePath("/owner/subscription");
   revalidatePath("/admin/money");
@@ -129,6 +133,7 @@ export async function setSalonSuspended(formData: FormData) {
   if (!salon) redirect("/admin/salons");
 
   await db.salon.update({ where: { id }, data: { isSuspended: suspend, hiddenFromSearch: suspend } });
+  await audit({ action: suspend ? "SALON_SUSPENDED" : "SALON_RESUMED", targetType: "Salon", targetId: id, detail: salon.name });
   // a salon added from the admin CRUD has no subscription row yet: updateMany keeps this a no-op
   // instead of throwing (a thrown action is what makes the button look dead on the phone)
   await db.salonSubscription.updateMany({
@@ -148,6 +153,7 @@ export async function toggleSalonVisibility(formData: FormData) {
   const salon = await db.salon.findUnique({ where: { id } });
   if (!salon) redirect("/admin/salons");
   await db.salon.update({ where: { id }, data: { hiddenFromSearch: !salon.hiddenFromSearch } });
+  await audit({ action: "SALON_VISIBILITY", targetType: "Salon", targetId: id, detail: salon.hiddenFromSearch ? "hidden" : "visible" });
   revalidatePath("/admin/salons");
   revalidatePath("/admin");
   revalidatePath("/search");

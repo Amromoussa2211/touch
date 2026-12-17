@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportError } from "@/lib/error-actions";
 
 /**
  * What a person sees when a screen throws. The app's own voice, in Arabic, with
@@ -9,6 +10,13 @@ import { useEffect } from "react";
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error("[screen]", error.message);
+    // the admin sees it on one screen, not only in a log
+    void reportError({
+      message: error.message,
+      digest: error.digest,
+      path: typeof window !== "undefined" ? window.location.pathname : undefined,
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
+    });
   }, [error]);
 
   return (

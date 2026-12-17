@@ -227,6 +227,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         </form>
 
         <div className="mt-2 flex gap-1.5">
+          <Link href="/help" className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink"><T ar="مركز المساعدة" /></Link>
           <Link href="/terms" className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink"><T ar="شروط الاستخدام" /></Link>
           <Link href="/privacy" className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink"><T ar="سياسة الخصوصية" /></Link>
         </div>

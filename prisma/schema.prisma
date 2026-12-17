@@ -333,6 +333,12 @@ model Review {
   rating     Float
   text       String
   textEn     String?
+  /// VISIBLE or HIDDEN. A hidden review keeps its row: the author still sees it, with the
+  /// reason the platform gave, and the salon's counters stop counting it
+  status     String   @default("VISIBLE")
+  hiddenReason String?
+  moderatedAt DateTime?
+  moderatedBy String?
   createdAt  DateTime @default(now())
 
   salon    Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
@@ -771,6 +777,57 @@ model Notification {
 
   @@index([userId, sortAt])
   @@index([scheduledFor, pushedAt])
+}
+
+/// an image the platform hid, and why. The row stays so the reason can be shown to the
+/// person whose page it is, and so restoring it is one action instead of a re-upload.
+model MediaFlag {
+  id         String    @id @default(cuid())
+  /// SALON_COVER, SALON_AVATAR, STAFF_PHOTO, PRODUCT_IMAGE, USER_AVATAR
+  targetType String
+  targetId   String
+  /// the image itself, so a flag on an old photo cannot hide a new one
+  image      String
+  reason     String
+  flaggedBy  String?
+  flaggedAt  DateTime  @default(now())
+  clearedAt  DateTime?
+  clearedBy  String?
+
+  @@index([targetType, targetId])
+  @@index([clearedAt])
+}
+
+/// every action that changes money, visibility or an account, with who did it.
+/// Written by the action itself, never by a screen.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String?
+  actorRole  String?
+  action     String
+  targetType String?
+  targetId   String?
+  detail     String?
+  at         DateTime @default(now())
+
+  @@index([at])
+  @@index([action, at])
+}
+
+/// an error the app caught, so it is visible instead of only in a log nobody reads
+model AppError {
+  id        String   @id @default(cuid())
+  message   String
+  digest    String?
+  path      String?
+  userId    String?
+  role      String?
+  userAgent String?
+  at        DateTime @default(now())
+  seenAt    DateTime?
+
+  @@index([at])
 }
 
 /// the terms and privacy version a person accepted, and when. A record, not a checkbox:

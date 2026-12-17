@@ -14,6 +14,7 @@ import { db } from "./db";
 import { currentUser, clearSession } from "./session";
 import { notify, notifyAdmins } from "./notifications";
 import { LEGAL_VERSION } from "./legal";
+import { audit } from "./audit";
 
 const txt = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -37,6 +38,7 @@ export async function deleteMyAccount(fd: FormData) {
     await db.salon.updateMany({ where: { ownerId: user.id }, data: { hiddenFromSearch: true } });
   }
   await notifyAdmins("ACCOUNT_DELETED", { name: user.name, phone: user.phone, role: user.role, reason });
+  await audit({ action: "ACCOUNT_DELETED", targetType: "User", targetId: user.id, detail: reason ?? "", actor: user });
   await clearSession();
   revalidatePath("/");
   redirect("/?deleted=1");
@@ -82,6 +84,7 @@ export async function approvePhoneChange(fd: FormData) {
     db.phoneChangeRequest.update({ where: { id }, data: { status: "APPROVED", decidedAt: new Date(), decidedBy: admin.id } }),
   ]);
   await notify(req.userId, "PHONE_CHANGED", { phone: req.newPhone });
+  await audit({ action: "PHONE_CHANGED", targetType: "User", targetId: req.userId, detail: `${req.currentPhone} → ${req.newPhone}`, actor: admin });
   revalidatePath("/admin/users");
   revalidatePath("/account");
   redirect("/admin/users?done=phone");
@@ -97,6 +100,7 @@ export async function rejectPhoneChange(fd: FormData) {
 
   await db.phoneChangeRequest.update({ where: { id }, data: { status: "REJECTED", decidedAt: new Date(), decidedBy: admin.id, note } });
   await notify(req.userId, "PHONE_CHANGE_REJECTED", { note: note ?? "" });
+  await audit({ action: "PHONE_CHANGE_REJECTED", targetType: "User", targetId: req.userId, detail: note ?? "", actor: admin });
   revalidatePath("/admin/users");
   redirect("/admin/users?done=phoneno");
 }

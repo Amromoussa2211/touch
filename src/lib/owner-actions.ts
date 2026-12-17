@@ -177,6 +177,14 @@ export async function recordPayment(formData: FormData) {
         : []),
     ]);
 
+    // the stamp is worth telling her about: a new one, or a full card waiting for its reward
+    const total = card?.total ?? CONFIG.loyaltyStampsRequired;
+    await notify(
+      booking.customerId,
+      next >= total ? "LOYALTY_REWARD" : "LOYALTY_STAMP",
+      { salon: salon.name, salonEn: salon.nameEn ?? salon.name, stamps: next, total, left: Math.max(0, total - next) }
+    );
+
     // a payout event for the platform: the admin is told, the salon already knows
     if (commission > 0) {
       await notifyAdmins("COMMISSION_EARNED", {

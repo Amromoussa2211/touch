@@ -47,6 +47,20 @@ export function localized<T extends Record<string, any>>(salon: T, en: boolean):
  * The rating and the review count are read from the reviews table every time a page
  * needs them, so the number on screen always matches the list underneath it.
  */
+/**
+ * The images the platform has taken down, as a set of URLs.
+ *
+ * A flag is matched on the exact URL it was raised against, so a salon that replaces a
+ * taken-down photo gets the new one shown without anyone clearing the old flag. Screens
+ * ask once for the set, then render a plain block where the image would have been.
+ */
+export async function hiddenImageUrls(images: (string | null | undefined)[]): Promise<Set<string>> {
+  const urls = [...new Set(images.filter((x): x is string => Boolean(x)))];
+  if (urls.length === 0) return new Set();
+  const flags = await db.mediaFlag.findMany({ where: { clearedAt: null, image: { in: urls } }, select: { image: true } });
+  return new Set(flags.map((f) => f.image));
+}
+
 export async function reviewStats(ids: string[]) {
   if (!ids.length) return new Map<string, { rating: number; reviewCount: number }>();
   const rows = await db.review.groupBy({
@@ -120,7 +134,10 @@ const listSalonsCached = unstable_cache(
 export async function listSalons(opts: { q?: string; cat?: string; sort?: string; take?: number; who?: string; country?: string; seg?: string; area?: string } = {}) {
   const en = await isEnglish();
   const rows = await listSalonsCached(JSON.stringify(opts));
-  return rows.map((r) => localized(r, en));
+  // a taken-down cover is blanked here, once, so every card on every list draws its
+  // fallback instead of the image the platform removed
+  const hidden = await hiddenImageUrls(rows.map((r) => r.coverPhoto));
+  return rows.map((r) => localized(hidden.has(r.coverPhoto) ? { ...r, coverPhoto: "" } : r, en));
 }
 
 /**

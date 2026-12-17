@@ -52,6 +52,11 @@ export type NotificationKind =
   // money, to the salon
   | "TRANSFER_RECORDED"
   | "SUBSCRIPTION_RENEWS_SOON"
+  // moderation and loyalty
+  | "REVIEW_HIDDEN"
+  | "IMAGE_HIDDEN"
+  | "LOYALTY_STAMP"
+  | "LOYALTY_REWARD"
   // the account itself
   | "PHONE_CHANGED"
   | "PHONE_CHANGE_REJECTED"
@@ -424,6 +429,46 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `Your ${d.planEn ?? d.plan ?? "Growth"} plan renews on ${d.renewsOnEn ?? d.renewsOn ?? ""} for ${money(Number(d.amount ?? 0)).en}. If you do not want to continue, tell us before then.`,
         href: "/owner/subscription",
         icon: "calendar",
+      };
+
+    case "REVIEW_HIDDEN":
+      return {
+        title: "تقييمك اتخفى",
+        titleEn: "Your review was hidden",
+        body: `تقييمك على ${salon} اتخفى — السبب: ${d.reason ?? ""}. التقييم لسه محفوظ، وتقدري تكلمي الدعم لو مش متفق.`,
+        bodyEn: `Your review of ${d.salonEn || salon} was hidden — reason: ${d.reason ?? ""}. The review is still on file; contact support if you disagree.`,
+        href: "/reviews",
+        icon: "star",
+      };
+
+    case "IMAGE_HIDDEN":
+      return {
+        title: "صورة اتخفت من صفحتك",
+        titleEn: "An image was hidden from your page",
+        body: `صورة${d.product ? ` منتج «${d.product}»` : ""} على ${salon} اتخفت — السبب: ${d.reason ?? ""}. ارفعي صورة تانية أو كلمي الدعم.`,
+        bodyEn: `An image${d.product ? ` of “${d.product}”` : ""} on ${d.salonEn || salon} was hidden — reason: ${d.reason ?? ""}. Upload another one or contact support.`,
+        href: "/owner/card",
+        icon: "store",
+      };
+
+    case "LOYALTY_STAMP":
+      return {
+        title: "ختم جديد على كارتك",
+        titleEn: "A new stamp on your card",
+        body: `${salon}: بقى عندك ${d.stamps ?? 0} من ${d.total ?? 0} أختام. فاضل ${d.left ?? 0} وتاخدي خدمة مجانية.`,
+        bodyEn: `${d.salonEn || salon}: you have ${d.stamps ?? 0} of ${d.total ?? 0} stamps. ${d.left ?? 0} to go for a free service.`,
+        href: "/account",
+        icon: "star",
+      };
+
+    case "LOYALTY_REWARD":
+      return {
+        title: "بطاقتك كملت — خدمة مجانية",
+        titleEn: "Your card is full — a free service",
+        body: `${salon}: كارتك بقى ${d.stamps ?? 0} من ${d.total ?? 0}. الخدمة المجانية مستنياك في زيارتك الجاية.`,
+        bodyEn: `${d.salonEn || salon}: your card reached ${d.stamps ?? 0} of ${d.total ?? 0}. Your free service is waiting on your next visit.`,
+        href: "/account",
+        icon: "star",
       };
 
     case "PHONE_CHANGED":

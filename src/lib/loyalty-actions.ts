@@ -5,6 +5,7 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { CONFIG } from "./config";
+import { notify } from "./notifications";
 
 /**
  * The salon spends a full stamp card on the visit the customer just had.
@@ -48,6 +49,14 @@ export async function redeemReward(formData: FormData) {
     },
   });
   await db.loyaltyCard.update({ where: { id: card.id }, data: { stamps: 0, lastStampAt: new Date() } });
+  // she spent the card, so she starts a new one: worth a line in her list
+  await notify(booking.customerId, "LOYALTY_STAMP", {
+    salon: salon.name,
+    salonEn: salon.nameEn ?? salon.name,
+    stamps: 0,
+    total: card.total,
+    left: card.total,
+  });
   await db.ledgerEntry.create({
     data: {
       salonId: salon.id,
