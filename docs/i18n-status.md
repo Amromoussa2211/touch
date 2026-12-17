@@ -28,6 +28,12 @@ node scripts/scan-i18n.mjs --file app/help/page.tsx   # the missing strings in o
 It still counts template literals and a few code fragments as strings, so it over-counts slightly.
 It does not count data (salon, service and city names come from the database).
 
+**17 Dec 2026, end of the day: 1,128 → 604.**
+
+The scanner was taught one more rule: a file that carries its own English next to each Arabic value
+(`titleEn` / `bodyEn` siblings, as `lib/notifications.ts` does) is already bilingual and is not
+counted. That removed 68 false positives and made the number 666 before the admin batch below.
+
 **Customer screens, batch 1 + 2 (17 Dec 2026): 1,128 → 932** (196 entries: help centre, account,
 booking detail, reschedule, bookings, orders, push prompt, photo input, salon page, shop, checkout,
 reminders, reviews, offer form, product form, near-me, cards, notifications, sign-out). What is left

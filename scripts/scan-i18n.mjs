@@ -41,6 +41,13 @@ function dictionaryKeys() {
   return keys;
 }
 
+/** a file that carries its own English next to each Arabic value needs no dictionary entry */
+function hasInlineEnglish(src) {
+  const keys = new Set([...src.matchAll(/(\w+)\s*:\s*["'`]/g)].map((m) => m[1]));
+  const enKeys = [...keys].filter((k) => /En$/.test(k)).map((k) => k.slice(0, -2));
+  return { keys, enKeys: new Set(enKeys) };
+}
+
 function arabicStrings(src) {
   const body = src
     .replace(/\/\*[\s\S]*?\*\//g, "")
@@ -65,7 +72,15 @@ for (const file of walk("src")) {
   if (/lib\/dictionary/.test(file)) continue;
   const src = readFileSync(file, "utf8");
   if (!AR.test(src)) continue;
-  const missing = [...arabicStrings(src)].filter((s) => !dict.has(s) && !dict.has(s.trim()));
+  const { enKeys } = hasInlineEnglish(src);
+  const missing = [...arabicStrings(src)].filter((s) => {
+    if (dict.has(s) || dict.has(s.trim())) return false;
+    // a value whose sibling `<key>En` exists in the same file is already bilingual
+    const re = new RegExp(`(\\w+)\\s*:\\s*[\"'\`]${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\"'\`]`);
+    const hit = src.match(re);
+    if (hit && enKeys.has(hit[1])) return false;
+    return true;
+  });
   if (missing.length) {
     rows.push({ file: file.replace(/^src\//, ""), missing });
     total += missing.length;
