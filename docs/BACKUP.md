@@ -52,6 +52,20 @@ done < /tmp/objects.txt
 
 Keep the dumps off the machine that runs them (a private cloud folder or an encrypted drive). A backup that only exists on the laptop that also runs the app is not a backup.
 
+### The export that was actually taken (17 Dec 2026, before the demo reset)
+
+`pg_dump` could not run from the build sandbox: `DIRECT_URL` is a Vercel secret and reads as
+`[SENSITIVE]` there, and `vercel env pull` will not decrypt it. What was taken instead is a full
+row-level export through the Supabase REST API plus every object in the bucket:
+
+- `touch-backup-20261217-2141/` — one `<Table>.json` per table (35 tables, 10,441 rows), `_manifest.json`
+  with the row count per table, `_storage-manifest.json`, and `storage/<path>` with all 40 files (2.7 MB).
+- `touch-backup-20261217-2141.zip` — the same folder, 2.9 MB.
+
+It restores the data, not the DDL. The schema is in `prisma/schema.prisma` and is recreated by
+`scripts/ensure-*.mjs` on every build, so code plus these rows rebuild the database. For a single
+`.dump` file, run the `pg_dump` command above from a machine that holds the real `DIRECT_URL`.
+
 ## Restoring
 
 **Code only (a bad deploy, data is fine).** Roll back the deployment in Vercel (Deployments → the last good one → Promote to Production), or redeploy an earlier commit. Nothing in the database needs touching.
