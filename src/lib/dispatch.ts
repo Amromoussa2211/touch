@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { pushConfigured, pushNotifications } from "./push";
 import { notify, notifySalonOwner } from "./notifications";
+import { expireUnpaidOrders } from "./shop-actions";
 
 /**
  * The one clock in the notification system.
@@ -22,18 +23,21 @@ export type DispatchResult = {
   failed: number;
   gone: number;
   remindersMarked: number;
+  ordersExpired: number;
   skipped?: string;
 };
 
 const CLAIM_STALE_MS = 5 * 60 * 1000;
 
 export async function runDispatch(): Promise<DispatchResult> {
-  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0 };
+  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0, ordersExpired: 0 };
   // a reminder whose appointment has already happened can never be sent: it is closed
   // out with the reason on the row, so the queue stops looking like it is stuck
   out.remindersClosed = await closeRemindersForPastAppointments();
   // a request nobody answered runs out of time and stops holding its slot
   out.expired = await expirePendingRequests();
+  // an InstaPay order nobody paid inside the limit closes itself and the stock goes back
+  out.ordersExpired = await expireUnpaidOrders();
   if (!pushConfigured()) {
     out.skipped = "push-not-configured";
     return out;

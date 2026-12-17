@@ -210,6 +210,12 @@ model Salon {
   rescheduleWindowMin   Int     @default(120)
   /// a salon cancellation inside this many minutes of the appointment is recorded as late
   cancelLateMin         Int     @default(1440)
+  /// shop: minutes an InstaPay order waits for its transfer before it closes itself
+  orderPayTtlMin        Int     @default(1440)
+  /// shop: commission kept by the platform on this salon's products, in percent (0 = off)
+  shopCommissionPct     Int     @default(0)
+  /// shop: a product at or below this many units is "about to run out"
+  lowStockAt            Int     @default(3)
   tiktok           String?
   xHandle          String?
   facebook         String?
@@ -224,6 +230,7 @@ model Salon {
   services     Service[]
   hours        SalonHours[]
   timeOff      SalonTimeOff[]
+  orderSellers OrderSeller[]
   staff        StaffMember[]
   reviews      Review[]
   bookings     Booking[]
@@ -526,6 +533,8 @@ enum OrderStatus {
   READY
   DELIVERED
   CANCELLED
+  /// an InstaPay order nobody paid inside the salon's own limit: the stock went back
+  EXPIRED
 }
 
 /// a shop item. salonId null = a Touch product; otherwise the salon/spa that sells it.
@@ -595,12 +604,23 @@ model Order {
   lng           Float?
   phone         String
   note          String?
+  /// an InstaPay order closes itself at this instant if the transfer never lands
+  paymentDueAt  DateTime?
+  cancelledAt   DateTime?
+  cancelReason  String?
+  /// CUSTOMER, SELLER, ADMIN or SYSTEM
+  cancelledBy   String?
+  /// what the platform keeps on this order; zero while shopCommissionPct is zero
+  commissionTotal Int         @default(0)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
   customer User        @relation(fields: [customerId], references: [id], onDelete: Cascade)
   salon    Salon?      @relation(fields: [salonId], references: [id])
   items    OrderItem[]
+  /// one row per seller in the order: a mixed order is still one order
+  sellers  OrderSeller[]
+  events   OrderEvent[]
 
   @@index([customerId, createdAt])
   @@index([salonId, createdAt])
@@ -612,6 +632,9 @@ model OrderItem {
   id        String  @id @default(cuid())
   orderId   String
   productId String?
+  /// the seller whose product this line is, copied at purchase: this is what makes a
+  /// mixed order show each seller only their own lines
+  salonId   String?
   name      String
   price     Int
   qty       Int
@@ -620,6 +643,55 @@ model OrderItem {
   product Product? @relation(fields: [productId], references: [id])
 
   @@index([orderId])
+  @@index([salonId])
+}
+
+/// one seller's part of one order. The order is one; the work is per seller, so
+/// acceptance, shipping, the cash and the money are tracked here, not on the order.
+model OrderSeller {
+  id          String      @id @default(cuid())
+  orderId     String
+  salonId     String
+  /// PENDING (waiting for the seller to accept) → CONFIRMED → READY → SHIPPED → DELIVERED
+  status      OrderStatus @default(PENDING)
+  acceptedAt  DateTime?
+  declinedAt  DateTime?
+  shippedAt   DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+  cancelReason String?
+  /// the cash this seller collected on handover, and when
+  codCollectedAt DateTime?
+  /// the seller's own money on this order: their lines minus the commission
+  subtotal    Int         @default(0)
+  commission  Int         @default(0)
+  createdAt   DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, salonId])
+  @@index([salonId, createdAt])
+}
+
+/// every step an order took, in order, with who did it. One timeline, read by the
+/// customer, the seller and the admin.
+model OrderEvent {
+  id      String   @id @default(cuid())
+  orderId String
+  /// ORDER_PLACED, PAYMENT_CONFIRMED, SELLER_ACCEPTED, SELLER_DECLINED, SHIPPED,
+  /// DELIVERED, CANCELLED_CUSTOMER, CANCELLED_SELLER, CANCELLED_ADMIN, EXPIRED, COD_COLLECTED
+  kind    String
+  /// CUSTOMER, SELLER, ADMIN, SYSTEM
+  actor   String
+  actorId String?
+  salonId String?
+  note    String?
+  at      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, at])
 }
 
 // ---------- notifications: the in-app list, and web push on top of it ----------

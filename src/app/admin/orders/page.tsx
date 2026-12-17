@@ -5,11 +5,18 @@ import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Price, ShortDate } from "@/components/l10n";
 import { ORDER_STATUSES, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
-import { OrderStatusActions } from "@/components/order-status";
+import { cancelOrderByAdmin, confirmInstapayPayment } from "@/lib/shop-actions";
 import { prettyPhone } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * The platform's view of every shop order.
+ *
+ * The filters are the shop's own states, in the order an order walks them, so a
+ * filter never says "no-show" or "confirmed appointment" on a parcel. A mixed order
+ * is one row here, with each seller's part named under it.
+ */
 export default async function AdminOrders({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const locale = await getLocale();
   const sp = await searchParams;
@@ -19,12 +26,16 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
       where: status ? { status: status as never } : {},
       orderBy: { createdAt: "desc" },
       take: 60,
-      include: { items: { include: { product: { select: { nameEn: true } } } }, customer: true, salon: { select: { name: true, nameEn: true } } },
+      include: {
+        items: { include: { product: { select: { nameEn: true } } } },
+        customer: true,
+        sellers: { include: { salon: { select: { name: true, nameEn: true } } } },
+      },
     }),
     db.order.groupBy({ by: ["status"], _count: { _all: true } }),
   ]);
   const countOf = (s: string) => counts.find((c) => c.status === s)?._count._all ?? 0;
-  const total = orders.filter((o) => o.status !== "CANCELLED").reduce((a, o) => a + o.total, 0);
+  const total = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "EXPIRED").reduce((a, o) => a + o.total, 0);
 
   return (
     <div className="pb-4">
@@ -58,17 +69,29 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
           <div key={o.id} className="rounded-2xl bg-white/[.07] p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="num text-[13px] font-extrabold">{o.number}</div>
+                <Link href={`/order/${o.id}`} className="num text-[13px] font-extrabold underline decoration-white/30">{o.number}</Link>
                 <div className="num mt-1 text-[13px] font-semibold text-white/45">
                   <ShortDate at={o.createdAt} /> · {o.customer.name} · <span dir="ltr" className="num">{prettyPhone(o.phone)}</span>
                 </div>
                 <div className="mt-0.5 text-[13px] font-semibold text-white/45">
-                  {o.salon?.name ?? <T ar="منتج المنصة" />} · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}
+                  {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}
                   {o.paymentMethod === "INSTAPAY" && !o.paidAt ? <span className="text-warnon"> · <T ar="مستني تأكيد التحويل" /></span> : null}
+                  {o.sellers.length > 1 ? <span className="text-white/70"> · <T ar="طلب مختلط" /> ({o.sellers.length})</span> : null}
                 </div>
               </div>
-              <OrderStatusActions orderId={o.id} status={o.status} method={o.paymentMethod} admin />
+              <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[12px] font-bold text-white/80">
+                <T ar={ORDER_STATUS_LABEL[o.status].ar} />
+              </span>
             </div>
+
+            {/* each seller's own part, and where it stands */}
+            {o.sellers.map((s) => (
+              <div key={s.id} className="mt-1 flex items-center justify-between gap-2 text-[12px] font-semibold text-white/55">
+                <span className="truncate">{locale === "en" && s.salon.nameEn ? s.salon.nameEn : s.salon.name}</span>
+                <span className="num shrink-0"><T ar={ORDER_STATUS_LABEL[s.status].ar} /> · <Price p={s.subtotal - s.commission} /></span>
+              </div>
+            ))}
+
             <div className="mt-2 space-y-0.5 rounded-xl bg-black/20 px-2 py-1.5">
               {o.items.map((it) => (
                 <div key={it.id} className="flex items-center justify-between gap-2 text-[13px] font-semibold">
@@ -83,6 +106,22 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
                 {o.address ? ` · ${pick(locale, o.address, o.addressEn)}` : ""}
               </span>
               <span className="font-extrabold"><Price p={o.total} /></span>
+            </div>
+
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {o.status === "AWAITING_PAYMENT" ? (
+                <form action={confirmInstapayPayment}>
+                  <input type="hidden" name="orderId" value={o.id} />
+                  <button className="h-[30px] rounded-xl bg-rose px-2.5 text-[12px] font-bold text-white"><T ar="تأكيد التحويل" /></button>
+                </form>
+              ) : null}
+              {o.status !== "CANCELLED" && o.status !== "DELIVERED" && o.status !== "EXPIRED" ? (
+                <form action={cancelOrderByAdmin} className="flex flex-1 gap-1">
+                  <input type="hidden" name="orderId" value={o.id} />
+                  <input name="reason" placeholder="سبب الإلغاء" className="h-[30px] min-w-0 flex-1 rounded-xl bg-white/[.06] px-2 text-[12px] font-semibold text-white outline-none" />
+                  <button className="h-[30px] shrink-0 rounded-xl bg-white/10 px-2 text-[12px] font-bold text-white/70"><T ar="إلغاء" /></button>
+                </form>
+              ) : null}
             </div>
           </div>
         ))}

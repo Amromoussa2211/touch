@@ -38,7 +38,17 @@ export type NotificationKind =
   // shop orders, to the customer
   | "ORDER_PAID"
   | "ORDER_SHIPPED"
-  | "ORDER_DELIVERED";
+  | "ORDER_DELIVERED"
+  | "ORDER_ACCEPTED"
+  | "ORDER_DECLINED"
+  | "ORDER_CANCELLED_BY_TOUCH"
+  | "ORDER_EXPIRED"
+  // shop orders, to the seller
+  | "ORDER_PLACED"
+  | "ORDER_CANCELLED"
+  | "STOCK_LOW"
+  // shop orders, to the platform
+  | "ORDER_PAYMENT_WAITING";
 
 export type NotificationIcon =
   | "calendar"
@@ -313,6 +323,88 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `Order ${d.number ?? ""} was delivered. Thank you 🤍`,
         href: "/orders",
         icon: "check",
+      };
+
+    // ---------- the shop, seller side and platform side ----------
+
+    case "ORDER_PLACED":
+      return {
+        title: "طلب جديد عليكي",
+        titleEn: "You have a new order",
+        body: `طلب ${d.number ?? ""} فيه ${money(Number(d.amount ?? 0)).ar} من منتجاتك. افتحيه واقبليه أو اعتذري.`,
+        bodyEn: `Order ${d.number ?? ""} carries ${money(Number(d.amount ?? 0)).en} of your products. Open it to accept or decline.`,
+        href: "/owner/orders",
+        icon: "store",
+      };
+
+    case "ORDER_PAYMENT_WAITING":
+      return {
+        title: "تحويل إنستا باي مستني تأكيد",
+        titleEn: "An InstaPay transfer is waiting",
+        body: `طلب ${d.number ?? ""} بـ ${money(Number(d.amount ?? 0)).ar} مستني تتأكد إن التحويل وصل.`,
+        bodyEn: `Order ${d.number ?? ""} for ${money(Number(d.amount ?? 0)).en} is waiting for you to confirm the transfer landed.`,
+        href: "/admin/orders?status=AWAITING_PAYMENT",
+        icon: "cash",
+      };
+
+    case "ORDER_ACCEPTED":
+      return {
+        title: "الصالون قبل طلبك",
+        titleEn: "The seller accepted your order",
+        body: `${salon} قبلت طلب ${d.number ?? ""} وهتبدأ تجهزه.`,
+        bodyEn: `${d.salonEn || salon} accepted order ${d.number ?? ""} and is preparing it.`,
+        href: "/orders",
+        icon: "check",
+      };
+
+    case "ORDER_DECLINED":
+      return {
+        title: "الصالون اعتذر عن طلبك",
+        titleEn: "The seller declined your order",
+        body: `${salon} اعتذرت عن طلب ${d.number ?? ""}${d.reason ? ` — السبب: ${d.reason}` : ""}. مش هيتحسب عليكي أي مبلغ.`,
+        bodyEn: `${d.salonEn || salon} declined order ${d.number ?? ""}${d.reason ? ` — reason: ${d.reason}` : ""}. Nothing is charged to you.`,
+        href: "/orders",
+        icon: "close",
+      };
+
+    case "ORDER_CANCELLED":
+      return {
+        title: "العميلة لغت طلبها",
+        titleEn: "The customer cancelled her order",
+        body: `طلب ${d.number ?? ""} اتلغى بناءً على طلب ${customer || "العميلة"}${d.reason ? ` — السبب: ${d.reason}` : ""}. الكميات رجعت للمخزون.`,
+        bodyEn: `Order ${d.number ?? ""} was cancelled by ${customer || "the customer"}${d.reason ? ` — reason: ${d.reason}` : ""}. The units are back in stock.`,
+        href: "/owner/orders",
+        icon: "close",
+      };
+
+    case "ORDER_CANCELLED_BY_TOUCH":
+      return {
+        title: "طلبك اتلغى",
+        titleEn: "Your order was cancelled",
+        body: `طلب ${d.number ?? ""} اتلغى من المنصة${d.reason ? ` — السبب: ${d.reason}` : ""}. مش هيتحسب عليكي أي مبلغ.`,
+        bodyEn: `Order ${d.number ?? ""} was cancelled by Touch${d.reason ? ` — reason: ${d.reason}` : ""}. Nothing is charged to you.`,
+        href: "/orders",
+        icon: "close",
+      };
+
+    case "ORDER_EXPIRED":
+      return {
+        title: "طلبك اتقفل — مفيش تحويل",
+        titleEn: "Your order closed — no transfer",
+        body: `طلب ${d.number ?? ""} مستني تحويل إنستا باي ووصل لآخر مدة، فاتقفل والكميات رجعت. لو لسه عايزاه اعملي طلب جديد.`,
+        bodyEn: `Order ${d.number ?? ""} waited for an InstaPay transfer until its limit, so it closed and the units went back. Place a new order if you still want it.`,
+        href: "/orders",
+        icon: "clock",
+      };
+
+    case "STOCK_LOW":
+      return {
+        title: "منتج قرب يخلص",
+        titleEn: "A product is running out",
+        body: `«${d.product ?? ""}» فاضل منه ${d.left ?? 0} بس في المخزون.`,
+        bodyEn: `“${d.productEn || d.product || ""}” has only ${d.left ?? 0} left in stock.`,
+        href: "/owner/products",
+        icon: "store",
       };
   }
 }
