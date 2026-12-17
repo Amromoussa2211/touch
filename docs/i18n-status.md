@@ -23,7 +23,12 @@ node scripts/scan-i18n.mjs          # per file, biggest first
 node scripts/scan-i18n.mjs --total  # the number alone
 ```
 
-**Measured 17 Dec 2026: 1,505.** It is a proxy, not a render walk: it over-counts strings that are
+**Measured 17 Dec 2026: 1,505 — and that number is not the work.** Spot-checking it showed most of
+what it counts is already translated at render: the nav labels, `SectionHead title/action`, `Empty
+text` and the welcome screen's rows are plain strings in arrays and props that are wrapped in
+`<T ar={…}/>` where they are drawn. Those files are done, the scanner cannot see it, and chasing the
+number would have meant editing working code. The scanner is kept as a rough floor; the real list
+comes from opening each screen in English and reading it. It is a proxy, not a render walk: it over-counts strings that are
 stored in arrays/objects and rendered later through `<T ar={…}/>` (the help centre's FAQ does this),
 and it under-counts anything that reaches the screen as a value from the database. Treat the number
 as a trend meter — it must fall every batch — and check each finished screen by rendering it in
