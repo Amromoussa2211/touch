@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SalonFlipCard } from "@/components/salon-flip-card";
 import { SalonCardBack, SalonCardFront, type CardSalon } from "@/components/salon-card-faces";
-import { useLocale } from "@/components/t";
+import { T, useLocale } from "@/components/t";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MapView } from "@/components/map-view";
 import {
@@ -260,8 +260,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
               <span className="grad">على بعد لمسة</span>
             </h1>
             <p className="lp-sub" data-rv style={{ "--d": "120ms" } as CSSProperties}>
-              لمسة بتجمع صالونات وسبا وكوافيرات في مصر والوطن العربي في مكان واحد: شوفي الخدمات والأسعار والعروض،
-              اختاري الميعاد والكوافيرة، وادفعي في المكان. من غير مكالمات ولا انتظار ولا رسوم على العميلة.
+              <T ar="لمسة بتجمع صالونات وسبا وكوافيرات في مصر والوطن العربي في مكان واحد: شوفي الخدمات والأسعار والعروض، اختاري الميعاد والكوافيرة، وادفعي في المكان. من غير مكالمات ولا انتظار ولا رسوم على العميلة." />
             </p>
             <div className="lp-cta" data-rv style={{ "--d": "180ms" } as CSSProperties}>
               <a className="btn btn-main" href={WHATSAPP_DEMO} target="_blank" rel="noreferrer">
@@ -442,8 +441,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
                 بطاقة واحدة لكل صالون وكل كوافيرة
               </h2>
               <p style={{ marginTop: 12, fontSize: 14.5, lineHeight: 1.85, color: "var(--ink2)" }} data-rv>
-                دي نفس البطاقة اللي جوّه التطبيق، بنفس البيانات وبنفس الشكل: قدّامها مين هي وخدماتها وأسعارها،
-                وورّاها العروض وكل وسيلة تواصل بشعارها.
+                <T ar="دي نفس البطاقة اللي جوّه التطبيق، بنفس البيانات وبنفس الشكل: قدّامها مين هي وخدماتها وأسعارها، وورّاها العروض وكل وسيلة تواصل بشعارها." />
               </p>
               <div className="lp-card-list">
                 <div data-rv style={{ "--d": "80ms" } as CSSProperties}>
@@ -742,8 +740,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
               <span className="eyebrow"><span className="lp-dot" /> ديمو مباشر</span>
               <h2 style={{ marginTop: 12 }}>جرّب لمسة بنفسك</h2>
               <p>
-                ابعت لعمرو على واتساب وهو هيفتحلك نسخة الديمو ويوريك كل حاجة: من الحجز عند العميلة لحد لوحة الأدمن.
-                أو امسح الكود بكاميرا الموبايل.
+                <T ar="ابعت لعمرو على واتساب وهو هيفتحلك نسخة الديمو ويوريك كل حاجة: من الحجز عند العميلة لحد لوحة الأدمن. أو امسح الكود بكاميرا الموبايل." />
               </p>
               <div className="row">
                 <a className="btn btn-main" href={WHATSAPP_DEMO} target="_blank" rel="noreferrer">
