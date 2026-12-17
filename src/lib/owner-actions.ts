@@ -617,6 +617,10 @@ export async function saveHours(formData: FormData) {
       pendingCloseBeforeMin: num("pendingCloseBeforeMin", 120, 0, 10080),
       rescheduleWindowMin: num("rescheduleWindowMin", 120, 0, 10080),
       cancelLateMin: num("cancelLateMin", 1440, 0, 20160),
+      // shop: how long an InstaPay order waits for its transfer before it closes itself,
+      // and the stock level at which a product counts as running out
+      orderPayTtlMin: num("orderPayTtlMin", 1440, 5, 10080),
+      lowStockAt: num("lowStockAt", 3, 0, 1000),
     },
   });
   revalidatePath("/owner/hours");

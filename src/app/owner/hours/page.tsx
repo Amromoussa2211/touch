@@ -98,6 +98,28 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
           ))}
         </div>
 
+        <div className="rounded-2xl bg-card p-3 shadow-soft">
+          <h2 className="text-[13.5px] font-bold"><T ar="قواعد المتجر" /></h2>
+          <p className="mt-1 text-[13px] font-semibold text-muted">
+            <T ar="تنطبق على طلبات منتجاتك في المتجر." />
+          </p>
+          {[
+            { k: "orderPayTtlMin", l: "طلب إنستا باي يتقفل بعد كام دقيقة من غير تحويل", v: salon.orderPayTtlMin },
+            { k: "lowStockAt", l: "المنتج يتحسب قرب يخلص لو فاضل منه كام", v: salon.lowStockAt },
+          ].map((r) => (
+            <div key={r.k} className="mt-2 flex items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-ink2">{r.l}</span>
+              <input
+                type="number"
+                min={0}
+                name={r.k}
+                defaultValue={r.v}
+                className="num h-9 w-[86px] shrink-0 rounded-lg border border-line bg-card2 px-2 text-[13px] font-bold"
+              />
+            </div>
+          ))}
+        </div>
+
         <PendingButton className="grad-rose h-11 w-full rounded-xl text-[14px] font-bold text-white">
           <T ar="احفظي المواعيد" />
         </PendingButton>
