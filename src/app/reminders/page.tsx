@@ -30,7 +30,7 @@ export default async function RemindersPage() {
         <div className="rounded-2xl border border-[#E7D2A8] bg-ambersoft p-3">
           <div className="text-[13px] font-extrabold text-warn"><T ar="التذكيرات في طابور — مفيش إرسال حقيقي" /></div>
           <div className="mt-1 text-[13px] font-semibold leading-relaxed text-muted">
-            <T ar="كل ميعاد بيتعملّه تذكيرين: قبل ٢٤ ساعة وقبل ساعة. مفيش مزوّد واتساب/رسايل مربوط، فكل التذكيرات واقفة في الطابور بحالة واحدة (في الطابور) لحد ما المزوّد يتربط — مفيش ولا واحد اتبعت." />
+            <T ar="كل ميعاد بيتعملّه تذكيرين: قبل ٢٤ ساعة وقبل ساعة. التذكير بيتبعت على موبايل العميلة (push) وبيظهر في إشعاراتها في وقته، واللي لسه في الطابور معناها إن وقته مجاش أو مفيش جهاز مفعّل عليه الإشعارات." />
           </div>
         </div>
 
