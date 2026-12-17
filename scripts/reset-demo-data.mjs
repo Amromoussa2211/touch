@@ -36,6 +36,9 @@ const WIPE = [
   "payment",
   "reminder",
   "review",
+  "mediaFlag",
+  "auditLog",
+  "appError",
   "loyaltyRedemption",
   "loyaltyCard",
   "customerNote",
@@ -54,7 +57,7 @@ const WIPE = [
 const KEEP = ["salon", "service", "staffMember", "salonHours", "offer", "salonSubscription"];
 
 const SQL = [
-  `-- the demo data, out. Run in the Supabase SQL editor inside one transaction.`,
+  `-- the demo data, out (including the phase-five moderation, audit and error rows). Run in the Supabase SQL editor inside one transaction.`,
   `BEGIN;`,
   `DELETE FROM "LedgerEntry";`,
   `DELETE FROM "OrderEvent";`,
@@ -65,6 +68,9 @@ const SQL = [
   `DELETE FROM "Payment";`,
   `DELETE FROM "Reminder";`,
   `DELETE FROM "Review";`,
+  `DELETE FROM "MediaFlag";`,
+  `DELETE FROM "AuditLog";`,
+  `DELETE FROM "AppError";`,
   `DELETE FROM "LoyaltyRedemption";`,
   `DELETE FROM "LoyaltyCard";`,
   `DELETE FROM "CustomerNote";`,

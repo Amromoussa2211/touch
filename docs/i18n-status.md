@@ -13,6 +13,25 @@ NEXT_PUBLIC_I18N_READY=1 npm start
 
 **Baseline after the first pass: 1,596 untranslated strings across 21 screens.**
 
+## The meter we use now
+
+`scripts/scan-i18n.mjs` counts Arabic string literals and JSX text nodes in the source that do not go
+through `<T ar="…"/>`, `translate(locale, …)` or `pick(locale, …)`:
+
+```bash
+node scripts/scan-i18n.mjs          # per file, biggest first
+node scripts/scan-i18n.mjs --total  # the number alone
+```
+
+**Measured 17 Dec 2026: 1,505.** It is a proxy, not a render walk: it over-counts strings that are
+stored in arrays/objects and rendered later through `<T ar={…}/>` (the help centre's FAQ does this),
+and it under-counts anything that reaches the screen as a value from the database. Treat the number
+as a trend meter — it must fall every batch — and check each finished screen by rendering it in
+English before calling it done.
+
+Biggest files today: `app/landing/landing.tsx` 235, `lib/notifications.ts` 89,
+`app/join/stylist/stylist-form.tsx` 65, `lib/legal.ts` 56, `app/join/stylist/salon-form.tsx` 52.
+
 ## What is already done
 
 - locale cookie + `LocaleProvider` + `<T ar="…"/>`; `<html lang dir>` flips to `en` / `ltr`
