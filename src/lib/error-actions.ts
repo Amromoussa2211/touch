@@ -44,3 +44,17 @@ export async function markErrorSeen(fd: FormData) {
   revalidatePath("/admin/errors");
   redirect("/admin/errors?done=seen");
 }
+
+/**
+ * The help centre's own report: the same table the error boundary writes to, reached by a
+ * person who wants to say something broke. `path` is what she was on, so the row is
+ * readable next to the errors the app caught by itself.
+ */
+export async function reportProblem(fd: FormData) {
+  const message = String(fd.get("message") ?? "").trim();
+  const where = String(fd.get("where") ?? "").trim();
+  if (message.length < 5) redirect("/help?reported=short");
+  await reportError({ message, path: where ? `(help) ${where}` : "(help)" });
+  revalidatePath("/help");
+  redirect("/help?reported=1");
+}

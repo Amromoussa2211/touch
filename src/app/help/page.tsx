@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { T } from "@/components/t";
 import { supportLink } from "@/lib/whatsapp";
+import { reportProblem } from "@/lib/error-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,8 @@ function Section({ title, sub, items }: { title: string; sub: string; items: { q
   );
 }
 
-export default function HelpPage() {
+export default async function HelpPage({ searchParams }: { searchParams: Promise<{ reported?: string }> }) {
+  const sp = await searchParams;
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] px-[18px] pb-12 pt-4">
       <div className="flex items-center justify-between">
@@ -66,6 +68,17 @@ export default function HelpPage() {
           className="mt-2 grid h-10 w-full place-items-center rounded-xl bg-accent text-[13px] font-bold text-white">
           <T ar="واتساب الدعم" />
         </a>
+        {sp.reported === "1" ? (
+          <div className="mt-2 rounded-xl bg-oksoft px-2.5 py-2 text-[13px] font-bold text-ok"><T ar="وصلتنا ✓ — هنراجعها وبنرد عليك." /></div>
+        ) : null}
+        {sp.reported === "short" ? (
+          <div className="mt-2 rounded-xl bg-warnsoft px-2.5 py-2 text-[12px] font-bold text-ink"><T ar="اكتبي وصف أطول شوية للمشكلة." /></div>
+        ) : null}
+        <form action={reportProblem} className="mt-2 space-y-1.5">
+          <input name="where" placeholder="اسم الصفحة اللي فيها المشكلة" className="h-10 w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold text-ink outline-none" />
+          <textarea name="message" required rows={3} placeholder="اكتبي اللي حصل بالتفصيل" className="w-full rounded-xl border border-line bg-card px-3 py-2 text-[13px] font-semibold text-ink outline-none" />
+          <button className="h-10 w-full rounded-xl bg-accent text-[13px] font-bold text-white"><T ar="ابعتي المشكلة" /></button>
+        </form>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Link href="/account" className="rounded-xl bg-blush px-3 py-1.5 text-[12px] font-bold text-rosedeep"><T ar="حسابي" /></Link>
           <Link href="/terms" className="rounded-xl bg-blush px-3 py-1.5 text-[12px] font-bold text-rosedeep"><T ar="الشروط" /></Link>
