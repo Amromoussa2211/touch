@@ -22,6 +22,10 @@ export type NotificationKind =
   // salon owner
   | "BOOKING_REQUEST"
   | "BOOKING_CANCELLED"
+  | "BOOKING_RESCHEDULED"
+  | "BOOKING_CANCELLED_BY_SALON"
+  | "BOOKING_EXPIRED"
+  | "BOOKING_REQUEST_EXPIRED"
   | "REVIEW_RECEIVED"
   | "STYLIST_JOINED"
   | "INVOICE_PAID"
@@ -159,6 +163,46 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `${customer} cancelled ${service} · ${we}. The slot is free again.`,
         href: "/owner",
         icon: "calendar",
+      };
+
+    case "BOOKING_RESCHEDULED":
+      return {
+        title: "العميلة غيّرت ميعادها",
+        titleEn: "A customer moved her appointment",
+        body: `${customer} نقلت ${service} من ${whenAr({ startsAt: d.wasAt, tz: d.tz })} إلى ${wa}.`,
+        bodyEn: `${customer} moved ${service} from ${whenEn({ startsAt: d.wasAt, tz: d.tz })} to ${we}.`,
+        href: "/owner",
+        icon: "calendar",
+      };
+
+    case "BOOKING_CANCELLED_BY_SALON":
+      return {
+        title: "الصالون اعتذر عن ميعادك",
+        titleEn: "The salon cancelled your appointment",
+        body: `${salon} اعتذرت عن ${service} · ${wa}${d.reason ? `. السبب: ${d.reason}` : ""}. جرّبي ميعاد تاني قريب.`,
+        bodyEn: `${salon} cancelled ${service} · ${we}${d.reasonEn ? `. Reason: ${d.reasonEn}` : ""}. Try another time nearby.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "close",
+      };
+
+    case "BOOKING_EXPIRED":
+      return {
+        title: "طلب حجزك انتهت مدته",
+        titleEn: "Your booking request expired",
+        body: `${salon} مردتش على طلب ${service} · ${wa} في الوقت، فالطلب اتقفل. جرّبي ميعاد تاني أو صالون تاني.`,
+        bodyEn: `${salon} did not answer the request for ${service} · ${we} in time, so it closed. Try another time or another salon.`,
+        href: "/bookings",
+        icon: "clock",
+      };
+
+    case "BOOKING_REQUEST_EXPIRED":
+      return {
+        title: "طلب حجز فات وقته",
+        titleEn: "A booking request expired",
+        body: `${customer} طلبت ${service} · ${wa} ومحدش رد في الوقت، فالطلب اتقفل والميعاد اتفضى.`,
+        bodyEn: `${customer} asked for ${service} · ${we}, nobody answered in time, so the request closed and the slot freed.`,
+        href: "/owner",
+        icon: "clock",
       };
 
     case "REVIEW_RECEIVED":

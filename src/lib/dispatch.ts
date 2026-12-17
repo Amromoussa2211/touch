@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { pushConfigured, pushNotifications } from "./push";
+import { notify, notifySalonOwner } from "./notifications";
 
 /**
  * The one clock in the notification system.
@@ -14,6 +15,7 @@ import { pushConfigured, pushNotifications } from "./push";
  */
 export type DispatchResult = {
   due: number;
+  expired: number;
   remindersClosed: number;
   claimed: number;
   sent: number;
@@ -26,10 +28,12 @@ export type DispatchResult = {
 const CLAIM_STALE_MS = 5 * 60 * 1000;
 
 export async function runDispatch(): Promise<DispatchResult> {
-  const out: DispatchResult = { due: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0 };
+  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0 };
   // a reminder whose appointment has already happened can never be sent: it is closed
   // out with the reason on the row, so the queue stops looking like it is stuck
   out.remindersClosed = await closeRemindersForPastAppointments();
+  // a request nobody answered runs out of time and stops holding its slot
+  out.expired = await expirePendingRequests();
   if (!pushConfigured()) {
     out.skipped = "push-not-configured";
     return out;
@@ -69,6 +73,47 @@ export async function runDispatch(): Promise<DispatchResult> {
   out.gone = result.gone;
   out.remindersMarked = await syncReminderQueue(claimed);
   return out;
+}
+
+/**
+ * A pending request that nobody answered expires: twelve hours after it was made, or
+ * two hours before the appointment if that comes first, per the salon's own settings.
+ * The slot frees itself the moment this runs, and both sides are told why.
+ */
+async function expirePendingRequests(): Promise<number> {
+  let rows: { id: string; customerId: string; salonId: string; startsAt: Date; serviceName: string; serviceNameEn: string | null }[] = [];
+  try {
+    rows = await db.$queryRawUnsafe(
+      `UPDATE "Booking" AS b
+          SET "status" = 'CANCELLED',
+              "cancelReason" = 'محدش رد على الطلب في الوقت',
+              "cancelledBy" = 'SYSTEM',
+              "cancelledAt" = now()
+         FROM "Salon" AS s, "Service" AS sv
+        WHERE b."salonId" = s."id" AND b."serviceId" = sv."id" AND b."status" = 'PENDING'
+          AND (b."createdAt" + (s."pendingTtlMin" || ' minutes')::interval < now()
+               OR b."startsAt" - (s."pendingCloseBeforeMin" || ' minutes')::interval < now())
+        RETURNING b."id", b."customerId", b."salonId", b."startsAt", sv."name" AS "serviceName", sv."nameEn" AS "serviceNameEn"`
+    );
+  } catch (e) {
+    console.error("[dispatch] expire", e instanceof Error ? e.message : e);
+    return 0;
+  }
+  for (const row of rows.slice(0, 25)) {
+    const salon = await db.salon.findUnique({ where: { id: row.salonId }, select: { name: true, nameEn: true, timezone: true } });
+    const data = {
+      service: row.serviceName,
+      serviceEn: row.serviceNameEn ?? row.serviceName,
+      salon: salon?.name ?? "",
+      salonEn: salon?.nameEn ?? salon?.name ?? "",
+      startsAt: row.startsAt,
+      tz: salon?.timezone ?? "Africa/Cairo",
+      bookingId: row.id,
+    };
+    await notify(row.customerId, "BOOKING_EXPIRED", data).catch(() => null);
+    await notifySalonOwner(row.salonId, "BOOKING_REQUEST_EXPIRED", { ...data, customer: "العميلة" }).catch(() => null);
+  }
+  return rows.length;
 }
 
 /**

@@ -4,7 +4,9 @@ import { currentUser } from "@/lib/session";
 import { getSalon } from "@/lib/queries";
 import { BookingForm } from "./booking-form";
 import { TopBar } from "@/components/ui";
-import { clockIn, dayNameIn, partsIn, tzCity, utcFromZoned } from "@/lib/format";
+import { dayNameIn, partsIn, tzCity } from "@/lib/format";
+import { rulesFor, timeOffFor, weekFor } from "@/lib/hours";
+import { buildSlots, busyForRange } from "@/lib/slots";
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
 import { CustomerNav } from "@/components/nav";
@@ -29,36 +31,27 @@ export default async function BookPage({
   // every time on this screen is the salon's own wall clock, not the phone's
   const tz = salon.timezone;
   const now = new Date();
-  const taken = await db.booking.findMany({
-    where: { salonId: salon.id, startsAt: { gte: now }, status: { in: ["PENDING", "CONFIRMED"] } },
-    select: { startsAt: true, staffId: true },
-  });
-  const busy = new Map<string, Set<string>>();
-  for (const t of taken) {
-    if (!t.staffId) continue;
-    const key = t.startsAt.toISOString();
-    const set = busy.get(key) ?? new Set<string>();
-    set.add(t.staffId);
-    busy.set(key, set);
-  }
+  const week = await weekFor(salon);
+  const timeOff = await timeOffFor(salon.id);
+  const rules = rulesFor(salon);
   const team = salon.staff.map((st) => st.id);
+  // one read of the salon's live bookings covers the whole window the picker shows
+  const busy = await busyForRange(salon.id, new Date(now.getTime() - 3600000), new Date(now.getTime() + 7 * 86400000), {
+    ttlMs: rules.pendingTtlMin * 60000,
+    closeBeforeMs: rules.pendingCloseBeforeMin * 60000,
+  });
 
-  const slots: { iso: string; day: number; label: string; staffIds: string[] }[] = [];
+  // the engine runs per service, because the service duration decides which starts exist
+  const slotsByService: Record<string, { iso: string; day: number; label: string; staffIds: string[] }[]> = {};
+  for (const s of salon.services) {
+    slotsByService[s.id] = buildSlots({ tz, week, timeOff, durationMin: s.durationMin, team, busy, now, days: 6, locale });
+  }
+
   const days: { index: number; weekday: string; dayNum: string }[] = [];
   for (let d = 0; d < 6; d++) {
     const base = new Date(now.getTime() + d * 86400000);
     const p = partsIn(base, tz);
     days.push({ index: d, weekday: dayNameIn(base, locale, tz), dayNum: String(p.d) });
-    for (const h of [11, 12, 14, 16, 18, 19]) {
-      for (const min of [0, 30]) {
-        const slot = utcFromZoned(tz, p.y, p.m, p.d, h, min);
-        if (slot <= now) continue;
-        const iso = slot.toISOString();
-        const free = team.length === 0 ? [] : team.filter((id) => !busy.get(iso)?.has(id));
-        if (team.length > 0 && free.length === 0) continue;
-        slots.push({ iso, day: d, label: clockIn(slot, locale, tz), staffIds: free });
-      }
-    }
   }
 
   const sage = salon.type === "SPA";
@@ -75,6 +68,15 @@ export default async function BookPage({
       />
       {error === "slot" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الميعاد ده اتحجز قبلك — اختاري ميعاد تاني" /></div>
+      ) : null}
+      {error === "closed" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الصالون مش فاتح في الوقت ده — اختاري ميعاد تاني" /></div>
+      ) : null}
+      {error === "off" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الصالون في إجازة اليوم ده — اختاري يوم تاني" /></div>
+      ) : null}
+      {error === "late" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الميعاد ده قرب خلاص — اختاري ميعاد بعده بنص ساعة على الأقل" /></div>
       ) : null}
       {error === "rate" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="حاولتي تحجزي كتير في وقت قصير — استني شوية وجربي تاني" /></div>
@@ -106,7 +108,7 @@ export default async function BookPage({
         instapayUrl={salon.instapayUrl}
         initialService={service}
         services={salon.services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price, note: s.note, popular: s.popular }))}
-        slots={slots}
+        slotsByService={slotsByService}
         days={days}
         timezone={tz}
         tzLabel={tz === "Africa/Cairo" ? null : tzCity(tz)}

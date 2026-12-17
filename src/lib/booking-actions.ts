@@ -5,8 +5,19 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { bookingMessage } from "./whatsapp";
+import { revalidatePath as revalidate } from "./revalidate";
 import { notifySalonOwner } from "./notifications";
 import { ipKey, take } from "./rate-limit";
+import { rulesFor, timeOffFor, weekFor } from "./hours";
+import { busyAround, checkSlot, type SlotCheck } from "./slots";
+
+/** the code the booking screen shows for a slot the engine refused */
+function slotError(reason: Extract<SlotCheck, { ok: false }>["reason"]): string {
+  if (reason === "closed") return "closed";
+  if (reason === "timeoff") return "off";
+  if (reason === "past") return "late";
+  return "slot";
+}
 
 export async function createBooking(formData: FormData) {
   const user = await currentUser();
@@ -53,6 +64,24 @@ export async function createBooking(formData: FormData) {
   const chosen = staffId ? (team.find((s) => s.id === staffId) ?? null) : null;
   if (staffId && !chosen) redirect(`/salon/${salon.slug}/book?error=slot`);
 
+  // the slot must exist in the salon's own week and the whole service must fit: open that
+  // day, not a day off, and no stylist busy anywhere inside the interval, not just at its start
+  const rules = rulesFor(salon);
+  const window = { ttlMs: rules.pendingTtlMin * 60000, closeBeforeMs: rules.pendingCloseBeforeMin * 60000 };
+  const week = await weekFor(salon);
+  const timeOff = await timeOffFor(salonId);
+  const verdict = checkSlot({
+    tz: salon.timezone,
+    week,
+    timeOff,
+    durationMin: service.durationMin,
+    team: team.map((t) => t.id),
+    busy: await busyAround(salonId, startsAt, 12, window),
+    start: startsAt,
+    wanted: chosen?.id ?? null,
+  });
+  if (!verdict.ok) redirect(`/salon/${salon.slug}/book?error=${slotError(verdict.reason)}`);
+
   const homeAddress = salon.type === "INDIVIDUAL" && homeService ? address : null;
   const homeNote = salon.type === "INDIVIDUAL" && homeService ? addressNote || null : null;
   // the pin the customer dropped on the map, when the booking happens at her place
@@ -65,20 +94,25 @@ export async function createBooking(formData: FormData) {
   if (homeAddress && !picked) redirect(`/salon/${salon.slug}/book?error=pin`);
 
   // The slot is claimed inside a transaction, and the partial unique index on
-  // (staffId, startsAt) is the final word if two requests race each other.
+  // (staffId, startsAt) is the final word if two requests race each other. The interval
+  // check below is the real guard: the index only knows the instant a booking starts.
   let created: { id: string } | null = null;
   let conflict = false;
   try {
     created = await db.$transaction(async (tx) => {
-      const taken = await tx.booking.findMany({
-        where: { salonId, startsAt, status: { in: ["PENDING", "CONFIRMED"] } },
-        select: { staffId: true },
+      const fresh = await busyAround(salonId, startsAt, 12, window);
+      const again = checkSlot({
+        tz: salon.timezone,
+        week,
+        timeOff,
+        durationMin: service.durationMin,
+        team: team.map((t) => t.id),
+        busy: fresh,
+        start: startsAt,
+        wanted: chosen?.id ?? null,
       });
-      const busy = new Set(taken.map((t) => t.staffId));
-      // with no team on record, fall back to one booking per salon per instant
-      const assigned = team.length === 0 ? null : (chosen ?? team.find((s) => !busy.has(s.id)) ?? null);
-      if (team.length > 0 && !assigned) return null;
-      if (team.length === 0 && taken.length > 0) return null;
+      if (!again.ok) return null;
+      const assigned = again.staffId ? team.find((s) => s.id === again.staffId) ?? null : null;
 
       const text = bookingMessage({
         customerName: user.name,
@@ -165,4 +199,75 @@ export async function cancelBooking(formData: FormData) {
   revalidatePath("/bookings");
   revalidatePath("/owner");
   redirect("/bookings?cancelled=1");
+}
+
+/**
+ * The customer moves her appointment instead of cancelling and starting again.
+ * Same service, the same stylist when she is free, a slot the engine accepts, and
+ * the salon is told because its day changed. The rule is the same as cancelling:
+ * two hours before the appointment.
+ */
+export async function rescheduleBooking(formData: FormData) {
+  const user = await currentUser();
+  if (!user) redirect("/welcome");
+  const id = String(formData.get("id") ?? "");
+  const iso = String(formData.get("startsAt") ?? "");
+  const next = new Date(iso);
+  if (Number.isNaN(next.getTime())) redirect(`/booking/${id}/reschedule?error=slot`);
+
+  const booking = await db.booking.findUnique({ where: { id }, include: { salon: true, service: true } });
+  if (!booking || booking.customerId !== user.id) redirect("/bookings");
+  if (booking.status !== "PENDING" && booking.status !== "CONFIRMED") redirect(`/booking/${id}?error=state`);
+  const rules = rulesFor(booking.salon);
+  if (booking.startsAt.getTime() - Date.now() < rules.rescheduleWindowMin * 60000) redirect(`/booking/${id}?error=late`);
+
+  const limit = await take(`resched:user:${user.id}`, 8, 10 * 60 * 1000);
+  if (!limit.ok) redirect(`/booking/${id}/reschedule?error=rate`);
+
+  const team = await db.staffMember.findMany({ where: { salonId: booking.salonId, isActive: true }, orderBy: { sortOrder: "asc" } });
+  const week = await weekFor(booking.salon);
+  const timeOff = await timeOffFor(booking.salonId);
+  const verdict = checkSlot({
+    tz: booking.salon.timezone,
+    week,
+    timeOff,
+    durationMin: booking.durationMin,
+    team: team.map((t) => t.id),
+    busy: await busyAround(booking.salonId, next, 12, { excludeBookingId: booking.id, ttlMs: rules.pendingTtlMin * 60000, closeBeforeMs: rules.pendingCloseBeforeMin * 60000 }),
+    start: next,
+    wanted: booking.staffId,
+  });
+  if (!verdict.ok) redirect(`/booking/${id}/reschedule?error=${slotError(verdict.reason)}`);
+
+  const text = bookingMessage({
+    customerName: user.name,
+    serviceName: booking.service.name,
+    startsAt: next,
+    durationMin: booking.durationMin,
+    price: booking.price,
+    staffName: team.find((t) => t.id === verdict.staffId)?.name ?? null,
+    timezone: booking.salon.timezone,
+    address: booking.address,
+    addressNote: booking.addressNote,
+  });
+
+  await db.booking.update({
+    where: { id },
+    data: { startsAt: next, staffId: verdict.staffId, whatsappText: text },
+  });
+
+  // her day moved: the salon is the one told, the customer just did it herself
+  await notifySalonOwner(booking.salonId, "BOOKING_RESCHEDULED", {
+    customer: user.name,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn ?? booking.service.name,
+    startsAt: next,
+    wasAt: booking.startsAt,
+    tz: booking.salon.timezone,
+  });
+
+  revalidate("/owner");
+  revalidate("/bookings");
+  revalidate(`/booking/${id}`);
+  redirect(`/booking/${id}?moved=1`);
 }

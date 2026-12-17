@@ -18,7 +18,7 @@ type Staff = { id: string; name: string; title: string; photo: string | null; ra
 export function BookingForm({
   salonId,
   services,
-  slots,
+  slotsByService,
   days,
   staff = [],
   timezone,
@@ -36,7 +36,7 @@ export function BookingForm({
   staff?: Staff[];
   timezone?: string;
   tzLabel?: string | null;
-  slots: Slot[];
+  slotsByService: Record<string, Slot[]>;
   days: { index: number; weekday: string; dayNum: string }[];
   sage: boolean;
   initialService?: string;
@@ -51,16 +51,21 @@ export function BookingForm({
   // the map card takes plain strings, so these two go through the dictionary here
   const t = (ar: string) => translate(locale, ar);
   const [serviceId, setServiceId] = useState(initialService ?? services[0]?.id ?? "");
-  const [day, setDay] = useState(days.find((d) => slots.some((sl) => sl.day === d.index))?.index ?? 0);
+  const [day, setDay] = useState(0);
   const [slot, setSlot] = useState<string | null>(null);
   const [staffId, setStaffId] = useState<string | null>(null);
   const picked = staff.find((st) => st.id === staffId) ?? null;
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
+  // the slots belong to the chosen service: a 120-minute treatment is not offered where a
+  // 45-minute one is, because the engine clips every start by the service duration
+  const slots = slotsByService[serviceId] ?? [];
   // a slot is offered when the picked stylist is free in it (or when nobody was picked)
+  // a day the chosen service has nothing left in falls back to the first day that has a slot
+  const activeDay = slots.some((s) => s.day === day) ? day : (slots[0]?.day ?? day);
   const daySlots = useMemo(
-    () => slots.filter((s) => s.day === day && (!staffId || s.staffIds.length === 0 || s.staffIds.includes(staffId))),
-    [slots, day, staffId],
+    () => slots.filter((s) => s.day === activeDay && (!staffId || s.staffIds.length === 0 || s.staffIds.includes(staffId))),
+    [slots, activeDay, staffId],
   );
   const chosen = slot ? slots.find((s) => s.iso === slot) : null;
   const accent = sage ? "text-sagedeep" : "text-rosedeep";
@@ -155,7 +160,7 @@ export function BookingForm({
               setSlot(null);
             }}
             className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
-              day === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
+              activeDay === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
             }`}
           >
             <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>

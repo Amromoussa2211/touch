@@ -7,7 +7,7 @@ import { IconCalendar, IconCash, IconCard, IconWhatsApp, IconCheck, IconStore, I
 import { formatEGP, formatEGPIn } from "@/lib/money";
 import { db } from "@/lib/db";
 import { clock, longDate, shortDate, daysBetween, ago, agoIn, clockIn, longDateIn, shortDateIn } from "@/lib/format";
-import { confirmBooking, declineBooking, markAttended, markNoShow } from "@/lib/owner-actions";
+import { cancelBookingBySalon, confirmBooking, declineBooking, markAttended, markNoShow } from "@/lib/owner-actions";
 import { waLink } from "@/lib/whatsapp";
 import { T } from "@/components/t";
 import { Avatar } from "@/components/avatar";
@@ -96,6 +96,9 @@ export default async function OwnerHome({
           </div>
           <NotificationBell count={unread} compact />
           <LocaleSwitch locale={locale} back="/owner" />
+          <Link href="/owner/hours" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-soft shadow-soft">
+            <T ar="المواعيد" />
+          </Link>
           <Link href="/owner/subscription" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
             {salon.isSuspended ? <T ar="موقوف" /> : salon.type === "INDIVIDUAL" ? <T ar="من غير اشتراك" /> : <T ar={salon.subscription?.plan ?? "باقة النمو"} />}
           </Link>
@@ -283,7 +286,24 @@ export default async function OwnerHome({
                         </form>
                       </>
                     ) : (
-                      <span className="flex h-7 flex-1 items-center justify-center rounded-md bg-sheets text-[13px] font-bold text-muted"> <T ar="لسه ميعادها مجاش" /> </span>
+                      <div className="flex flex-1 items-center gap-1.5">
+                        <span className="flex h-7 flex-1 items-center justify-center rounded-md bg-sheets text-[13px] font-bold text-muted"> <T ar="لسه ميعادها مجاش" /> </span>
+                        <details className="shrink-0">
+                          <summary className="flex h-7 cursor-pointer items-center rounded-md bg-dangersoft px-2 text-[13px] font-bold text-danger"><T ar="إلغاء" /></summary>
+                          <form action={cancelBookingBySalon} className="mt-1.5 w-[210px] rounded-xl border border-line bg-card p-2">
+                            <input type="hidden" name="id" value={b.id} />
+                            <select name="reason" className="h-8 w-full rounded-lg border border-line bg-card2 px-1.5 text-[13px] font-semibold">
+                              <option value="ظرف طارئ عند الصالون">ظرف طارئ عند الصالون</option>
+                              <option value="الكوافيرة مش متاحة">الكوافيرة مش متاحة</option>
+                              <option value="الصالون قافل اليوم">الصالون قافل اليوم</option>
+                              <option value="حاجة في العنوان أو الميعاد">حاجة في العنوان أو الميعاد</option>
+                            </select>
+                            <PendingButton className="mt-1.5 h-8 w-full rounded-lg bg-dangersoft text-[13px] font-bold text-danger">
+                              <T ar="اعتذري وأبلغي العميلة" />
+                            </PendingButton>
+                          </form>
+                        </details>
+                      </div>
                     )}
                     {b.startsAt <= now ? (
                       <Link

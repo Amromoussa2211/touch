@@ -123,7 +123,12 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
               })()}
               {(b.status === "PENDING" || b.status === "CONFIRMED") && b.startsAt.getTime() - now.getTime() >= CANCEL_WINDOW_MS ? (
                 <div className="flex-1">
-                  <CancelBooking id={b.id} />
+                  <div className="flex gap-1.5">
+                    <Link href={`/booking/${b.id}/reschedule`} className="grid h-9 flex-1 place-items-center rounded-xl border border-line bg-card text-[13px] font-bold text-soft">
+                      <T ar="غيّري الميعاد" />
+                    </Link>
+                    <div className="flex-1"><CancelBooking id={b.id} /></div>
+                  </div>
                 </div>
               ) : (b.status === "PENDING" || b.status === "CONFIRMED") && b.startsAt.getTime() - now.getTime() < CANCEL_WINDOW_MS ? (
                 <div className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-sheets text-[13px] font-bold text-muted"> <T ar="الإلغاء بيتقفل قبل الميعاد بساعتين" /> </div>

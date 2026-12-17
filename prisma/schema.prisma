@@ -202,6 +202,14 @@ model Salon {
   instagram        String?
   /// her InstaPay payment link (ipn.eg): the customer pays her there, outside the app
   instapayUrl      String?
+  /// booking rules, per salon, seeded with the platform defaults approved on 17 Dec 2026:
+  /// a pending request expires after 12 hours, or 2 hours before the appointment if that comes first
+  pendingTtlMin         Int     @default(720)
+  pendingCloseBeforeMin Int     @default(120)
+  /// how close to the appointment the customer may still move it
+  rescheduleWindowMin   Int     @default(120)
+  /// a salon cancellation inside this many minutes of the appointment is recorded as late
+  cancelLateMin         Int     @default(1440)
   tiktok           String?
   xHandle          String?
   facebook         String?
@@ -214,6 +222,8 @@ model Salon {
   owner        User?               @relation("SalonOwner", fields: [ownerId], references: [id])
   subscription SalonSubscription?
   services     Service[]
+  hours        SalonHours[]
+  timeOff      SalonTimeOff[]
   staff        StaffMember[]
   reviews      Review[]
   bookings     Booking[]
@@ -324,6 +334,12 @@ model Booking {
   paidAt        DateTime?
   whatsappText  String
   source        String         @default("touch")
+  /// who ended it, and why: a salon apology is a different thing from a customer cancel
+  cancelReason  String?
+  cancelledBy   String?
+  cancelledAt   DateTime?
+  /// a salon cancellation inside 24 hours of the appointment is recorded as late
+  cancelledLate Boolean        @default(false)
   note          String?
   address       String?
   addressEn     String?
@@ -668,4 +684,35 @@ model RateLimit {
   key         String   @id
   count       Int      @default(0)
   windowStart DateTime @default(now())
+}
+
+/// The salon's own week: one row per weekday, minutes from midnight in the salon's timezone.
+/// A salon with no rows falls back to a default week derived from its old closing-time field,
+/// so the 335 salons already on the platform keep taking bookings the day this ships.
+model SalonHours {
+  id       String  @id @default(cuid())
+  salonId  String
+  /// 0 = Sunday
+  weekday  Int
+  openMin  Int     @default(600)
+  closeMin Int     @default(1320)
+  closed   Boolean @default(false)
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@unique([salonId, weekday])
+}
+
+/// A day off, a holiday, or a week away: the salon is not bookable between these two instants.
+model SalonTimeOff {
+  id        String   @id @default(cuid())
+  salonId   String
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, startsAt])
 }
