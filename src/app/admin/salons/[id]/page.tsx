@@ -54,7 +54,7 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
             <input
               type="date"
               name="renewsAt"
-              defaultValue={subscription.renewsAt.toISOString().slice(0, 10)}
+              defaultValue={`${partsIn(subscription.renewsAt, "Africa/Cairo").y}-${String(partsIn(subscription.renewsAt, "Africa/Cairo").m).padStart(2, "0")}-${String(partsIn(subscription.renewsAt, "Africa/Cairo").d).padStart(2, "0")}`}
               className="h-9 rounded-xl bg-white/10 px-2 text-[12px] font-semibold text-white outline-none"
             />
             <input
