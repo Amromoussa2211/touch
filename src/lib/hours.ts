@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { partsIn, utcFromZoned } from "./format";
 
 /**
  * The salon's week, in its own timezone.
@@ -44,6 +45,30 @@ export async function weekFor(salon: { id: string; openUntil: string | null }): 
     }
   }
   return week;
+}
+
+/**
+ * Is the salon shut for this whole day?
+ *
+ * The booking screen puts one chip per day in the date strip, and a chip that
+ * opens onto "no slots" is a dead end: the day is dropped from the strip instead.
+ * A day is shut when the weekday is marked closed, when the open window is empty,
+ * or when one day off (a holiday, a week away) covers the whole open window.
+ * A day that is merely full is not shut - the salon is open, and the customer can
+ * still see that the day exists.
+ */
+export function dayShut(opts: {
+  tz: string;
+  week: DayHours[];
+  timeOff: { startsAt: Date; endsAt: Date }[];
+  base: Date;
+}): boolean {
+  const p = partsIn(opts.base, opts.tz);
+  const day = opts.week[p.weekday];
+  if (!day || day.closed || day.closeMin <= day.openMin) return true;
+  const open = utcFromZoned(opts.tz, p.y, p.m, p.d, Math.floor(day.openMin / 60), day.openMin % 60);
+  const close = utcFromZoned(opts.tz, p.y, p.m, p.d, Math.floor(day.closeMin / 60), day.closeMin % 60);
+  return opts.timeOff.some((o) => o.startsAt.getTime() <= open.getTime() && o.endsAt.getTime() >= close.getTime());
 }
 
 export async function timeOffFor(salonId: string) {

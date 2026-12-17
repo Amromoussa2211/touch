@@ -5,7 +5,7 @@ import { getSalon } from "@/lib/queries";
 import { BookingForm } from "./booking-form";
 import { TopBar } from "@/components/ui";
 import { dayNameIn, partsIn, tzCity } from "@/lib/format";
-import { rulesFor, timeOffFor, weekFor } from "@/lib/hours";
+import { dayShut, rulesFor, timeOffFor, weekFor } from "@/lib/hours";
 import { buildSlots, busyForRange } from "@/lib/slots";
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
@@ -50,6 +50,8 @@ export default async function BookPage({
   const days: { index: number; weekday: string; dayNum: string }[] = [];
   for (let d = 0; d < 6; d++) {
     const base = new Date(now.getTime() + d * 86400000);
+    // a shut day is not offered as a chip at all: it used to open onto "no slots"
+    if (dayShut({ tz, week, timeOff, base })) continue;
     const p = partsIn(base, tz);
     days.push({ index: d, weekday: dayNameIn(base, locale, tz), dayNum: String(p.d) });
   }

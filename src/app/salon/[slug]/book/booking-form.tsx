@@ -146,52 +146,61 @@ export function BookingForm({
         </>
       ) : null}
 
-      <div className="flex items-baseline justify-between px-[22px] pt-4">
-        <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
-        <span className="text-[13px] font-bold text-muted"><T ar="ديسمبر 2026" /></span>
-      </div>
-      <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
-        {days.map((d) => (
-          <button
-            key={d.index}
-            type="button"
-            onClick={() => {
-              setDay(d.index);
-              setSlot(null);
-            }}
-            className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
-              activeDay === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
-            }`}
-          >
-            <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>
-            <span className="num font-kufi text-[15px] font-bold">{d.dayNum}</span>
-          </button>
-        ))}
-      </div>
+      {days.length === 0 ? (
+        // the salon is shut for every day in the window: no chips, and no slot grid behind them
+        <div className="mx-[22px] mt-4 rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted shadow-soft">
+          <T ar="الصالون مقفول الأيام الجاية — جربي تاني بعدين أو كلمي الصالون" />
+        </div>
+      ) : (
+        <>
+        <div className="flex items-baseline justify-between px-[22px] pt-4">
+          <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
+          <span className="text-[13px] font-bold text-muted"><T ar="ديسمبر 2026" /></span>
+        </div>
+        <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
+          {days.map((d) => (
+            <button
+              key={d.index}
+              type="button"
+              onClick={() => {
+                setDay(d.index);
+                setSlot(null);
+              }}
+              className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
+                activeDay === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
+              }`}
+            >
+              <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>
+              <span className="num font-kufi text-[15px] font-bold">{d.dayNum}</span>
+            </button>
+          ))}
+        </div>
 
-      <div className="flex items-baseline justify-between px-[22px] pt-4">
-        <h3 className="text-[13px] font-bold"><T ar="اختاري الميعاد" /></h3>
-        <span className="num text-[13px] font-bold text-muted" title={timezone}>
-          {daySlots.length}{" "}
-          <T ar="مواعيد فاضية" />
-          {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
-        </span>
-      </div>
-      <div className="mt-2 grid grid-cols-3 gap-1.5 px-[22px]">
-        {daySlots.map((s) => (
-          <button
-            key={s.iso}
-            type="button"
-            onClick={() => setSlot(s.iso)}
-            className={`flex h-[38px] items-center justify-center rounded-xl border text-[13px] font-bold ${
-              slot === s.iso ? "border-ink bg-sel text-selfg" : "border-line bg-card text-ink"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-        {daySlots.length === 0 ? <div className="col-span-3 py-3 text-center text-[13px] font-semibold text-muted"><T ar="مفيش مواعيد فاضية اليوم ده — جربي يوم تاني" /></div> : null}
-      </div>
+        <div className="flex items-baseline justify-between px-[22px] pt-4">
+          <h3 className="text-[13px] font-bold"><T ar="اختاري الميعاد" /></h3>
+          <span className="num text-[13px] font-bold text-muted" title={timezone}>
+            {daySlots.length}{" "}
+            <T ar="مواعيد فاضية" />
+            {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5 px-[22px]">
+          {daySlots.map((s) => (
+            <button
+              key={s.iso}
+              type="button"
+              onClick={() => setSlot(s.iso)}
+              className={`flex h-[38px] items-center justify-center rounded-xl border text-[13px] font-bold ${
+                slot === s.iso ? "border-ink bg-sel text-selfg" : "border-line bg-card text-ink"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+          {daySlots.length === 0 ? <div className="col-span-3 py-3 text-center text-[13px] font-semibold text-muted"><T ar="مفيش مواعيد فاضية اليوم ده — جربي يوم تاني" /></div> : null}
+        </div>
+        </>
+      )}
 
       {individual ? (
         <div className="mx-[22px] mt-4 rounded-2xl bg-card p-3 shadow-soft">
@@ -233,7 +242,7 @@ export function BookingForm({
         <div className="mt-1.5 flex items-center justify-between text-[13px]">
           <span className="font-semibold text-muted"><T ar="الميعاد" /></span>
           <span className="num font-bold">
-            {chosen ? `${days.find((d) => d.index === day)?.weekday} · ${chosen.label}${tzLabel ? ` · ${locale === "en" ? "salon time" : "بتوقيت"} ${tzLabel}` : ""}` : <T ar="لسه مختارتيش" />}
+            {chosen ? `${days.find((d) => d.index === activeDay)?.weekday} · ${chosen.label}${tzLabel ? ` · ${locale === "en" ? "salon time" : "بتوقيت"} ${tzLabel}` : ""}` : <T ar="لسه مختارتيش" />}
           </span>
         </div>
         {staff.length > 1 ? (
