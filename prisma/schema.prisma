@@ -98,6 +98,9 @@ model User {
   /// of search and out of booking until it is reactivated
   isActive     Boolean  @default(true)
   clientRating Float    @default(4.8)
+  /// the person deleted their own account: the row stays so the salon keeps its records,
+  /// the account cannot sign in again, and the admin can see it was deleted and when
+  deletedAt    DateTime?
   createdAt    DateTime @default(now())
 
   salon       Salon?              @relation("SalonOwner")
@@ -114,6 +117,8 @@ model User {
   staff       StaffMember[]
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
+  consents          Consent[]
+  phoneChanges      PhoneChangeRequest[]
 
   @@index([role])
 }
@@ -766,6 +771,41 @@ model Notification {
 
   @@index([userId, sortAt])
   @@index([scheduledFor, pushedAt])
+}
+
+/// the terms and privacy version a person accepted, and when. A record, not a checkbox:
+/// it is what lets the platform say which text each account agreed to.
+model Consent {
+  id         String   @id @default(cuid())
+  userId     String
+  /// TERMS or PRIVACY
+  kind       String
+  version    String
+  acceptedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, version])
+  @@index([userId])
+}
+
+/// a request to change the login number. Self-verification needs a real SMS provider,
+/// so for now the platform approves it by hand.
+model PhoneChangeRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  currentPhone String
+  newPhone     String
+  /// PENDING, APPROVED or REJECTED
+  status       String    @default("PENDING")
+  note         String?
+  createdAt    DateTime  @default(now())
+  decidedAt    DateTime?
+  decidedBy    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
 }
 
 /// one browser or phone that agreed to receive push. The push service gives each

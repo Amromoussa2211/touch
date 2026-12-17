@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "node scripts/ensure-constraints.mjs && node scripts/ensure-shop-schema.mjs && node scripts/ensure-phase0-schema.mjs && node scripts/ensure-phase1-schema.mjs && node scripts/ensure-phase2-schema.mjs && node scripts/ensure-phase3-schema.mjs && next build",
+    "vercel-build": "node scripts/ensure-constraints.mjs && node scripts/ensure-shop-schema.mjs && node scripts/ensure-phase0-schema.mjs && node scripts/ensure-phase1-schema.mjs && node scripts/ensure-phase2-schema.mjs && node scripts/ensure-phase3-schema.mjs && node scripts/ensure-phase4-schema.mjs && next build",
     "start": "next start",
     "db:up": "bash scripts/db.sh start",
     "db:down": "bash scripts/db.sh stop",

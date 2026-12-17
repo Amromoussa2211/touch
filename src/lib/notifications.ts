@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { clock, clockIn, longDate, longDateIn } from "./format";
+import { clock, clockIn, longDate, longDateIn, prettyPhone } from "./format";
 import { formatEGPIn } from "./money";
 import { queuePush } from "./push";
 
@@ -51,7 +51,13 @@ export type NotificationKind =
   | "ORDER_PAYMENT_WAITING"
   // money, to the salon
   | "TRANSFER_RECORDED"
-  | "SUBSCRIPTION_RENEWS_SOON";
+  | "SUBSCRIPTION_RENEWS_SOON"
+  // the account itself
+  | "PHONE_CHANGED"
+  | "PHONE_CHANGE_REJECTED"
+  // the platform, about accounts
+  | "ACCOUNT_DELETED"
+  | "PHONE_CHANGE_REQUEST";
 
 export type NotificationIcon =
   | "calendar"
@@ -418,6 +424,46 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `Your ${d.planEn ?? d.plan ?? "Growth"} plan renews on ${d.renewsOnEn ?? d.renewsOn ?? ""} for ${money(Number(d.amount ?? 0)).en}. If you do not want to continue, tell us before then.`,
         href: "/owner/subscription",
         icon: "calendar",
+      };
+
+    case "PHONE_CHANGED":
+      return {
+        title: "رقم موبايلك اتغير",
+        titleEn: "Your mobile number changed",
+        body: `بقى ${prettyPhone(String(d.phone ?? ""))} — ادخلي بيه من المرة الجاية. حجوزاتك وفلوسك زي ما هي.`,
+        bodyEn: `It is now ${d.phone ?? ""}. Sign in with it next time; your bookings and money are untouched.`,
+        href: "/account",
+        icon: "user",
+      };
+
+    case "PHONE_CHANGE_REJECTED":
+      return {
+        title: "طلب تغيير الرقم ماتوافقش عليه",
+        titleEn: "Your number change was not approved",
+        body: `الرقم فضل زي ما هو${d.note ? ` — ${d.note}` : ""}. لو محتاجة تغيّره كلمي الدعم.`,
+        bodyEn: `Your number is unchanged${d.note ? ` — ${d.note}` : ""}. Contact support if you still need to change it.`,
+        href: "/account",
+        icon: "user",
+      };
+
+    case "ACCOUNT_DELETED":
+      return {
+        title: "حساب اتحذف",
+        titleEn: "An account was deleted",
+        body: `${d.name ?? ""} (${prettyPhone(String(d.phone ?? ""))}) حذف حسابه بنفسه${d.reason ? ` — السبب: ${d.reason}` : ""}. الحجوزات والفلوس باقية في السجلات.`,
+        bodyEn: `${d.name ?? ""} (${d.phone ?? ""}) deleted their account${d.reason ? ` — reason: ${d.reason}` : ""}. The bookings and the money stay in the records.`,
+        href: "/admin/users",
+        icon: "user",
+      };
+
+    case "PHONE_CHANGE_REQUEST":
+      return {
+        title: "طلب تغيير رقم موبايل",
+        titleEn: "A mobile number change request",
+        body: `${d.name ?? ""} عايزة تغيّر رقمها من ${prettyPhone(String(d.phone ?? ""))} لـ ${prettyPhone(String(d.newPhone ?? ""))}.`,
+        bodyEn: `${d.name ?? ""} wants to change the number from ${d.phone ?? ""} to ${d.newPhone ?? ""}.`,
+        href: "/admin/users",
+        icon: "user",
       };
 
     case "STOCK_LOW":

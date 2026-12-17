@@ -123,6 +123,11 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
                 <span><T ar="اتحوّل" /> <Price p={r.transferred} /></span>
                 <span className={r.stillDue > 0 ? "text-warnon" : "text-okon"}><T ar="باقي" /> <Price p={r.stillDue} /></span>
               </div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <a href={`/api/export?what=money&salon=${r.salonId}&period=${period}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="كشف (CSV)" /></a>
+                <a href={`/api/export?what=bookings&salon=${r.salonId}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="الحجوزات" /></a>
+                <a href={`/api/export?what=customers&salon=${r.salonId}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="العملاء" /></a>
+              </div>
               <form action={recordSalonTransfer} className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <input type="hidden" name="salonId" value={r.salonId} />
                 <input type="hidden" name="period" value={period} />

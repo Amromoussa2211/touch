@@ -62,7 +62,7 @@ export async function currentUser() {
   if (!s) return null;
   const u = await db.user.findUnique({ where: { id: s.userId }, include: { salon: true } });
   // a deactivated account loses the session with it: every guarded screen sends her to /welcome
-  if (!u || !u.isActive) return null;
+  if (!u || !u.isActive || u.deletedAt) return null;
   return u;
 }
 

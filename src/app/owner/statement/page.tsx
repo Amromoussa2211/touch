@@ -103,6 +103,16 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
         )}
       </div>
 
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="text-[13px] font-bold"><T ar="نزّلي بياناتك" /></div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <a href={`/api/export?what=money&period=${period}`} className="flex h-9 items-center rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="كشف الحساب (CSV)" /></a>
+          <a href="/api/export?what=bookings" className="flex h-9 items-center rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="الحجوزات" /></a>
+          <a href="/api/export?what=customers" className="flex h-9 items-center rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="العملاء" /></a>
+          <a href="/api/export?what=orders" className="flex h-9 items-center rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="طلبات المتجر" /></a>
+        </div>
+      </div>
+
       <div className="mx-[22px] mt-3 rounded-xl bg-card p-2.5 text-[12px] font-semibold leading-relaxed text-muted shadow-soft">
         <T ar="التوصيل على طلبات المتجر بيتحسب مرة واحدة على الطلب وبيكون خط للمنصة، مش جزء من صافي حسابك. والكاش اللي بتحصليه من عملائك مسجّل هنا كمرجع، مش مبلغ عليكي." />
       </div>

@@ -93,7 +93,11 @@ export async function verifyOtp(formData: FormData) {
 
   const existing = await db.user.findUnique({ where: { phone } });
   if (existing) {
-    // deactivated by an admin: the code is spent, no session is handed out
+    // deleted by the person herself, or deactivated by an admin: no session either way
+    if (existing.deletedAt) {
+      jar.delete(PENDING);
+      redirect("/login?error=deleted");
+    }
     if (!existing.isActive) {
       jar.delete(PENDING);
       redirect("/login?error=blocked");
