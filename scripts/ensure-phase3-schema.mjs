@@ -33,6 +33,27 @@ const statements = [
    )`,
   `CREATE INDEX IF NOT EXISTS "SalonTransfer_salonId_period_idx" ON "SalonTransfer" ("salonId", "period")`,
   `CREATE INDEX IF NOT EXISTS "SalonTransfer_recordedAt_idx" ON "SalonTransfer" ("recordedAt")`,
+  // orders placed before the ledger existed still have to sit in it: one line per
+  // seller for the sale, one for the platform's cut, one for the delivery fee.
+  // The NOT EXISTS guards keep this a one-time backfill, safe to run on every build.
+  `INSERT INTO "LedgerEntry" ("id", "salonId", "kind", "amount", "orderId", "description", "occurredAt")
+     SELECT 'le_sale_' || s."orderId" || '_' || s."salonId", s."salonId", 'SHOP_SALE', s."subtotal", s."orderId",
+            'مبيعات متجر · طلب ' || o."number", o."createdAt"
+     FROM "OrderSeller" s JOIN "Order" o ON o."id" = s."orderId"
+     WHERE s."status" NOT IN ('CANCELLED','EXPIRED') AND s."subtotal" > 0
+       AND NOT EXISTS (SELECT 1 FROM "LedgerEntry" l WHERE l."orderId" = s."orderId" AND l."salonId" = s."salonId" AND l."kind" = 'SHOP_SALE')`,
+  `INSERT INTO "LedgerEntry" ("id", "salonId", "kind", "amount", "orderId", "description", "occurredAt")
+     SELECT 'le_shopcom_' || s."orderId" || '_' || s."salonId", s."salonId", 'SHOP_COMMISSION', s."commission", s."orderId",
+            'عمولة متجر · طلب ' || o."number", o."createdAt"
+     FROM "OrderSeller" s JOIN "Order" o ON o."id" = s."orderId"
+     WHERE s."status" NOT IN ('CANCELLED','EXPIRED') AND s."commission" > 0
+       AND NOT EXISTS (SELECT 1 FROM "LedgerEntry" l WHERE l."orderId" = s."orderId" AND l."kind" = 'SHOP_COMMISSION')`,
+  `INSERT INTO "LedgerEntry" ("id", "salonId", "kind", "amount", "orderId", "description", "occurredAt")
+     SELECT 'le_del_' || o."id", NULL, 'SHOP_DELIVERY', o."deliveryFee", o."id",
+            'توصيل · طلب ' || o."number", o."createdAt"
+     FROM "Order" o
+     WHERE o."deliveryFee" > 0 AND o."status" NOT IN ('CANCELLED','EXPIRED')
+       AND NOT EXISTS (SELECT 1 FROM "LedgerEntry" l WHERE l."orderId" = o."id" AND l."kind" = 'SHOP_DELIVERY')`,
 ];
 
 for (const sql of statements) {

@@ -6,7 +6,8 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { notifySalonOwner } from "./notifications";
 import { egp } from "./money";
-import { writeLedger } from "./money-ledger";
+import { periodLabel, writeLedger } from "./money-ledger";
+import { utcFromZoned } from "./format";
 import { nextMonthStartIn } from "./format";
 
 async function requireAdmin() {
@@ -87,11 +88,36 @@ export async function recordSalonTransfer(formData: FormData) {
     return created;
   });
 
-  await notifySalonOwner(salonId, "TRANSFER_RECORDED", { amount, period, method, reference });
+  await notifySalonOwner(salonId, "TRANSFER_RECORDED", { amount, period: periodLabel(period), method, reference });
 
   revalidatePath("/admin/money");
   revalidatePath("/owner/statement");
   redirect(`/admin/money?period=${period}&done=transfer&t=${transfer.id}`);
+}
+
+/**
+ * ops: a salon paid outside the app, so its period is extended by hand.
+ *
+ * The renewal date is what every screen reads: the owner's card, the admin list and
+ * the money. Setting it here is how a payment that arrived on Vodafone Cash becomes a
+ * new period, and it is also what makes the week-before reminder land on the right day.
+ */
+export async function setSubscriptionRenewal(formData: FormData) {
+  await requireAdmin();
+  const salonId = String(formData.get("salonId") ?? "");
+  const day = String(formData.get("renewsAt") ?? "");
+  const price = Number(String(formData.get("price") ?? "").replace(/[^\d.]/g, ""));
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!salonId || !m) redirect(`/admin/salons/${salonId}`);
+  const renewsAt = utcFromZoned("Africa/Cairo", Number(m[1]), Number(m[2]), Number(m[3]), 0, 0);
+  await db.salonSubscription.updateMany({
+    where: { salonId },
+    data: { renewsAt, status: "ACTIVE", ...(Number.isFinite(price) && price > 0 ? { price: egp(price) } : {}) },
+  });
+  revalidatePath(`/admin/salons/${salonId}`);
+  revalidatePath("/owner/subscription");
+  revalidatePath("/admin/money");
+  redirect(`/admin/salons/${salonId}?done=renewal`);
 }
 
 /** ops: pause a salon. It disappears from search and cannot take new bookings. */

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { setSalonState, setServiceActive, setStaffActive } from "@/lib/admin-crud";
+import { setSubscriptionRenewal } from "@/lib/admin-actions";
 import { SalonForm } from "../salon-form";
 import { ServiceForm, StaffForm } from "./forms";
 import { T } from "@/components/t";
@@ -20,6 +21,7 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
     },
   });
   if (!salon) notFound();
+  const subscription = await db.salonSubscription.findUnique({ where: { salonId: salon.id } });
 
   return (
     <div className="pb-6">
@@ -34,6 +36,32 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
           </div>
         </div>
       </div>
+
+      {subscription ? (
+        <form action={setSubscriptionRenewal} className="mx-[22px] mt-3 rounded-2xl bg-white/[.06] p-3">
+          <input type="hidden" name="salonId" value={salon.id} />
+          <div className="text-[13px] font-bold"><T ar="الاشتراك" /></div>
+          <div className="num mt-1 text-[12px] font-semibold text-white/45">
+            <T ar="بيتجدد في" /> {subscription.renewsAt.toISOString().slice(0, 10)} · <Price p={subscription.price} />
+          </div>
+          <div className="mt-2 flex gap-1.5">
+            <input
+              type="date"
+              name="renewsAt"
+              defaultValue={subscription.renewsAt.toISOString().slice(0, 10)}
+              className="h-9 rounded-xl bg-white/10 px-2 text-[12px] font-semibold text-white outline-none"
+            />
+            <input
+              name="price"
+              inputMode="decimal"
+              defaultValue={Math.round(subscription.price / 100)}
+              className="num h-9 w-[74px] rounded-xl bg-white/10 px-2 text-[12px] font-bold text-white outline-none"
+              aria-label="price"
+            />
+            <button className="h-9 flex-1 rounded-xl bg-rose text-[12px] font-bold text-white"><T ar="تحديث الاشتراك" /></button>
+          </div>
+        </form>
+      ) : null}
 
       {!salon.nameEn || !salon.phone ? (
         <div className="mx-[22px] mt-3 rounded-xl bg-[#3A2A16]/70 p-2.5 text-[13px] font-bold text-warnon">
