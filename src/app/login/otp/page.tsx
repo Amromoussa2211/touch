@@ -33,6 +33,7 @@ export default async function OtpPage({ searchParams }: { searchParams: Promise<
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="اكتبي الكود" sub={sub} back="/login" />
       {error === "code" ? <div className="mt-4 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الكود مش صح أو انتهت صلاحيته" /></div> : null}
+      {error === "rate" ? <div className="mt-4 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="محاولات كتير في وقت قصير — استني شوية وجربي تاني" /></div> : null}
       <OtpForm demoCode={live?.code ?? null} minutes={CONFIG.otpLifetimeMinutes} demo={demo} />
     </div>
   );

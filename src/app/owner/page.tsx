@@ -109,6 +109,9 @@ export default async function OwnerHome({
         {sp.done === "confirmed" ? <div className="mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="تم تأكيد الحجز ✓" /></div> : null}
         {sp.done === "declined" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="تم الاعتذار عن الحجز" /></div> : null}
         {sp.done === "attended" ? <div className="mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="تم تسجيل الحضور ✓ — لسه تقدرى تسجلي الدفع" /></div> : null}
+        {sp.error === "state" ? (
+          <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحجز ده اتغير من ساعة ما الشاشة دي اتفتحت — محدش اتغير فيه حاجة. حدّثي الصفحة وشوفيه في حالته الحالية." /></div>
+        ) : null}
         {sp.error === "early" ? (
           <div className="mt-3 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft"><T ar="الحجز ده وقته لسه مجاش — مينفعش تسجلي حضور قبل ميعاده" /></div>
         ) : null}

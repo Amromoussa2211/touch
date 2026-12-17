@@ -10,6 +10,7 @@ import { randomInt } from "node:crypto";
 import { normalizePhone } from "./phone";
 import { COUNTRY_COOKIE } from "./country-pref";
 import { DISTRICT_NAMES } from "./districts";
+import { ipKey, take } from "./rate-limit";
 
 const PENDING = "touch_pending_phone";
 
@@ -19,6 +20,9 @@ export async function requestOtp(formData: FormData) {
   if (!phone) {
     redirect("/login?error=phone");
   }
+  // the same address asking for codes over and over is not a person logging in
+  const addressLimit = await take(await ipKey("otp:send"), 12, 60 * 60 * 1000);
+  if (!addressLimit.ok) redirect("/login?error=rate");
   // a new login starts from nobody: an abandoned or failed attempt must never
   // leave the previous person signed in under the next one's phone number
   await clearSession();
@@ -65,6 +69,9 @@ export async function verifyOtp(formData: FormData) {
   const phone = jar.get(PENDING)?.value;
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   if (!phone) redirect("/login");
+  // guessing is counted per address as well as per code, so a fresh code does not reset the tries
+  const guessLimit = await take(await ipKey("otp:verify"), 25, 10 * 60 * 1000);
+  if (!guessLimit.ok) redirect("/login/otp?error=rate");
   if (code.length !== CONFIG.otpLength) redirect("/login/otp?error=code");
 
   const otp = await db.otpCode.findFirst({

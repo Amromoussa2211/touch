@@ -28,6 +28,9 @@ export async function confirmBooking(formData: FormData) {
     include: { service: { select: { name: true, nameEn: true } } },
   });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // only a request that is genuinely still waiting may be confirmed: a second tap,
+  // or a stale screen left open overnight, must not rewrite a cancelled or finished booking
+  if (booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   await db.booking.update({ where: { id }, data: { status: "CONFIRMED" } });
 
   // the answer she is waiting for, then the two reminders her appointment needs
@@ -64,6 +67,8 @@ export async function declineBooking(formData: FormData) {
     include: { service: { select: { name: true, nameEn: true } } },
   });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // an apology answers a request that is still waiting, nothing else
+  if (booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   await db.booking.update({ where: { id }, data: { status: "DECLINED" } });
 
   await notify(booking.customerId, "BOOKING_DECLINED", {
@@ -87,7 +92,8 @@ export async function markAttended(formData: FormData) {
   const id = String(formData.get("id"));
   const booking = await db.booking.findUnique({ where: { id } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
-  // attendance is only meaningful once the appointment time has passed
+  // attendance answers a confirmed appointment, and only once its time has passed
+  if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   if (booking.startsAt.getTime() > Date.now()) redirect("/owner?error=early");
   await db.booking.update({ where: { id }, data: { status: "COMPLETED" } });
   revalidatePath("/owner");
@@ -100,6 +106,8 @@ export async function markNoShow(formData: FormData) {
   const id = String(formData.get("id"));
   const booking = await db.booking.findUnique({ where: { id } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // a no-show is recorded on an appointment that was still expected
+  if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   if (booking.startsAt.getTime() > Date.now()) redirect("/owner?error=early");
   await db.booking.update({ where: { id }, data: { status: "NO_SHOW" } });
   revalidatePath("/owner");
@@ -116,6 +124,10 @@ export async function recordPayment(formData: FormData) {
 
   const booking = await db.booking.findUnique({ where: { id }, include: { service: true } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // a cancelled or declined appointment takes no money: the guard comes before the write
+  if (booking.status === "CANCELLED" || booking.status === "DECLINED") {
+    redirect(`/owner/customers/${booking.customerId}/pay?booking=${booking.id}&error=state`);
+  }
   // recording the payment also records attendance, the stamp and the commission, so it waits
   // for the appointment like attendance does: money is taken in the salon at the visit
   if (booking.startsAt.getTime() > Date.now()) {

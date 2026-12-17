@@ -76,6 +76,9 @@ export default async function BookPage({
       {error === "slot" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الميعاد ده اتحجز قبلك — اختاري ميعاد تاني" /></div>
       ) : null}
+      {error === "rate" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="حاولتي تحجزي كتير في وقت قصير — استني شوية وجربي تاني" /></div>
+      ) : null}
       {error === "dup" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="عندك حجز تاني في نفس الميعاد — شوفيه في «حجوزاتي»" /></div>
       ) : null}

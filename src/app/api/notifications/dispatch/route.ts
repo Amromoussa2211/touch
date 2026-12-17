@@ -1,47 +1,42 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { pushConfigured, pushNotifications } from "@/lib/push";
+import { runDispatch } from "@/lib/dispatch";
 
 /**
- * The only clock in the notification system: reminders are written when a booking
- * is confirmed and wait for their own moment, and this endpoint sends the ones
- * whose moment has come. Everything else is pushed the instant it happens.
+ * The dispatcher's door for a scheduler: Vercel Cron, an external cron, or
+ * anything else that can make an HTTPS request on a timer.
  *
- * It is not public. It answers only with the shared secret in NOTIFICATIONS_DISPATCH_SECRET,
- * either as a bearer token or as ?key=. With no secret configured it refuses to
- * run at all rather than become an open door.
+ * It is not public. It answers only with the shared secret, either as a bearer
+ * token or as ?key=. Vercel sends CRON_SECRET as a bearer token automatically,
+ * so both names are accepted, and with neither configured it refuses to run at
+ * all rather than become an open door.
  *
- * Trigger it from whatever scheduler the deployment has: a Vercel cron, a Supabase
- * pg_cron job that calls this URL, or any external scheduler. Every five minutes
- * is plenty; a minute is harmless.
+ * Safe to call as often as anything likes: every notification row is claimed
+ * before it is sent, so a second caller in the same second sends nothing twice.
  */
 
 export const dynamic = "force-dynamic";
 
-async function handle(req: Request) {
-  const secret = process.env.NOTIFICATIONS_DISPATCH_SECRET ?? "";
-  if (!secret) {
-    return NextResponse.json({ error: "dispatch is not configured" }, { status: 503 });
-  }
+function authorized(req: Request): boolean {
   const url = new URL(req.url);
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "") || (url.searchParams.get("key") ?? "");
-  if (given !== secret) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
-  if (!pushConfigured()) {
-    return NextResponse.json({ error: "push keys are not set" }, { status: 503 });
-  }
+  if (!given) return false;
+  const secrets = [process.env.CRON_SECRET, process.env.NOTIFICATIONS_DISPATCH_SECRET].filter((s): s is string => Boolean(s && s.length));
+  if (!secrets.length) return false;
+  return secrets.some((s) => s === given);
+}
 
-  const now = new Date();
-  const due = await db.notification.findMany({
-    where: { scheduledFor: { lte: now }, pushedAt: null, readAt: null },
-    orderBy: { scheduledFor: "asc" },
-    take: 100,
-    select: { id: true, userId: true, title: true, body: true, href: true, icon: true },
-  });
-
-  const result = await pushNotifications(due);
-  return NextResponse.json({ due: due.length, ...result });
+async function handle(req: Request) {
+  if (!authorized(req)) {
+    const configured = Boolean(process.env.CRON_SECRET || process.env.NOTIFICATIONS_DISPATCH_SECRET);
+    return NextResponse.json({ error: configured ? "unauthorized" : "dispatch is not configured" }, { status: configured ? 401 : 503 });
+  }
+  try {
+    const result = await runDispatch();
+    return NextResponse.json(result);
+  } catch (e) {
+    console.error("[dispatch]", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "dispatch failed" }, { status: 500 });
+  }
 }
 
 export async function GET(req: Request) {

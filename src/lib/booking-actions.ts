@@ -6,6 +6,7 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { bookingMessage } from "./whatsapp";
 import { notifySalonOwner } from "./notifications";
+import { ipKey, take } from "./rate-limit";
 
 export async function createBooking(formData: FormData) {
   const user = await currentUser();
@@ -23,6 +24,13 @@ export async function createBooking(formData: FormData) {
   const service = await db.service.findFirst({ where: { id: serviceId, salonId, isActive: true } });
   const startsAt = new Date(iso);
   if (!salon || !service || Number.isNaN(startsAt.getTime())) redirect("/search");
+
+  // a script cannot fill the book with requests: six per customer per ten minutes,
+  // and a looser ceiling per address so one person cannot do it from many accounts
+  const perUser = await take(`book:user:${user.id}`, 6, 10 * 60 * 1000);
+  if (!perUser.ok) redirect(`/salon/${salon.slug}/book?error=rate`);
+  const perAddress = await take(await ipKey("book:ip"), 20, 10 * 60 * 1000);
+  if (!perAddress.ok) redirect(`/salon/${salon.slug}/book?error=rate`);
 
   if (salon.isSuspended) redirect(`/salon/${salon.slug}?error=suspended`);
   // a deactivated account takes no new bookings, even from a link shared before

@@ -633,6 +633,10 @@ model Notification {
   readAt       DateTime?
   pushedAt     DateTime?
   pushError    String?
+  /// a dispatcher claims a row before it sends it, so two clocks firing together
+  /// cannot push the same reminder twice; a stale claim is retaken after five minutes
+  claimedAt    DateTime?
+  claimToken   String?
   createdAt    DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -657,4 +661,11 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// a small fixed-window counter behind the rate limits: sign-in, booking, the dispatcher tick
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
 }
