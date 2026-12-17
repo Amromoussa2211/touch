@@ -7,6 +7,7 @@ import { SalonForm } from "../salon-form";
 import { ServiceForm, StaffForm } from "./forms";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
+import { partsIn } from "@/lib/format";
 
 export default async function SalonAdmin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
   const { id } = await params;
@@ -42,7 +43,12 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
           <input type="hidden" name="salonId" value={salon.id} />
           <div className="text-[13px] font-bold"><T ar="الاشتراك" /></div>
           <div className="num mt-1 text-[12px] font-semibold text-white/45">
-            <T ar="بيتجدد في" /> {subscription.renewsAt.toISOString().slice(0, 10)} · <Price p={subscription.price} />
+            <T ar="بيتجدد في" />{" "}
+            {(() => {
+              // the date is Cairo's, not UTC's: a renewal at midnight on the 20th is the 19th in UTC
+              const p = partsIn(subscription.renewsAt, "Africa/Cairo");
+              return `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
+            })()} · <Price p={subscription.price} />
           </div>
           <div className="mt-2 flex gap-1.5">
             <input

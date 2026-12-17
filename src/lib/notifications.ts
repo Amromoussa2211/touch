@@ -414,8 +414,8 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
       return {
         title: "اشتراكك بيتجدد قريب",
         titleEn: "Your subscription renews soon",
-        body: `باقة ${d.plan ?? "النمو"} هتتجدد يوم ${d.renewsOn ?? ""} بـ ${money(Number(d.amount ?? 0)).ar}. لو مش عايزة تكمل، كلمينا قبل الميعاد.`,
-        bodyEn: `Your ${d.plan ?? "Growth"} plan renews on ${d.renewsOnEn ?? d.renewsOn ?? ""} for ${money(Number(d.amount ?? 0)).en}. If you do not want to continue, tell us before then.`,
+        body: `${d.plan ?? "باقة النمو"} هتتجدد يوم ${d.renewsOn ?? ""} بـ ${money(Number(d.amount ?? 0)).ar}. لو مش عايزة تكمل، كلمينا قبل الميعاد.`,
+        bodyEn: `Your ${d.planEn ?? d.plan ?? "Growth"} plan renews on ${d.renewsOnEn ?? d.renewsOn ?? ""} for ${money(Number(d.amount ?? 0)).en}. If you do not want to continue, tell us before then.`,
         href: "/owner/subscription",
         icon: "calendar",
       };
