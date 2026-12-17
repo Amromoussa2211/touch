@@ -14,6 +14,7 @@ import { pushConfigured, pushNotifications } from "./push";
  */
 export type DispatchResult = {
   due: number;
+  remindersClosed: number;
   claimed: number;
   sent: number;
   failed: number;
@@ -25,7 +26,10 @@ export type DispatchResult = {
 const CLAIM_STALE_MS = 5 * 60 * 1000;
 
 export async function runDispatch(): Promise<DispatchResult> {
-  const out: DispatchResult = { due: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0 };
+  const out: DispatchResult = { due: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0 };
+  // a reminder whose appointment has already happened can never be sent: it is closed
+  // out with the reason on the row, so the queue stops looking like it is stuck
+  out.remindersClosed = await closeRemindersForPastAppointments();
   if (!pushConfigured()) {
     out.skipped = "push-not-configured";
     return out;
@@ -65,6 +69,26 @@ export async function runDispatch(): Promise<DispatchResult> {
   out.gone = result.gone;
   out.remindersMarked = await syncReminderQueue(claimed);
   return out;
+}
+
+/**
+ * Reminders written before the dispatcher existed, for appointments that have
+ * since passed, are not a queue: they are history. Marking them skipped with the
+ * reason is the honest state, and it keeps the queue screen to what is still live.
+ */
+async function closeRemindersForPastAppointments(): Promise<number> {
+  try {
+    const res = await db.$executeRawUnsafe(
+      `UPDATE "Reminder" AS r
+          SET "status" = 'SKIPPED', "error" = 'فات ميعاد الحجز قبل ما الإرسال يشتغل'
+         FROM "Booking" AS b
+        WHERE r."bookingId" = b."id" AND r."status" = 'PENDING' AND b."startsAt" < now()`
+    );
+    return Number(res ?? 0);
+  } catch (e) {
+    console.error("[dispatch] close stale reminders", e instanceof Error ? e.message : e);
+    return 0;
+  }
 }
 
 /**
