@@ -18,7 +18,7 @@ import { LEGAL_VERSION } from "./legal";
 const txt = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
 /** digits only, with the country code kept when it was written */
-export function cleanPhone(raw: string): string {
+function cleanPhone(raw: string): string {
   return raw.replace(/[^\d+]/g, "").replace(/^\+/, "");
 }
 
