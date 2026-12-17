@@ -18,6 +18,7 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { notify, notifySalonOwner, notifyAdmins } from "./notifications";
 import { egp } from "./money";
+import { writeLedger } from "./money-ledger";
 import {
   CUSTOMER_CANCELABLE,
   DELIVERY_FEE,
@@ -116,6 +117,37 @@ async function restoreStock(tx: Tx, orderId: string, salonId?: string | null) {
     if (!it.productId) continue;
     await tx.product.update({ where: { id: it.productId }, data: { stock: { increment: it.qty } } }).catch(() => null);
   }
+}
+
+/**
+ * A cancelled order gives its money back the honest way: a reversing ledger line per
+ * original line, so the month's totals stay true and the history keeps both entries.
+ */
+async function reverseOrderMoney(tx: Tx, orderId: string, description: string, salonId?: string) {
+  const lines = await tx.ledgerEntry.findMany({
+    where: { orderId, kind: { in: ["SHOP_SALE", "SHOP_COMMISSION", "SHOP_DELIVERY"] }, ...(salonId ? { salonId } : {}) },
+  });
+  // only the lines that still stand: a reversal already written is not reversed again
+  const live = lines.filter((l) => l.amount > 0);
+  const reversed = lines.filter((l) => l.amount < 0);
+  const already = reversed.reduce((a, l) => a + Math.abs(l.amount), 0);
+  let budget = already;
+  const out = [];
+  for (const l of live) {
+    if (budget >= l.amount) {
+      budget -= l.amount;
+      continue;
+    }
+    out.push({
+      salonId: l.salonId,
+      kind: l.kind,
+      amount: -(l.amount - budget),
+      orderId,
+      description,
+    });
+    budget = 0;
+  }
+  if (out.length) await writeLedger(tx, out);
 }
 
 /** the order status is a summary of the parts, never something typed in by hand */
@@ -237,6 +269,29 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
       },
     });
     await logEvent(tx, created.id, "ORDER_PLACED", "CUSTOMER", { actorId: user.id });
+    // every pound this order creates is a ledger line of its own: each seller's sale,
+    // the platform's cut (zero today), and the delivery fee as a platform line
+    await writeLedger(tx, [
+      ...[...groups.entries()].map(([sid, g]) => ({
+        salonId: sid,
+        kind: "SHOP_SALE" as const,
+        amount: g.subtotal,
+        orderId: created.id,
+        description: `مبيعات متجر · طلب ${created.number}`,
+      })),
+      ...[...groups.entries()]
+        .filter(([, g]) => g.commission > 0)
+        .map(([sid, g]) => ({
+          salonId: sid,
+          kind: "SHOP_COMMISSION" as const,
+          amount: g.commission,
+          orderId: created.id,
+          description: `عمولة متجر · طلب ${created.number}`,
+        })),
+      ...(deliveryFee > 0
+        ? [{ salonId: null, kind: "SHOP_DELIVERY" as const, amount: deliveryFee, orderId: created.id, description: `توصيل · طلب ${created.number}` }]
+        : []),
+    ]);
     for (const i of items) {
       await tx.product.update({ where: { id: i.productId }, data: { stock: { decrement: i.qty } } });
     }
@@ -318,6 +373,7 @@ export async function declineSellerOrder(fd: FormData) {
       data: { status: "CANCELLED", declinedAt: new Date(), cancelledAt: new Date(), cancelReason: reason },
     });
     await restoreStock(tx, orderId, salonId);
+    await reverseOrderMoney(tx, orderId, `اعتذار الصالون · ${part.order.number}`, salonId);
     await logEvent(tx, orderId, "SELLER_DECLINED", "SELLER", { actorId: user.id, salonId, note: reason });
     await syncOrderStatus(tx, orderId);
   });
@@ -376,8 +432,20 @@ export async function collectSellerCash(fd: FormData) {
   if (part.order.paymentMethod !== "COD" || part.codCollectedAt) return;
   const amount = part.subtotal - part.commission;
 
+  const at = new Date();
   await db.$transaction(async (tx) => {
-    await tx.orderSeller.update({ where: { id: part.id }, data: { codCollectedAt: new Date() } });
+    await tx.orderSeller.update({ where: { id: part.id }, data: { codCollectedAt: at } });
+    // the marker is the moment, and the ledger keeps the pound
+    await writeLedger(tx, [
+      {
+        salonId,
+        kind: "COD_COLLECTED",
+        amount,
+        orderId,
+        description: `كاش متحصّل · طلب ${part.order.number}`,
+        occurredAt: at,
+      },
+    ]);
     await logEvent(tx, orderId, "COD_COLLECTED", "SELLER", { actorId: user.id, salonId, note: String(amount) });
   });
   revalidatePath("/owner/orders");
@@ -428,6 +496,7 @@ export async function cancelOrderByAdmin(fd: FormData) {
     });
     await tx.orderSeller.updateMany({ where: { orderId }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason } });
     await restoreStock(tx, orderId);
+    await reverseOrderMoney(tx, orderId, `إلغاء من المنصة · ${order.number}`);
     await logEvent(tx, orderId, "CANCELLED_ADMIN", "ADMIN", { actorId: user.id, note: reason });
   });
   await notify(order.customerId, "ORDER_CANCELLED_BY_TOUCH", { number: order.number, reason });
@@ -459,6 +528,7 @@ export async function cancelOrderByCustomer(fd: FormData) {
     });
     await tx.orderSeller.updateMany({ where: { orderId }, data: { status: "CANCELLED", cancelledAt: new Date(), cancelReason: reason } });
     await restoreStock(tx, orderId);
+    await reverseOrderMoney(tx, orderId, `إلغاء من العميلة · ${order.number}`);
     await logEvent(tx, orderId, "CANCELLED_CUSTOMER", "CUSTOMER", { actorId: user.id, note: reason });
   });
   for (const s of order.sellers) {
@@ -499,6 +569,7 @@ export async function expireUnpaidOrders(): Promise<number> {
         if (moved.count !== 1) return;
         await tx.orderSeller.updateMany({ where: { orderId: order.id }, data: { status: "EXPIRED" as never } });
         await restoreStock(tx, order.id);
+        await reverseOrderMoney(tx, order.id, `انتهت مدة الدفع · ${order.number}`);
         await logEvent(tx, order.id, "EXPIRED", "SYSTEM");
       });
       closed += 1;

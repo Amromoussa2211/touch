@@ -69,6 +69,16 @@ enum LedgerKind {
   SUBSCRIPTION
   COMMISSION
   REWARD
+  /// a salon's product sales on a shop order: money the salon earned
+  SHOP_SALE
+  /// the platform's cut on a shop line (zero today, the field is ready)
+  SHOP_COMMISSION
+  /// the delivery fee on a shop order: a platform line, never paid to a seller
+  SHOP_DELIVERY
+  /// the seller marked the cash as collected, with the moment it happened
+  COD_COLLECTED
+  /// a transfer the platform recorded to a salon
+  TRANSFER
 }
 
 enum RewardType {
@@ -237,6 +247,7 @@ model Salon {
   offers       Offer[]
   invoices     Invoice[]
   ledger       LedgerEntry[]
+  transfers    SalonTransfer[]
   notes        CustomerNote[]
   loyalty      LoyaltyCard[]
   redemptions  LoyaltyRedemption[]
@@ -461,24 +472,48 @@ model Invoice {
   @@index([salonId, dueDate])
 }
 
-// One line per money event. Subscription and commission are separate lines and
-// are never merged onto a single booking.
+// One line per money event. Subscription, commission, shop sales and transfers are
+// separate lines and are never merged onto one number: a statement reads them apart.
 model LedgerEntry {
   id          String     @id @default(cuid())
-  salonId     String
+  /// null on a platform-only line, such as a shop order's delivery fee
+  salonId     String?
   kind        LedgerKind
   amount      Int
   bookingId   String?
   invoiceId   String?
+  orderId     String?
+  transferId  String?
   description String
   occurredAt  DateTime   @default(now())
 
-  salon   Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon   Salon?    @relation(fields: [salonId], references: [id], onDelete: Cascade)
   booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([salonId, kind, occurredAt])
   @@index([kind, occurredAt])
+  @@index([orderId])
+}
+
+/// a transfer the platform made to a salon, recorded by hand after it happened.
+/// Nothing here moves money: it records that a transfer happened, and when.
+model SalonTransfer {
+  id         String   @id @default(cuid())
+  salonId    String
+  /// the month it settles, "2026-12"
+  period     String
+  amount     Int
+  method     String   @default("فودافون كاش")
+  reference  String?
+  note       String?
+  recordedBy String?
+  recordedAt DateTime @default(now())
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, period])
+  @@index([recordedAt])
 }
 
 /// one row per saved thing: a salon, a stylist, a spa or a shop product

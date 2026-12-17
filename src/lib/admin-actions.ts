@@ -5,6 +5,8 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { notifySalonOwner } from "./notifications";
+import { egp } from "./money";
+import { writeLedger } from "./money-ledger";
 import { nextMonthStartIn } from "./format";
 
 async function requireAdmin() {
@@ -49,6 +51,47 @@ export async function markInvoicePaid(formData: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/invoices");
   redirect("/admin/invoices?done=paid");
+}
+
+/**
+ * ops: the platform transferred money to a salon, and records it here.
+ *
+ * Nothing is moved by this action: it records that a transfer happened, for which
+ * month, by which method and with which reference, writes the ledger line, tells the
+ * salon, and leaves a receipt the salon can open.
+ */
+export async function recordSalonTransfer(formData: FormData) {
+  const admin = await requireAdmin();
+  const salonId = String(formData.get("salonId") ?? "");
+  const period = String(formData.get("period") ?? "");
+  const amount = egp(Number(String(formData.get("amount") ?? "0").replace(/[^\d.]/g, "")) || 0);
+  const method = String(formData.get("method") ?? "").trim() || "فودافون كاش";
+  const reference = String(formData.get("reference") ?? "").trim() || null;
+  const note = String(formData.get("note") ?? "").trim() || null;
+  const salon = await db.salon.findUnique({ where: { id: salonId }, select: { id: true, name: true } });
+  if (!salon || !/^\d{4}-\d{2}$/.test(period) || amount <= 0) redirect(`/admin/money?period=${period || ""}&error=transfer`);
+
+  const transfer = await db.$transaction(async (tx) => {
+    const created = await tx.salonTransfer.create({
+      data: { salonId, period, amount, method, reference, note, recordedBy: admin.id },
+    });
+    await writeLedger(tx, [
+      {
+        salonId,
+        kind: "TRANSFER",
+        amount,
+        transferId: created.id,
+        description: `تحويل للصالون · ${period} · ${method}${reference ? ` · ${reference}` : ""}`,
+      },
+    ]);
+    return created;
+  });
+
+  await notifySalonOwner(salonId, "TRANSFER_RECORDED", { amount, period, method, reference });
+
+  revalidatePath("/admin/money");
+  revalidatePath("/owner/statement");
+  redirect(`/admin/money?period=${period}&done=transfer&t=${transfer.id}`);
 }
 
 /** ops: pause a salon. It disappears from search and cannot take new bookings. */

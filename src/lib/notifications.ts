@@ -48,7 +48,10 @@ export type NotificationKind =
   | "ORDER_CANCELLED"
   | "STOCK_LOW"
   // shop orders, to the platform
-  | "ORDER_PAYMENT_WAITING";
+  | "ORDER_PAYMENT_WAITING"
+  // money, to the salon
+  | "TRANSFER_RECORDED"
+  | "SUBSCRIPTION_RENEWS_SOON";
 
 export type NotificationIcon =
   | "calendar"
@@ -395,6 +398,26 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `Order ${d.number ?? ""} waited for an InstaPay transfer until its limit, so it closed and the units went back. Place a new order if you still want it.`,
         href: "/orders",
         icon: "clock",
+      };
+
+    case "TRANSFER_RECORDED":
+      return {
+        title: "تحويل وصلك من Touch",
+        titleEn: "A transfer arrived from Touch",
+        body: `اتسجل تحويل ${money(Number(d.amount ?? 0)).ar} عن شهر ${d.period ?? ""}${d.method ? ` — ${d.method}` : ""}${d.reference ? ` · ${d.reference}` : ""}. الإيصال في كشف حسابك.`,
+        bodyEn: `A transfer of ${money(Number(d.amount ?? 0)).en} for ${d.period ?? ""} was recorded${d.method ? ` — ${d.method}` : ""}${d.reference ? ` · ${d.reference}` : ""}. The receipt is on your statement.`,
+        href: "/owner/statement",
+        icon: "cash",
+      };
+
+    case "SUBSCRIPTION_RENEWS_SOON":
+      return {
+        title: "اشتراكك بيتجدد قريب",
+        titleEn: "Your subscription renews soon",
+        body: `باقة ${d.plan ?? "النمو"} هتتجدد يوم ${d.renewsOn ?? ""} بـ ${money(Number(d.amount ?? 0)).ar}. لو مش عايزة تكمل، كلمينا قبل الميعاد.`,
+        bodyEn: `Your ${d.plan ?? "Growth"} plan renews on ${d.renewsOnEn ?? d.renewsOn ?? ""} for ${money(Number(d.amount ?? 0)).en}. If you do not want to continue, tell us before then.`,
+        href: "/owner/subscription",
+        icon: "calendar",
       };
 
     case "STOCK_LOW":

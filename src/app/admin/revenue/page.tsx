@@ -78,6 +78,12 @@ export default async function RevenuePage() {
         </div>
       </div>
 
+      <div className="mx-[22px] mt-3">
+        <a href="/admin/money" className="flex h-10 items-center justify-center rounded-xl bg-white/10 text-[13px] font-bold text-white/80">
+          <T ar="فلوس الشهر من الحجوزات والمتجر والاشتراكات" />
+        </a>
+      </div>
+
       <div className="mx-[22px] mt-3 rounded-xl bg-white/[.05] p-2.5 text-[13px] font-semibold leading-relaxed text-white/45"> <T ar="مفيش نسبة على فلوس الخدمة نفسها — Touch مش وسيط دفع، عشان كده مفيش تعقيد مع البنوك ولا رسوم تحويل." /> </div>
     </div>
   );

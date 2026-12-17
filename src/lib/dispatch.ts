@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { pushConfigured, pushNotifications } from "./push";
 import { notify, notifySalonOwner } from "./notifications";
+import { longDateIn } from "./format";
 import { expireUnpaidOrders } from "./shop-actions";
 
 /**
@@ -24,13 +25,14 @@ export type DispatchResult = {
   gone: number;
   remindersMarked: number;
   ordersExpired: number;
+  renewalsReminded: number;
   skipped?: string;
 };
 
 const CLAIM_STALE_MS = 5 * 60 * 1000;
 
 export async function runDispatch(): Promise<DispatchResult> {
-  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0, ordersExpired: 0 };
+  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0, ordersExpired: 0, renewalsReminded: 0 };
   // a reminder whose appointment has already happened can never be sent: it is closed
   // out with the reason on the row, so the queue stops looking like it is stuck
   out.remindersClosed = await closeRemindersForPastAppointments();
@@ -38,6 +40,8 @@ export async function runDispatch(): Promise<DispatchResult> {
   out.expired = await expirePendingRequests();
   // an InstaPay order nobody paid inside the limit closes itself and the stock goes back
   out.ordersExpired = await expireUnpaidOrders();
+  // a week before a subscription renews, the salon hears about it once
+  out.renewalsReminded = await remindRenewals();
   if (!pushConfigured()) {
     out.skipped = "push-not-configured";
     return out;
@@ -77,6 +81,38 @@ export async function runDispatch(): Promise<DispatchResult> {
   out.gone = result.gone;
   out.remindersMarked = await syncReminderQueue(claimed);
   return out;
+}
+
+/**
+ * A subscription that renews inside the next seven days gets one reminder, keyed to
+ * that renewal date so the next tick does not send it again.
+ */
+export async function remindRenewals(): Promise<number> {
+  const now = new Date();
+  const soon = new Date(now.getTime() + 7 * 86400000);
+  const rows = await db.salonSubscription.findMany({
+    where: { status: "ACTIVE", renewsAt: { gte: now, lte: soon } },
+    select: { salonId: true, renewsAt: true, plan: true, price: true },
+    take: 200,
+  });
+  let sent = 0;
+  for (const r of rows) {
+    try {
+      const renewsOn = longDateIn(r.renewsAt, "ar", "Africa/Cairo");
+      const renewsOnEn = longDateIn(r.renewsAt, "en", "Africa/Cairo");
+      await notifySalonOwner(r.salonId, "SUBSCRIPTION_RENEWS_SOON", {
+        plan: r.plan,
+        amount: r.price,
+        renewsOn,
+        renewsOnEn,
+        dedupeKey: `renew:${r.salonId}:${r.renewsAt.toISOString().slice(0, 10)}`,
+      });
+      sent += 1;
+    } catch (e) {
+      console.error("[remindRenewals]", r.salonId, e instanceof Error ? e.message : e);
+    }
+  }
+  return sent;
 }
 
 /**

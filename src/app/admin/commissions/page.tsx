@@ -41,7 +41,7 @@ export default async function CommissionsPage() {
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-2.5 rounded-xl bg-white/[.07] p-2.5">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-bold">{r.salon.name}</div>
+              <div className="truncate text-[13px] font-bold">{r.salon?.name ?? "منصة Touch"}</div>
               <div className="truncate text-[13px] font-semibold text-white/45">
                 {r.booking?.service.name ?? r.description} · <LongDate at={r.occurredAt} /> <Clock at={r.occurredAt} />
               </div>

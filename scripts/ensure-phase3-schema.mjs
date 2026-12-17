@@ -1,0 +1,47 @@
+/**
+ * Phase three schema, idempotent, run at build time before `next build`.
+ *
+ *   LedgerKind      + SHOP_SALE, SHOP_COMMISSION, SHOP_DELIVERY, COD_COLLECTED, TRANSFER
+ *   LedgerEntry     salonId becomes nullable (a platform-only line, such as a delivery
+ *                   fee, belongs to no salon), and gains orderId / transferId
+ *   SalonTransfer   a transfer the platform made to a salon, recorded by hand
+ */
+import { PrismaClient } from "@prisma/client";
+
+const db = new PrismaClient();
+
+const statements = [
+  `ALTER TYPE "LedgerKind" ADD VALUE IF NOT EXISTS 'SHOP_SALE'`,
+  `ALTER TYPE "LedgerKind" ADD VALUE IF NOT EXISTS 'SHOP_COMMISSION'`,
+  `ALTER TYPE "LedgerKind" ADD VALUE IF NOT EXISTS 'SHOP_DELIVERY'`,
+  `ALTER TYPE "LedgerKind" ADD VALUE IF NOT EXISTS 'COD_COLLECTED'`,
+  `ALTER TYPE "LedgerKind" ADD VALUE IF NOT EXISTS 'TRANSFER'`,
+  `ALTER TABLE "LedgerEntry" ADD COLUMN IF NOT EXISTS "orderId" text`,
+  `ALTER TABLE "LedgerEntry" ADD COLUMN IF NOT EXISTS "transferId" text`,
+  `ALTER TABLE "LedgerEntry" ALTER COLUMN "salonId" DROP NOT NULL`,
+  `CREATE INDEX IF NOT EXISTS "LedgerEntry_orderId_idx" ON "LedgerEntry" ("orderId")`,
+  `CREATE TABLE IF NOT EXISTS "SalonTransfer" (
+     "id" text PRIMARY KEY,
+     "salonId" text NOT NULL REFERENCES "Salon"("id") ON DELETE CASCADE,
+     "period" text NOT NULL,
+     "amount" integer NOT NULL,
+     "method" text NOT NULL DEFAULT 'فودافون كاش',
+     "reference" text,
+     "note" text,
+     "recordedBy" text,
+     "recordedAt" timestamp(3) NOT NULL DEFAULT now()
+   )`,
+  `CREATE INDEX IF NOT EXISTS "SalonTransfer_salonId_period_idx" ON "SalonTransfer" ("salonId", "period")`,
+  `CREATE INDEX IF NOT EXISTS "SalonTransfer_recordedAt_idx" ON "SalonTransfer" ("recordedAt")`,
+];
+
+for (const sql of statements) {
+  try {
+    await db.$executeRawUnsafe(sql);
+  } catch (e) {
+    console.error("[ensure-phase3] failed:", sql.slice(0, 90), "→", e instanceof Error ? e.message : e);
+    throw e;
+  }
+}
+await db.$disconnect();
+console.log("[ensure-phase3] schema ready");
