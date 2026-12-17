@@ -13,6 +13,31 @@ NEXT_PUBLIC_I18N_READY=1 npm start
 
 **Baseline after the first pass: 1,596 untranslated strings across 21 screens.**
 
+## The meter we use now (17 Dec 2026, second version)
+
+The app translates at render, so "Arabic in the source" is not the gap — "Arabic with no English
+entry in `src/lib/dictionary.ts`" is. `scripts/scan-i18n.mjs` collects every Arabic string literal and
+JSX text node outside comments and checks it against the dictionary:
+
+```bash
+node scripts/scan-i18n.mjs --total              # the number alone
+node scripts/scan-i18n.mjs                      # per file, biggest first
+node scripts/scan-i18n.mjs --file app/help/page.tsx   # the missing strings in one file
+```
+
+It still counts template literals and a few code fragments as strings, so it over-counts slightly.
+It does not count data (salon, service and city names come from the database).
+
+**Customer screens, batch 1 + 2 (17 Dec 2026): 1,128 → 932** (196 entries: help centre, account,
+booking detail, reschedule, bookings, orders, push prompt, photo input, salon page, shop, checkout,
+reminders, reviews, offer form, product form, near-me, cards, notifications, sign-out). What is left
+in the customer files is template literals, which are already handled inline with `locale === "en"`.
+
+Next, in order: `app/landing/landing.tsx` 191, `lib/notifications.ts` 62, `lib/legal.ts` 55, the admin
+screens, the owner screens.
+
+## The first meter (kept for the record)
+
 ## The meter we use now
 
 `scripts/scan-i18n.mjs` counts Arabic string literals and JSX text nodes in the source that do not go

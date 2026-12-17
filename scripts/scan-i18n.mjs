@@ -1,19 +1,24 @@
 /**
- * How much Arabic is still hard-coded on the English screens.
+ * What is still Arabic-only.
  *
- * Static on purpose: it reads the source, so it runs in a second and gives the same number
- * every time. A string that already goes through <T ar="…"/>, translate(locale, …) or
- * pick(locale, …) is translated and is not counted; everything else is Arabic text that
- * would still show on an English screen, including text that has an English entry in the
- * dictionary but is not wrapped.
+ * The app translates at render: `<T ar="…"/>` looks the Arabic string up in
+ * src/lib/dictionary.ts and returns English when the reader is on English. So the real
+ * gap is not "Arabic in the source" — it is "Arabic with no English entry", because that
+ * string will show as Arabic on an English screen no matter how it is wrapped.
  *
- *   node scripts/scan-i18n.mjs            per-screen counts, biggest first
- *   node scripts/scan-i18n.mjs --total    the number alone
+ * This reads the source, collects every Arabic string literal and JSX text node outside
+ * comments, and checks it against the dictionary:
+ *
+ *   node scripts/scan-i18n.mjs              per-file counts of strings with no entry
+ *   node scripts/scan-i18n.mjs --total      the number alone
+ *   node scripts/scan-i18n.mjs --file app/page.tsx   the missing strings in one file
+ *
+ * Data (salon names, service names, city names) lives in the database, not in the source,
+ * so it is not counted here at all.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
-const ROOT = "src";
 const AR = /[\u0600-\u06FF]/;
 
 function walk(dir, out = []) {
@@ -25,42 +30,57 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** the file with every translated string blanked out, so what is left is untranslated */
-function stripTranslated(src) {
-  return src
-    .replace(/ar=\{?["'`][^"'`]*["'`]\}?/g, '""')
-    .replace(/translate\(\s*[A-Za-z_$][\w$.]*\s*,\s*(["'`])[^"'`]*\1/g, "translate(x, \"\")")
-    .replace(/pick\(\s*[A-Za-z_$][\w$.]*\s*,\s*(["'`])[^"'`]*\1/g, "pick(x, \"\")");
+/** the keys of the dictionary, read as text so this runs without a build */
+function dictionaryKeys() {
+  const keys = new Set();
+  for (const f of ["src/lib/dictionary.ts", "src/lib/dictionary-country.ts"]) {
+    const src = readFileSync(f, "utf8");
+    for (const m of src.matchAll(/^\s*"((?:[^"\\]|\\.)*)"\s*:/gm)) keys.add(m[1].replace(/\\"/g, '"'));
+    for (const m of src.matchAll(/^\s*'((?:[^'\\]|\\.)*)'\s*:/gm)) keys.add(m[1]);
+  }
+  return keys;
 }
 
-/** arabic string literals and JSX text nodes left in the file */
-function countArabic(src) {
-  const body = stripTranslated(src);
-  const strings = body.match(/(["'`])(?:(?!\1).)*?[\u0600-\u06FF](?:(?!\1).)*?\1/g) ?? [];
-  const jsxText = body.match(/>[^<>{}]*[\u0600-\u06FF][^<>{}]*</g) ?? [];
-  const comments = (body.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) ?? []).join("\n");
-  const inComments = (comments.match(/[\u0600-\u06FF]/g) ?? []).length > 0 ? 0 : 0;
-  return strings.length + jsxText.length + inComments;
+function arabicStrings(src) {
+  const body = src
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  const out = new Set();
+  for (const m of body.matchAll(/(["'`])((?:[^"'`\\]|\\.)*?)\1/g)) {
+    if (AR.test(m[2])) out.add(m[2].replace(/\\"/g, '"').replace(/\\'/g, "'"));
+  }
+  for (const m of body.matchAll(/>([^<>{}]*[\u0600-\u06FF][^<>{}]*)</g)) {
+    const t = m[1].trim();
+    if (t) out.add(t);
+  }
+  return out;
 }
 
+const dict = dictionaryKeys();
 const rows = [];
 let total = 0;
-for (const file of walk(ROOT)) {
+
+for (const file of walk("src")) {
+  if (/lib\/dictionary/.test(file)) continue;
   const src = readFileSync(file, "utf8");
   if (!AR.test(src)) continue;
-  // the dictionary is where the translations live, not a screen that needs them
-  if (/lib\/dictionary/.test(file)) continue;
-  const n = countArabic(src);
-  if (n > 0) {
-    rows.push({ file: file.replace(/^src\//, ""), n });
-    total += n;
+  const missing = [...arabicStrings(src)].filter((s) => !dict.has(s) && !dict.has(s.trim()));
+  if (missing.length) {
+    rows.push({ file: file.replace(/^src\//, ""), missing });
+    total += missing.length;
   }
 }
-rows.sort((a, b) => b.n - a.n);
+rows.sort((a, b) => b.missing.length - a.missing.length);
 
-if (process.argv.includes("--total")) {
-  console.log(total);
+const only = process.argv.indexOf("--file");
+if (process.argv.includes("--total")) console.log(total);
+else if (only > -1) {
+  const f = process.argv[only + 1].replace(/^src\//, "");
+  const row = rows.find((r) => r.file === f);
+  if (!row) console.log("nothing missing in", f);
+  else for (const s of row.missing) console.log("-", s);
 } else {
-  for (const r of rows) console.log(String(r.n).padStart(5), r.file);
-  console.log(String(total).padStart(5), "TOTAL");
+  for (const r of rows) console.log(String(r.missing.length).padStart(4), r.file);
+  console.log(String(total).padStart(4), "TOTAL strings with no English entry");
 }
