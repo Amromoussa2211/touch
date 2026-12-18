@@ -20,7 +20,7 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar
-        title={picked === "customer" ? "اسمك ومنطقتك" : "اسمك ومنطقتك"}
+        title="اسمك ومنطقتك"
         sub={picked === "customer" ? "عشان نوريكي الصالونات القريبة منك الأول." : "بنسجّل الاسم والمنطقة اللي هيظهر بها شغلك."}
         back="/login/otp"
       />

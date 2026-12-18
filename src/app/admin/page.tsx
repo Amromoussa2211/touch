@@ -73,7 +73,8 @@ export default async function AdminHome() {
           <div className="text-[13px] font-bold text-white/50"><T ar="اشتراكات الصالونات" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.mrr} /></div>
           <div className="num mt-1 text-[13px] font-bold text-white/40">
-            {stats.billedSalons} <T ar="صالون مشترك ×" /> {egpNumber(stats.planPrice)} <T ar="ج.م" />
+            {stats.billedSalons} <T ar="صالون مشترك" />
+            {stats.planPrice != null ? <> <T ar="×" /> {egpNumber(stats.planPrice)} <T ar="ج.م" /></> : null}
             {stats.trialSalons ? <> <T ar="·" /> {stats.trialSalons} <T ar="في التجربة" /></> : null}
           </div>
         </div>
