@@ -23,7 +23,7 @@ export default async function CommissionsPage() {
     <div className="pb-4">
       <div className="px-[22px] pt-5">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="دفتر الحسابات" /></h1>
-        <div className="mt-1 text-[13px] font-semibold text-white/45"><T ar="عمولة ١٪ على الدفع بالكارت بس · الكاش من غير عمولة · والمكافأة المستبدلة بتتسجل بصفر من غير عمولة" /></div>
+        <div className="mt-1 text-[13px] font-semibold text-white/45"><T ar="عمولة 1% على الدفع بالكارت بس · الكاش من غير عمولة · والمكافأة المستبدلة بتتسجل بصفر من غير عمولة" /></div>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 px-[22px]">

@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       {/* a clear way out of the admin account: Amr switches to a customer to test */}
       <div className="flex items-center justify-between px-[22px] pt-3">
         <span className="text-[13px] font-bold text-white/40">
-          <T ar="داخلة كـ" /> {user.name}
+          <T ar="الداخل:" /> {user.name}
         </span>
         <div className="flex items-center gap-2">
         <NotificationBell count={unread} dark />
@@ -30,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </form>
         </div>
       </div>
-      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
+      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact audience="admin" />
       {children}
       <AdminNav />
     </div>

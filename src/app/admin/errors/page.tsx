@@ -51,7 +51,7 @@ export default async function ErrorsPage() {
       </div>
 
       <div className="mx-[22px] mt-3 rounded-xl bg-white/[.05] p-2.5 text-[12px] font-semibold leading-relaxed text-white/45">
-        <T ar="النسخ الاحتياطي والاسترجاع موثقين في docs/BACKUP.md — قاعدة البيانات على Supabase، والصور في bucket uploads." />
+        <T ar="دي أخطاء مسجّلة تلقائياً من الشاشات اللي وقعت. اللي محتاج تفاصيل أكتر يبعت رقم الخطأ للدعم." />
       </div>
     </div>
   );

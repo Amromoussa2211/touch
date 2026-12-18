@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { T } from "./t";
-import { IconPin } from "./icons";
+import { IconClose, IconPin } from "./icons";
 
 export type DistrictItem = { name: string; count: number; href: string; on: boolean };
 
@@ -48,8 +48,23 @@ export function DistrictPicker({ active, items }: { active: string; items: Distr
         <span className="text-[9px] opacity-60">{open ? "▴" : "▾"}</span>
       </button>
       {open ? (
-        <div className="absolute z-30 mt-1.5 max-h-[260px] w-full overflow-y-auto rounded-2xl bg-card p-1 shadow-soft">
-          {items.map((d) => (
+        <>
+          {/* a dim behind the panel: it used to float over the results with nothing
+              marking the page behind it and no way out but a tap outside */}
+          <div className="fixed inset-0 z-20 bg-black/40" aria-hidden onClick={() => setOpen(false)} />
+          <div className="absolute z-30 mt-1.5 max-h-[260px] w-full overflow-y-auto rounded-2xl bg-card p-1 shadow-soft">
+            <div className="flex items-center justify-between px-2.5 py-1.5">
+              <span className="text-[12px] font-bold text-muted"><T ar="المنطقة" /></span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="إغلاق"
+                className="grid h-7 w-7 place-items-center rounded-full bg-blush2 text-soft"
+              >
+                <IconClose size={11} />
+              </button>
+            </div>
+            {items.map((d) => (
             <Link
               key={d.name || "all"}
               href={d.href}
@@ -59,8 +74,9 @@ export function DistrictPicker({ active, items }: { active: string; items: Distr
               <span>{d.name ? <T ar={d.name} /> : <T ar="كل المناطق" />}</span>
               <span className="num text-[13px] font-bold text-muted">{d.count}</span>
             </Link>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       ) : null}
     </div>
   );

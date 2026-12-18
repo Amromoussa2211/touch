@@ -6,6 +6,9 @@ import { T } from "./t";
 
 type State = "checking" | "off" | "on" | "busy" | "blocked" | "ios" | "unsupported";
 
+/** who is reading the banner: a customer waits for the salon, a salon waits for a request */
+export type PushAudience = "customer" | "owner" | "stylist" | "admin";
+
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
   const normalized = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -36,13 +39,36 @@ export function PushPrompt({
   publicKey,
   subscribed,
   compact = false,
+  audience = "customer",
 }: {
   publicKey: string;
   /** the account has at least one subscription somewhere: a hint, never the truth for this device */
   subscribed: boolean;
   compact?: boolean;
+  /** the wording follows the role: a salon does not wait for the salon to answer */
+  audience?: PushAudience;
 }) {
   const [state, setState] = useState<State>("checking");
+  // the banner is a nudge, not a wall: it can be put away on this device for good
+  const [dismissed, setDismissed] = useState(false);
+  const DISMISS_KEY = "touch.pushPrompt.dismissed.v1";
+
+  useEffect(() => {
+    try {
+      setDismissed(window.localStorage.getItem(DISMISS_KEY) === "1");
+    } catch {
+      /* private mode: the banner simply stays */
+    }
+  }, []);
+
+  function dismiss() {
+    setDismissed(true);
+    try {
+      window.localStorage.setItem(DISMISS_KEY, "1");
+    } catch {
+      /* nothing to remember it with */
+    }
+  }
 
   /** what this browser actually holds, and keep the server row in step with it */
   const sync = useCallback(async () => {
@@ -125,6 +151,26 @@ export function PushPrompt({
   const on = state === "on";
   const busy = state === "busy";
 
+  // the promise the switch makes is different for each role
+  const promise: Record<PushAudience, { on: string; off: string }> = {
+    customer: {
+      on: "هيوصلك رد الصالون وميعادك على الجهاز ده.",
+      off: "فعّليها عشان تعرفي رد الصالون وميعادك من غير ما تفتحي التطبيق.",
+    },
+    owner: {
+      on: "هيوصلك كل حجز جديد وطلب من غير ما تفتحي التطبيق.",
+      off: "فعّليها عشان تعرفي إن فيه حجز جديد من غير ما تفتحي التطبيق.",
+    },
+    stylist: {
+      on: "هيوصلك كل حجز جديد من العميلات على الجهاز ده.",
+      off: "فعّليها عشان تعرفي إن فيه حجز جديد من غير ما تفتحي التطبيق.",
+    },
+    admin: {
+      on: "هيوصلك كل حجز وطلب جديد على المنصة.",
+      off: "فعّليها عشان توصلك الحجوزات والطلبات الجديدة على المنصة.",
+    },
+  };
+
   const note =
     state === "ios" ? (
       <T ar="على الآيفون الإشعارات بتشتغل من التطبيق اللي على الشاشة الرئيسية: من سفاري اضغطي زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتحي Touch من الأيقونة." />
@@ -133,13 +179,15 @@ export function PushPrompt({
     ) : state === "blocked" ? (
       <T ar="المتصفح مانع الإشعارات من إعداداته. افتحيها من إعدادات الموقع في المتصفح، وبعدها ارجعي هنا وفعّليها." />
     ) : on ? (
-      <T ar="هيوصلك رد الصالون وميعادك على الجهاز ده." />
+      <T ar={promise[audience].on} />
     ) : (
-      <T ar="فعّليها عشان تعرفي رد الصالون وميعادك من غير ما تفتحي التطبيق." />
+      <T ar={promise[audience].off} />
     );
 
+  if (dismissed) return null;
+
   return (
-    <div className={`mx-[22px] ${compact ? "mt-2" : "mt-3"} rounded-2xl bg-card p-3 shadow-soft`}>
+    <div className={`mx-[22px] ${compact ? "mt-2" : "mt-3"} rounded-2xl bg-card ${compact ? "p-2.5" : "p-3"} shadow-soft`}>
       <div className="flex items-start gap-2.5">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
@@ -163,6 +211,14 @@ export function PushPrompt({
           </div>
           <div className="mt-0.5 text-[13px] font-semibold leading-relaxed text-muted">{note}</div>
         </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="إخفاء"
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blush2 text-muted"
+        >
+          <IconClose size={10} />
+        </button>
       </div>
 
       {state === "ios" || state === "unsupported" || state === "blocked" || state === "checking" ? null : (

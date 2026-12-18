@@ -27,6 +27,28 @@ const LABEL: Record<string, string> = {
   ORDER_STATUS: "تغيير حالة طلب",
 };
 
+/** Arabic counts take four forms: 1, 2, 3-10 and 11 and up */
+function events(n: number): string {
+  if (n === 1) return "حدث";
+  if (n === 2) return "حدثين";
+  return n >= 3 && n <= 10 ? "أحداث" : "حدث";
+}
+
+/** what a change was made to, in the words an operator reads */
+const TARGET_LABEL: Record<string, string> = {
+  Review: "تقييم",
+  Product: "منتج",
+  Salon: "صالون",
+  User: "حساب",
+  Invoice: "فاتورة",
+  Order: "طلب",
+  Booking: "حجز",
+  PRODUCT_IMAGE: "صورة منتج",
+  SALON_COVER: "صورة غلاف صالون",
+  SALON_AVATAR: "صورة صالون",
+  STAFF_PHOTO: "صورة عضوة فريق",
+};
+
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ action?: string }> }) {
   const sp = await searchParams;
   const action = sp.action && LABEL[sp.action] ? sp.action : undefined;
@@ -40,7 +62,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     <div className="pb-4">
       <div className="px-[22px] pt-5">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="سجل التغييرات" /></h1>
-        <div className="num mt-1 text-[13px] font-semibold text-white/45">{rows.length} <T ar="حدث · آخر 120" /></div>
+        <div className="num mt-1 text-[13px] font-semibold text-white/45">
+          {rows.length} <T ar={events(rows.length)} /> <T ar="· آخر 120" />
+        </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Link href="/admin/audit" className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${!action ? "bg-white/15 text-white" : "bg-white/[.06] text-white/50"}`}>
             <T ar="الكل" />
@@ -65,9 +89,10 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             </div>
             <div className="mt-0.5 text-[12px] font-semibold text-white/50">
               {r.actorName ?? "—"} <span className="text-white/30">({r.actorRole ?? "—"})</span>
-              {r.targetType ? <> · {r.targetType}</> : null}
+              {r.targetType ? <> · <T ar={TARGET_LABEL[r.targetType] ?? r.targetType} /></> : null}
+              {r.targetId ? <> <span className="num text-white/30">{r.targetId.slice(-6)}</span></> : null}
             </div>
-            {r.detail ? <div className="num mt-0.5 truncate text-[11px] font-semibold text-white/35">{r.detail}</div> : null}
+            {r.detail ? <div className="mt-0.5 line-clamp-2 text-[11px] font-semibold text-white/35">{r.detail}</div> : null}
           </div>
         ))}
       </div>

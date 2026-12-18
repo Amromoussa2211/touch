@@ -94,7 +94,7 @@ export default async function NotificationsPage() {
         ) : null}
       </div>
 
-      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} />
+      <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} audience={user.role === "SUPER_ADMIN" ? "admin" : user.role === "SALON_OWNER" ? "owner" : "customer"} />
 
       <div className="mt-3">
         <NotificationList items={items} />

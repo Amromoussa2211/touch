@@ -51,7 +51,7 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
       {sp.error === "managed" ? <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="ظهور الصفحة ده قرار الإدارة، مش من هنا" /></div> : null}
       {sp.done === "failed" ? <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الإعداد ماتغيرش. جربي تاني، ولو فضل زي ما هو كلمي الدعم." /></div> : null}
       {sp.error === "nosalon" ? <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="مفيش صفحة مربوطة بالحساب ده." /></div> : null}
-      {sp.error === "locked" ? <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الصفحة دي مش ظاهرة من ناحية الإدارة، فمش هتقدري تظهريها من هنا" /></div> : null}
+      {sp.error === "locked" ? <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الصفحة دي مش ظاهرة من ناحية الإدارة، فمش هينفع تظهر من هنا" /></div> : null}
       {sp.error === "service" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="راجعي الاسم (٣ حروف) والمدة (١٠–٤٨٠ دقيقة) والسعر" /></div>
       ) : null}
@@ -71,7 +71,7 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
               ) : visible ? (
                 <T ar="ظاهرة للعميلات" />
               ) : (
-                <T ar="مخفية — العميلات مش بيلاقوكي" />
+                <T ar="مخفية — مش ظاهرة للعميلات" />
               )}
             </div>
             <div className="mt-0.5 text-[13px] font-semibold leading-relaxed text-soft">
@@ -84,9 +84,9 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
               ) : !approved ? (
                 <T ar="الصفحة لسه مش معتمدة، فمش ظاهرة للعميلات." />
               ) : visible ? (
-                <T ar="بتظهري في نتايج البحث والخريطة، والعميلات يقدروا يحجزوا معاكي." />
+                <T ar="ظاهرة في نتايج البحث والخريطة، والعميلات يقدروا يحجزوا." />
               ) : (
-                <T ar="مش بتظهري في نتايج البحث ولا الخريطة. اللي عنده اللينك المباشر لسه يقدر يشوف البطاقة." />
+                <T ar="مش ظاهرة في نتايج البحث ولا الخريطة. اللي عنده اللينك المباشر لسه يقدر يشوف البطاقة." />
               )}
             </div>
           </div>

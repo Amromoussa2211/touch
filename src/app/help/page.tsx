@@ -65,7 +65,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
           <T ar="كلمنا على واتساب وهنرد عليك في نفس يوم العمل. لو المشكلة عن حجز معيّن، اكتب رقم الحجز في أول رسالة." />
         </p>
         <a href={supportLink("محتاج مساعدة في Touch")} target="_blank" rel="noreferrer"
-          className="mt-2 grid h-10 w-full place-items-center rounded-xl bg-accent text-[13px] font-bold text-white">
+          className="mt-2 grid h-10 w-full place-items-center rounded-xl bg-sel text-selfg text-[13px] font-bold">
           <T ar="واتساب الدعم" />
         </a>
         {sp.reported === "1" ? (
@@ -77,7 +77,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
         <form action={reportProblem} className="mt-2 space-y-1.5">
           <input name="where" placeholder="اسم الصفحة اللي فيها المشكلة" className="h-10 w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold text-ink outline-none" />
           <textarea name="message" required rows={3} placeholder="اكتبي اللي حصل بالتفصيل" className="w-full rounded-xl border border-line bg-card px-3 py-2 text-[13px] font-semibold text-ink outline-none" />
-          <button className="h-10 w-full rounded-xl bg-accent text-[13px] font-bold text-white"><T ar="ابعتي المشكلة" /></button>
+          <button className="h-10 w-full rounded-xl bg-sel text-selfg text-[13px] font-bold"><T ar="ابعتي المشكلة" /></button>
         </form>
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Link href="/account" className="rounded-xl bg-blush px-3 py-1.5 text-[12px] font-bold text-rosedeep"><T ar="حسابي" /></Link>
