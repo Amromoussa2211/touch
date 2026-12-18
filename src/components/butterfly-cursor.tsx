@@ -104,6 +104,15 @@ const QUIET = [
 /** What the butterfly must never sit on. It moves out of the way instead of covering it. */
 const KEEP_CLEAR = 'input, textarea, select, label, [role="alert"], .text-danger, [data-keep-clear]';
 
+/**
+ * How far the drawn art reaches from its anchor, as a share of `size`.
+ *
+ * Measured off the canvas on the live build at 178px: 82px each side, 44px above the
+ * anchor and 54px below. The anchor alone can be free while the wings are on a field, which
+ * is exactly how the checkout error line was being cut, so every test uses this box.
+ */
+const ART = { halfW: 0.5, up: 0.29, down: 0.35 };
+
 export function ButterflyCursor() {
   const pathname = usePathname();
   const quiet = QUIET.some((r) => r.test(pathname ?? ""));
@@ -171,20 +180,44 @@ export function ButterflyCursor() {
       if (st.stars.length > 90) st.stars.shift();
     }
 
-    /** is this point already spoken for by a field, a label or an error line? */
-    function taken(x: number, y: number): boolean {
+    /** is this point owned by a field, a label, an error line or a line of text? */
+    function taken(x: number, y: number, strict: boolean): boolean {
       if (x < 0 || y < 0 || x > W || y > H) return true;
       for (const el of document.elementsFromPoint(x, y)) {
         const e = el as HTMLElement;
         if (e.id === "touch-butterfly") continue;
         if (e.matches && e.matches(KEEP_CLEAR)) return true;
+        // a leaf carrying text of its own: an explanatory line, a caption, a hint
+        if (strict && e.childElementCount === 0 && (e.textContent ?? "").trim().length > 0) return true;
       }
       return false;
     }
 
-    /** the spot asked for, or the nearest one around it that nothing else owns */
+    /** does the art drawn around this anchor reach anything it must not cover? */
+    function boxTaken(x: number, y: number, strict: boolean): boolean {
+      const hw = size * ART.halfW;
+      const up = size * ART.up;
+      const down = size * ART.down;
+      const pts: [number, number][] = [
+        [x, y],
+        [x - hw, y], [x + hw, y],
+        [x, y - up], [x, y + down],
+        [x - hw, y - up], [x + hw, y - up],
+        [x - hw, y + down], [x + hw, y + down],
+      ];
+      for (const [px, py] of pts) if (taken(px, py, strict)) return true;
+      return false;
+    }
+
+    /**
+     * The spot asked for, or the nearest one around it where the art is clear.
+     *
+     * Two passes: the first also keeps off text, so it does not sit on a line of
+     * explanation. If the whole area is text, the second pass accepts a spot that is clear
+     * of fields, labels and error lines, which is what must never be covered.
+     */
     function freeSpot(x: number, y: number): { x: number; y: number } {
-      if (!taken(x, y)) return { x, y };
+      if (!boxTaken(x, y, true)) return { x, y };
       const d = size * 0.95;
       const tries: [number, number][] = [
         [-1, -1], [1, -1], [-1, 1], [1, 1],
@@ -194,7 +227,12 @@ export function ButterflyCursor() {
       for (const [dx, dy] of tries) {
         const nx = clamp(x + dx * d, size * 0.5, W - size * 0.5);
         const ny = clamp(y + dy * d, size * 0.5, H - size * 0.5);
-        if (!taken(nx, ny)) return { x: nx, y: ny };
+        if (!boxTaken(nx, ny, true)) return { x: nx, y: ny };
+      }
+      for (const [dx, dy] of tries) {
+        const nx = clamp(x + dx * d, size * 0.5, W - size * 0.5);
+        const ny = clamp(y + dy * d, size * 0.5, H - size * 0.5);
+        if (!boxTaken(nx, ny, false)) return { x: nx, y: ny };
       }
       // nothing free around it: stay put rather than jump somewhere worse
       return { x, y };
