@@ -12,6 +12,15 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
   const [reloading, setReloading] = useState(false);
 
   useEffect(() => {
+    // an error screen is read word by word: the butterfly steps aside while it is up
+    const butterfly = document.getElementById("touch-butterfly");
+    if (butterfly) butterfly.style.display = "none";
+    return () => {
+      if (butterfly) butterfly.style.display = "";
+    };
+  }, []);
+
+  useEffect(() => {
     console.error("[screen]", error.message);
     const path = typeof window !== "undefined" ? window.location.pathname : "";
     // a chunk from the build before this deploy: one reload onto the new build, no error page
