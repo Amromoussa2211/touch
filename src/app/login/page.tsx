@@ -65,6 +65,7 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
         {error === "phone" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="اكتبي رقم صحيح للدولة المختارة" /></div> : null}
         {error === "rate" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="بعتنالك كود كذا مرة — استني ربع ساعة وجربي تاني" /></div> : null}
         {error === "blocked" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده موقوف. كلّمي الدعم لو ده مش صح." /></div> : null}
+        {error === "deleted" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده اتحذف. لو عايزة ترجعي كلمي الدعم." /></div> : null}
 
         <p className="text-[13px] leading-relaxed font-semibold text-muted"> <T ar="أوافق على" /> <span className="font-bold text-rosedeep"><T ar="الشروط والأحكام" /></span> <T ar="و" /> <span className="font-bold text-rosedeep"> <T ar="سياسة الخصوصية" /></span><T ar="، وإن الصالون ياخد رقمي عشان يرد عليّ." /> </p>
 

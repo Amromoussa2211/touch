@@ -5,6 +5,8 @@ import { customerBookings, customerLoyalty, customerPendingCount } from "@/lib/q
 import { CustomerNav, Shell } from "@/components/nav";
 import { Pill } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
+import { deleteMyAccount, requestPhoneChange } from "@/lib/account-actions";
+import { LEGAL_VERSION } from "@/lib/legal";
 import { prettyPhone, shortDate, clock } from "@/lib/format";
 import { IconChevron, IconCheck, IconClose, IconStamp, IconWhatsApp } from "@/components/icons";
 import { supportLink } from "@/lib/whatsapp";
@@ -21,7 +23,7 @@ import { districtsForCountry } from "@/lib/districts";
 import { SIGNUP_TYPE_COOKIE } from "@/lib/session";
 import { CustomerProfileForm } from "./profile-form";
 
-export default async function Account({ searchParams }: { searchParams: Promise<{ edit?: string; saved?: string; error?: string }> }) {
+export default async function Account({ searchParams }: { searchParams: Promise<{ edit?: string; saved?: string; error?: string; phone?: string }> }) {
   const sp = await searchParams;
   // the areas her market offers, the same list the signup step and the filter show
   const market = (await cookies()).get(COUNTRY_COOKIE)?.value ?? "EG";
@@ -191,6 +193,60 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         })}
       </div>
 
+      {/* her data, her number, her account: export, change, delete — and the legal text she agreed to */}
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="text-[13px] font-bold"><T ar="حسابي وبياناتي" /></div>
+
+        {sp.phone === "requested" ? (
+          <div className="mt-1.5 rounded-xl bg-oksoft px-2.5 py-2 text-[12px] font-bold text-ok"><T ar="طلبك اتبعت للمنصة ✓ — الرقم بيتغير بعد الموافقة." /></div>
+        ) : null}
+        {sp.error === "phone" ? (
+          <div className="mt-1.5 rounded-xl bg-dangersoft px-2.5 py-2 text-[12px] font-bold text-danger"><T ar="اكتبي رقم صحيح (10 إلى 15 رقم)." /></div>
+        ) : null}
+        {sp.error === "phonesame" ? (
+          <div className="mt-1.5 rounded-xl bg-dangersoft px-2.5 py-2 text-[12px] font-bold text-danger"><T ar="ده نفس رقمك الحالي." /></div>
+        ) : null}
+        {sp.error === "phonetaken" ? (
+          <div className="mt-1.5 rounded-xl bg-dangersoft px-2.5 py-2 text-[12px] font-bold text-danger"><T ar="الرقم ده مستخدم على حساب تاني." /></div>
+        ) : null}
+
+        <a
+          href="/api/export?what=bookings"
+          className="mt-2 flex h-10 items-center justify-center rounded-xl border border-line bg-card text-[13px] font-bold text-ink"
+        >
+          <T ar="نزّلي حجوزاتي (CSV)" />
+        </a>
+
+        <form action={requestPhoneChange} className="mt-2">
+          <div className="text-[12px] font-bold text-muted"><T ar="تغيير رقم الموبايل" /></div>
+          <div className="mt-1 flex gap-1.5">
+            <input name="newPhone" inputMode="tel" dir="ltr" placeholder="01xxxxxxxxx" className="num h-9 min-w-0 flex-1 rounded-xl border border-line bg-card px-2 text-[13px] font-semibold outline-none focus:border-rose" />
+            <button className="h-9 shrink-0 rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="اطلبي التغيير" /></button>
+          </div>
+          <p className="mt-1 text-[11px] font-semibold text-muted"><T ar="الطلب بيروح للمنصة للموافقة، والرقم القديم شغال لحد ما يتوافق عليه." /></p>
+        </form>
+
+        <div className="mt-2 flex gap-1.5">
+          <Link href="/help" className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink"><T ar="مركز المساعدة" /></Link>
+          <Link href="/terms" className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink"><T ar="شروط الاستخدام" /></Link>
+          <Link href="/privacy" className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink"><T ar="سياسة الخصوصية" /></Link>
+        </div>
+        <div className="mt-1.5 text-center text-[11px] font-semibold text-muted">
+          <T ar="النسخة الحالية:" /> <T ar={LEGAL_VERSION} />
+        </div>
+
+        <form action={deleteMyAccount} className="mt-2 border-t border-line pt-2">
+          <div className="text-[12px] font-bold text-danger"><T ar="حذف الحساب" /></div>
+          <p className="mt-0.5 text-[11px] font-semibold text-muted">
+            <T ar="الحساب بيتقفل ومش هتقدر تدخلي تاني. حجوزاتك وفلوسك بتفضل في سجلات الصالون زي ما هي." />
+          </p>
+          <input name="reason" placeholder="سبب الحذف (اختياري)" className="mt-1 h-9 w-full rounded-xl border border-line bg-card px-2 text-[12px] font-semibold outline-none focus:border-rose" />
+          <button className="mt-1.5 h-9 w-full rounded-xl border border-danger/40 bg-dangersoft text-[12px] font-bold text-danger">
+            <T ar="أكدي حذف حسابي" />
+          </button>
+        </form>
+      </div>
+
       <div className="mx-[22px] mt-3 flex gap-2">
         <a href={supportHref} target="_blank" rel="noreferrer" className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white">
           <IconWhatsApp size={14} /> <T ar="كلمي الدعم" /> </a>
@@ -227,7 +283,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                   <span className="num text-[13px] font-bold text-ink" dir="ltr">{prettyPhone(user.phone)}</span>
                 </div>
                 <p className="mt-1 text-[13px] font-semibold leading-relaxed text-muted">
-                  <T ar="الرقم ده هو حسابك — تغييره من الإدارة." />
+                  <T ar="الرقم ده هو حسابك — تقدري تطلبي تغييره من «حسابي وبياناتي»." />
                 </p>
               </div>
             </div>

@@ -6,6 +6,8 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
 import { notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
+import { clockToMin, rulesFor, WEEKDAY_AR } from "./hours";
+import { utcFromZoned } from "./format";
 import { asLocalPhone, validateSalon } from "./admin-validate";
 import { isTeamPhoto } from "./photos";
 import type { FormState } from "./admin-crud";
@@ -28,6 +30,9 @@ export async function confirmBooking(formData: FormData) {
     include: { service: { select: { name: true, nameEn: true } } },
   });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // only a request that is genuinely still waiting may be confirmed: a second tap,
+  // or a stale screen left open overnight, must not rewrite a cancelled or finished booking
+  if (booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   await db.booking.update({ where: { id }, data: { status: "CONFIRMED" } });
 
   // the answer she is waiting for, then the two reminders her appointment needs
@@ -64,6 +69,8 @@ export async function declineBooking(formData: FormData) {
     include: { service: { select: { name: true, nameEn: true } } },
   });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // an apology answers a request that is still waiting, nothing else
+  if (booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   await db.booking.update({ where: { id }, data: { status: "DECLINED" } });
 
   await notify(booking.customerId, "BOOKING_DECLINED", {
@@ -87,7 +94,8 @@ export async function markAttended(formData: FormData) {
   const id = String(formData.get("id"));
   const booking = await db.booking.findUnique({ where: { id } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
-  // attendance is only meaningful once the appointment time has passed
+  // attendance answers a confirmed appointment, and only once its time has passed
+  if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   if (booking.startsAt.getTime() > Date.now()) redirect("/owner?error=early");
   await db.booking.update({ where: { id }, data: { status: "COMPLETED" } });
   revalidatePath("/owner");
@@ -100,6 +108,8 @@ export async function markNoShow(formData: FormData) {
   const id = String(formData.get("id"));
   const booking = await db.booking.findUnique({ where: { id } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // a no-show is recorded on an appointment that was still expected
+  if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   if (booking.startsAt.getTime() > Date.now()) redirect("/owner?error=early");
   await db.booking.update({ where: { id }, data: { status: "NO_SHOW" } });
   revalidatePath("/owner");
@@ -116,6 +126,10 @@ export async function recordPayment(formData: FormData) {
 
   const booking = await db.booking.findUnique({ where: { id }, include: { service: true } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  // a cancelled or declined appointment takes no money: the guard comes before the write
+  if (booking.status === "CANCELLED" || booking.status === "DECLINED") {
+    redirect(`/owner/customers/${booking.customerId}/pay?booking=${booking.id}&error=state`);
+  }
   // recording the payment also records attendance, the stamp and the commission, so it waits
   // for the appointment like attendance does: money is taken in the salon at the visit
   if (booking.startsAt.getTime() > Date.now()) {
@@ -162,6 +176,14 @@ export async function recordPayment(formData: FormData) {
           ]
         : []),
     ]);
+
+    // the stamp is worth telling her about: a new one, or a full card waiting for its reward
+    const total = card?.total ?? CONFIG.loyaltyStampsRequired;
+    await notify(
+      booking.customerId,
+      next >= total ? "LOYALTY_REWARD" : "LOYALTY_STAMP",
+      { salon: salon.name, salonEn: salon.nameEn ?? salon.name, stamps: next, total, left: Math.max(0, total - next) }
+    );
 
     // a payout event for the platform: the admin is told, the salon already knows
     if (commission > 0) {
@@ -530,4 +552,119 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
   revalidatePath("/map");
   revalidatePath(`/salon/${salon.slug}`);
   return { ok: true };
+}
+
+/**
+ * The salon apologises for a confirmed appointment. Its reason is stored on the
+ * booking, the customer is told in her own words, and a cancellation inside the
+ * salon's late window is recorded as late so it can be seen later.
+ */
+export async function cancelBookingBySalon(formData: FormData) {
+  const salon = await ownedSalon();
+  const id = String(formData.get("id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim() || "ظرف عند الصالون";
+  const booking = await db.booking.findUnique({ where: { id }, include: { service: true } });
+  if (!booking || booking.salonId !== salon.id) redirect("/owner");
+  if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
+
+  const rules = rulesFor(salon);
+  const late = booking.startsAt.getTime() - Date.now() < rules.cancelLateMin * 60000;
+  await db.booking.update({
+    where: { id },
+    data: {
+      status: "CANCELLED",
+      cancelReason: reason,
+      cancelledBy: "SALON",
+      cancelledAt: new Date(),
+      cancelledLate: late,
+    },
+  });
+
+  await notify(booking.customerId, "BOOKING_CANCELLED_BY_SALON", {
+    salon: salon.name,
+    salonEn: salon.nameEn ?? salon.name,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn ?? booking.service.name,
+    startsAt: booking.startsAt,
+    tz: salon.timezone,
+    reason,
+    bookingId: booking.id,
+  });
+
+  revalidatePath("/owner");
+  revalidatePath("/bookings");
+  redirect(`/owner?done=cancelled${late ? "&late=1" : ""}`);
+}
+
+/** her week: seven rows, saved together, with the booking rules that belong to them */
+export async function saveHours(formData: FormData) {
+  const salon = await ownedSalon();
+  const rows: { weekday: number; openMin: number; closeMin: number; closed: boolean }[] = [];
+  for (let weekday = 0; weekday < 7; weekday++) {
+    const closed = String(formData.get(`closed_${weekday}`) ?? "") === "on";
+    const openMin = clockToMin(String(formData.get(`open_${weekday}`) ?? "")) ?? 600;
+    const closeMin = clockToMin(String(formData.get(`close_${weekday}`) ?? "")) ?? 1320;
+    if (!closed && closeMin <= openMin) redirect("/owner/hours?error=hours");
+    rows.push({ weekday, openMin, closeMin, closed });
+  }
+  const num = (key: string, fallback: number, min: number, max: number) => {
+    const v = Number(String(formData.get(key) ?? ""));
+    return Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : fallback;
+  };
+  for (const r of rows) {
+    await db.salonHours.upsert({
+      where: { salonId_weekday: { salonId: salon.id, weekday: r.weekday } },
+      create: { salonId: salon.id, ...r },
+      update: { openMin: r.openMin, closeMin: r.closeMin, closed: r.closed },
+    });
+  }
+  await db.salon.update({
+    where: { id: salon.id },
+    data: {
+      pendingTtlMin: num("pendingTtlMin", 720, 1, 10080),
+      pendingCloseBeforeMin: num("pendingCloseBeforeMin", 120, 0, 10080),
+      rescheduleWindowMin: num("rescheduleWindowMin", 120, 0, 10080),
+      cancelLateMin: num("cancelLateMin", 1440, 0, 20160),
+      // shop: how long an InstaPay order waits for its transfer before it closes itself,
+      // and the stock level at which a product counts as running out
+      orderPayTtlMin: num("orderPayTtlMin", 1440, 5, 10080),
+      lowStockAt: num("lowStockAt", 3, 0, 1000),
+    },
+  });
+  revalidatePath("/owner/hours");
+  revalidatePath("/owner");
+  redirect("/owner/hours?saved=1");
+}
+
+/** a day off, a holiday, or a week away: the slots for those days stop being offered */
+export async function addTimeOff(formData: FormData) {
+  const salon = await ownedSalon();
+  const from = dayStart(String(formData.get("from") ?? ""), salon.timezone);
+  const to = dayEnd(String(formData.get("to") ?? ""), salon.timezone);
+  if (!from || !to || to.getTime() <= from.getTime()) redirect("/owner/hours?error=off");
+  await db.salonTimeOff.create({
+    data: { salonId: salon.id, startsAt: from, endsAt: to, reason: String(formData.get("reason") ?? "").trim() || null },
+  });
+  revalidatePath("/owner/hours");
+  redirect("/owner/hours?saved=off");
+}
+
+export async function removeTimeOff(formData: FormData) {
+  const salon = await ownedSalon();
+  const id = String(formData.get("id") ?? "");
+  await db.salonTimeOff.deleteMany({ where: { id, salonId: salon.id } });
+  revalidatePath("/owner/hours");
+  redirect("/owner/hours?saved=off");
+}
+
+function dayStart(value: string, tz: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  return utcFromZoned(tz, Number(m[1]), Number(m[2]), Number(m[3]), 0, 0);
+}
+
+function dayEnd(value: string, tz: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  return utcFromZoned(tz, Number(m[1]), Number(m[2]), Number(m[3]), 23, 59);
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/lib/session";
 import { ownerSalon, subscriptionFor } from "@/lib/queries";
@@ -135,6 +136,14 @@ export default async function SubscriptionPage() {
       </div>
 
       <div className="mx-[22px] mt-3 rounded-xl bg-blush2 p-2.5 text-[13px] font-semibold leading-relaxed text-soft"> <T ar="الاشتراك هو اللي بيخلّي بطاقتك تظهر في نتايج البحث. لو اتأخر أكتر من 7 أيام، البطاقة بتختفي لحد ما يتجدد." /> </div>
+
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="text-[13px] font-bold"><T ar="كشف حسابك الشهري" /></div>
+        <p className="mt-1 text-[13px] font-semibold text-muted"><T ar="حجوزاتك، عمولة المنصة، اشتراكك، مبيعات المتجر، والصافي — كل بند لوحده." /></p>
+        <Link href="/owner/statement" className="mt-2 flex h-10 items-center justify-center rounded-xl grad-rose text-[13px] font-bold text-white">
+          <T ar="افتحي كشف الحساب" />
+        </Link>
+      </div>
 
     </div>
   );

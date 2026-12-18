@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { T } from "./t";
-import { IconCalendar, IconChart, IconHeart, IconHome, IconReceipt, IconSearch, IconStar, IconStore, IconUser, IconUsers } from "./icons";
+import { IconCalendar, IconCash, IconChart, IconHeart, IconHome, IconReceipt, IconSearch, IconStar, IconStore, IconUser, IconUsers } from "./icons";
 
 type Tab = { href: string; label: string; icon: (p: { size?: number }) => React.ReactNode; badge?: number };
 
@@ -77,6 +77,7 @@ export function AdminNav() {
         { href: "/admin", label: "المنصة", icon: (p) => <IconChart {...p} /> },
         { href: "/admin/salons", label: "الصالونات", icon: (p) => <IconStore {...p} /> },
         { href: "/admin/requests", label: "الطلبات", icon: (p) => <IconHeart {...p} /> },
+        { href: "/admin/money", label: "الفلوس", icon: (p) => <IconCash {...p} /> },
         { href: "/admin/invoices", label: "الفواتير", icon: (p) => <IconReceipt {...p} /> },
         { href: "/admin/users", label: "المستخدمين", icon: (p) => <IconUsers {...p} /> },
       ]}

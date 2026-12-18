@@ -13,6 +13,61 @@ NEXT_PUBLIC_I18N_READY=1 npm start
 
 **Baseline after the first pass: 1,596 untranslated strings across 21 screens.**
 
+## The meter we use now (17 Dec 2026, second version)
+
+The app translates at render, so "Arabic in the source" is not the gap — "Arabic with no English
+entry in `src/lib/dictionary.ts`" is. `scripts/scan-i18n.mjs` collects every Arabic string literal and
+JSX text node outside comments and checks it against the dictionary:
+
+```bash
+node scripts/scan-i18n.mjs --total              # the number alone
+node scripts/scan-i18n.mjs                      # per file, biggest first
+node scripts/scan-i18n.mjs --file app/help/page.tsx   # the missing strings in one file
+```
+
+It still counts template literals and a few code fragments as strings, so it over-counts slightly.
+It does not count data (salon, service and city names come from the database).
+
+**17 Dec 2026, end of the day: 1,128 → 604.**
+
+The scanner was taught one more rule: a file that carries its own English next to each Arabic value
+(`titleEn` / `bodyEn` siblings, as `lib/notifications.ts` does) is already bilingual and is not
+counted. That removed 68 false positives and made the number 666 before the admin batch below.
+
+**Customer screens, batch 1 + 2 (17 Dec 2026): 1,128 → 932** (196 entries: help centre, account,
+booking detail, reschedule, bookings, orders, push prompt, photo input, salon page, shop, checkout,
+reminders, reviews, offer form, product form, near-me, cards, notifications, sign-out). What is left
+in the customer files is template literals, which are already handled inline with `locale === "en"`.
+
+Next, in order: `app/landing/landing.tsx` 191, `lib/notifications.ts` 62, `lib/legal.ts` 55, the admin
+screens, the owner screens.
+
+## The first meter (kept for the record)
+
+## The meter we use now
+
+`scripts/scan-i18n.mjs` counts Arabic string literals and JSX text nodes in the source that do not go
+through `<T ar="…"/>`, `translate(locale, …)` or `pick(locale, …)`:
+
+```bash
+node scripts/scan-i18n.mjs          # per file, biggest first
+node scripts/scan-i18n.mjs --total  # the number alone
+```
+
+**Measured 17 Dec 2026: 1,505 — and that number is not the work.** Spot-checking it showed most of
+what it counts is already translated at render: the nav labels, `SectionHead title/action`, `Empty
+text` and the welcome screen's rows are plain strings in arrays and props that are wrapped in
+`<T ar={…}/>` where they are drawn. Those files are done, the scanner cannot see it, and chasing the
+number would have meant editing working code. The scanner is kept as a rough floor; the real list
+comes from opening each screen in English and reading it. It is a proxy, not a render walk: it over-counts strings that are
+stored in arrays/objects and rendered later through `<T ar={…}/>` (the help centre's FAQ does this),
+and it under-counts anything that reaches the screen as a value from the database. Treat the number
+as a trend meter — it must fall every batch — and check each finished screen by rendering it in
+English before calling it done.
+
+Biggest files today: `app/landing/landing.tsx` 235, `lib/notifications.ts` 89,
+`app/join/stylist/stylist-form.tsx` 65, `lib/legal.ts` 56, `app/join/stylist/salon-form.tsx` 52.
+
 ## What is already done
 
 - locale cookie + `LocaleProvider` + `<T ar="…"/>`; `<html lang dir>` flips to `en` / `ltr`

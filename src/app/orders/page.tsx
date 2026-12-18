@@ -6,22 +6,24 @@ import { CustomerNav, Shell } from "@/components/nav";
 import { customerPendingCount } from "@/lib/queries";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
-import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
+import { CUSTOMER_CANCELABLE, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
 import { CONFIG } from "@/lib/config";
 import Image from "next/image";
 import { getLocale } from "@/lib/locale";
+import { cancelOrderByCustomer } from "@/lib/shop-actions";
 
 export const dynamic = "force-dynamic";
 
 const TONE: Record<string, string> = {
   AWAITING_PAYMENT: "bg-warnsoft text-ink",
+  PENDING: "bg-warnsoft text-ink",
   PAID: "bg-oksoft text-ok",
-  SHIPPED: "bg-blush2 text-ink2",
-  PENDING: "bg-blush2 text-ink2",
   CONFIRMED: "bg-blush2 text-ink2",
   READY: "bg-blush2 text-ink2",
+  SHIPPED: "bg-blush2 text-ink2",
   DELIVERED: "bg-oksoft text-ok",
   CANCELLED: "bg-dangersoft text-danger",
+  EXPIRED: "bg-dangersoft text-danger",
 };
 
 export default async function Orders({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
@@ -32,7 +34,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
   const pending = await customerPendingCount(user.id);
   const orders = await db.order.findMany({
     where: { customerId: user.id },
-    include: { items: { include: { product: { select: { nameEn: true } } } }, salon: { select: { name: true, nameEn: true } } },
+    include: {
+      items: { include: { product: { select: { nameEn: true } } } },
+      sellers: { include: { salon: { select: { name: true, nameEn: true } } } },
+    },
     orderBy: { createdAt: "desc" },
   });
   // the order she just placed decides what the banner says: a cash order is placed,
@@ -58,7 +63,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             {justNowInstapay ? (
               <T ar="الطلب مستني تحويلك على إنستا باي. مش متأكد لحد ما نتأكد إن الفلوس وصلت، وبعدها بنشحنه ونبلغك." />
             ) : (
-              <T ar="هيتواصل معاك الصالون لتأكيد التسليم، والدفع كاش عند الاستلام." />
+              <T ar="الصالون بياخد موافقة على طلبك الأول، وبعدها بيجهزه والدفع كاش عند الاستلام." />
             )}
           </p>
           {justNowInstapay ? (
@@ -84,52 +89,105 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
         </div>
       ) : (
         <div className="mt-3 space-y-2 px-[22px]">
-          {orders.map((o) => (
-            <div key={o.id} className="rounded-2xl bg-card p-3 shadow-soft">
-              <div className="flex items-center justify-between">
-                <span className="num text-[13px] font-bold text-ink">{o.number}</span>
-                <span className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${TONE[o.status] ?? "bg-blush2 text-ink2"}`}>
-                  {locale === "en" ? ORDER_STATUS_LABEL[o.status].en : ORDER_STATUS_LABEL[o.status].ar}
-                </span>
-              </div>
-              <div className="mt-1 text-[13px] font-semibold text-muted">
-                {o.fulfillment === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من الصالون" />}
-                {o.salon ? <> · {locale === "en" && o.salon.nameEn ? o.salon.nameEn : o.salon.name}</> : null}
-                <> · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}</>
-              </div>
-              {o.status === "AWAITING_PAYMENT" ? (
-                <div className="mt-1 rounded-xl border-s-[3px] border-warn bg-warnsoft px-2.5 py-2 text-[13px] font-semibold text-ink">
-                  <T ar="الطلب مستني تأكيد تحويل الإنستا باي — مش متأكد لحد ما الفلوس توصل." />
+          {orders.map((o) => {
+            // one order, every seller in it: her screen shows the whole thing at once
+            const groups = o.sellers.map((s) => ({
+              key: s.id,
+              name: locale === "en" && s.salon.nameEn ? s.salon.nameEn : s.salon.name,
+              status: s.status,
+              items: o.items.filter((i) => i.salonId === s.salonId),
+            }));
+            const platformItems = o.items.filter((i) => !i.salonId);
+            return (
+              <div key={o.id} className="rounded-2xl bg-card p-3 shadow-soft">
+                <div className="flex items-center justify-between">
+                  <Link href={`/order/${o.id}`} className="num text-[13px] font-bold text-ink underline decoration-line">{o.number}</Link>
+                  <span className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${TONE[o.status] ?? "bg-blush2 text-ink2"}`}>
+                    {locale === "en" ? ORDER_STATUS_LABEL[o.status].en : ORDER_STATUS_LABEL[o.status].ar}
+                  </span>
                 </div>
-              ) : null}
-              {o.status === "AWAITING_PAYMENT" && o.paymentMethod === "INSTAPAY" ? (
-                <a
-                  href={CONFIG.shopInstapayUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="ادفعي بإنستا باي · Pay with InstaPay"
-                  className="mt-1.5 flex h-[40px] items-center justify-center rounded-xl bg-white px-4 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
-                >
-                  <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[19px] w-auto" />
-                </a>
-              ) : null}
-              <div className="mt-2 space-y-1">
-                {o.items.map((i) => (
-                  <div key={i.id} className="flex items-center justify-between text-[13px] font-semibold text-ink2">
-                    <span className="truncate">{locale === "en" && i.product?.nameEn ? i.product.nameEn : i.name} × {i.qty}</span>
-                    <span className="font-bold text-ink"><Price p={i.price * i.qty} /></span>
+                <div className="mt-1 text-[13px] font-semibold text-muted">
+                  {o.fulfillment === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من الصالون" />}
+                  {groups.length > 1 ? <span> · <T ar="من" /> {groups.length} <T ar="صالونات" /></span> : null}
+                  <> · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}</>
+                </div>
+                {o.status === "AWAITING_PAYMENT" ? (
+                  <div className="mt-1 rounded-xl border-s-[3px] border-warn bg-warnsoft px-2.5 py-2 text-[13px] font-semibold text-ink">
+                    <T ar="الطلب مستني تأكيد تحويل الإنستا باي — مش متأكد لحد ما الفلوس توصل." />
+                  </div>
+                ) : null}
+                {o.status === "AWAITING_PAYMENT" && o.paymentMethod === "INSTAPAY" ? (
+                  <a
+                    href={CONFIG.shopInstapayUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="ادفعي بإنستا باي · Pay with InstaPay"
+                    className="mt-1.5 flex h-[40px] items-center justify-center rounded-xl bg-white px-4 shadow-[0_6px_14px_-8px_rgba(58,24,32,.45)]"
+                  >
+                    <Image src="/instapay.png" alt="InstaPay" width={340} height={57} className="h-[19px] w-auto" />
+                  </a>
+                ) : null}
+                {o.status === "EXPIRED" ? (
+                  <div className="mt-1 rounded-xl border-s-[3px] border-danger bg-dangersoft px-2.5 py-2 text-[13px] font-semibold text-danger">
+                    <T ar="الطلب اتقفل لأن التحويل مجاش في المدة، والكميات رجعت للمخزون." />
+                  </div>
+                ) : null}
+
+                {groups.map((g) => (
+                  <div key={g.key} className="mt-2">
+                    <div className="flex items-center justify-between text-[12px] font-bold text-muted">
+                      <span className="truncate">{g.name}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[g.status] ?? "bg-blush2 text-ink2"}`}>
+                        {locale === "en" ? ORDER_STATUS_LABEL[g.status].en : ORDER_STATUS_LABEL[g.status].ar}
+                      </span>
+                    </div>
+                    <div className="mt-1 space-y-1">
+                      {g.items.map((i) => (
+                        <div key={i.id} className="flex items-center justify-between text-[13px] font-semibold text-ink2">
+                          <span className="truncate">{locale === "en" && i.product?.nameEn ? i.product.nameEn : i.name} × {i.qty}</span>
+                          <span className="font-bold text-ink"><Price p={i.price * i.qty} /></span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ))}
+                {platformItems.length ? (
+                  <div className="mt-2 space-y-1">
+                    {platformItems.map((i) => (
+                      <div key={i.id} className="flex items-center justify-between text-[13px] font-semibold text-ink2">
+                        <span className="truncate">{locale === "en" && i.product?.nameEn ? i.product.nameEn : i.name} × {i.qty}</span>
+                        <span className="font-bold text-ink"><Price p={i.price * i.qty} /></span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[13px] font-bold text-ink">
+                  <span>
+                    <T ar="الإجمالي" />
+                    {o.paymentMethod === "COD" ? <span className="font-semibold text-muted"> · <T ar="كاش عند الاستلام" /></span> : null}
+                  </span>
+                  <span><Price p={o.total} /></span>
+                </div>
+
+                <div className="mt-2 flex gap-1.5">
+                  <Link href={`/order/${o.id}`} className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink">
+                    <T ar="تفاصيل الطلب" />
+                  </Link>
+                  <Link href={`/order/${o.id}/receipt`} className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[12px] font-bold text-ink">
+                    <T ar="الإيصال" />
+                  </Link>
+                </div>
+                {CUSTOMER_CANCELABLE.includes(o.status) ? (
+                  <form action={cancelOrderByCustomer} className="mt-1.5 flex gap-1.5">
+                    <input type="hidden" name="orderId" value={o.id} />
+                    <input name="reason" placeholder="سبب الإلغاء (اختياري)" className="h-9 min-w-0 flex-1 rounded-xl border border-line bg-card px-2 text-[12px] font-semibold outline-none focus:border-rose" />
+                    <button className="h-9 shrink-0 rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-danger"><T ar="إلغاء الطلب" /></button>
+                  </form>
+                ) : null}
               </div>
-              <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[13px] font-bold text-ink">
-                <span>
-                  <T ar="الإجمالي" />
-                  {o.paymentMethod === "COD" ? <span className="font-semibold text-muted"> · <T ar="كاش عند الاستلام" /></span> : null}
-                </span>
-                <span><Price p={o.total} /></span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       <div className="h-24" />

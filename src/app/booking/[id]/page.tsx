@@ -15,12 +15,19 @@ import { Clock, LongDate, Price } from "@/components/l10n";
 import { PushPrompt } from "@/components/push-prompt";
 import { hasPushSubscription } from "@/lib/notifications";
 
-export default async function ConfirmPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ConfirmPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ moved?: string; error?: string }>;
+}) {
   const locale = await getLocale();
   const t = (ar: string) => translate(locale, ar);
   const user = await currentUser();
   if (!user) redirect("/welcome");
   const { id } = await params;
+  const sp = await searchParams;
   const booking = await db.booking.findUnique({
     where: { id },
     include: { salon: true, service: true, staff: true, payment: true },
@@ -94,6 +101,22 @@ export default async function ConfirmPage({ params }: { params: Promise<{ id: st
           </>
         ) : null}
         <div className="mt-1 text-[13px] font-semibold text-muted"><T ar={stLine} /></div>
+        {sp.moved ? (
+          <div className="mt-2 rounded-xl bg-oksoft p-2 text-[13px] font-bold text-ok"><T ar="ميعادك اتغير ✓ — الصالون اتبعتله إشعار" /></div>
+        ) : null}
+        {sp.error === "late" ? (
+          <div className="mt-2 rounded-xl bg-dangersoft p-2 text-[13px] font-bold text-danger"><T ar="الميعاد قرب خلاص — مينفعش تغيّريه بعد كده. تقدري تلغي وتكلمي الصالون." /></div>
+        ) : null}
+        {sp.error === "state" ? (
+          <div className="mt-2 rounded-xl bg-dangersoft p-2 text-[13px] font-bold text-danger"><T ar="الحجز ده اتغير — مينفعش يتعدل دلوقتي." /></div>
+        ) : null}
+        {booking.status === "CANCELLED" && booking.cancelReason ? (
+          <div className="mt-2 rounded-xl bg-neutralsoft p-2 text-[13px] font-bold text-soft">
+            <T ar="السبب:" /> {booking.cancelReason}
+            {booking.cancelledBy === "SALON" ? <T ar=" · الصالون اعتذر" /> : null}
+            {booking.cancelledBy === "SYSTEM" ? <T ar=" · محدش رد في الوقت" /> : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#CDEBD9] bg-mintsoft p-3">

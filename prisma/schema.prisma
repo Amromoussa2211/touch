@@ -69,6 +69,16 @@ enum LedgerKind {
   SUBSCRIPTION
   COMMISSION
   REWARD
+  /// a salon's product sales on a shop order: money the salon earned
+  SHOP_SALE
+  /// the platform's cut on a shop line (zero today, the field is ready)
+  SHOP_COMMISSION
+  /// the delivery fee on a shop order: a platform line, never paid to a seller
+  SHOP_DELIVERY
+  /// the seller marked the cash as collected, with the moment it happened
+  COD_COLLECTED
+  /// a transfer the platform recorded to a salon
+  TRANSFER
 }
 
 enum RewardType {
@@ -88,6 +98,9 @@ model User {
   /// of search and out of booking until it is reactivated
   isActive     Boolean  @default(true)
   clientRating Float    @default(4.8)
+  /// the person deleted their own account: the row stays so the salon keeps its records,
+  /// the account cannot sign in again, and the admin can see it was deleted and when
+  deletedAt    DateTime?
   createdAt    DateTime @default(now())
 
   salon       Salon?              @relation("SalonOwner")
@@ -104,6 +117,8 @@ model User {
   staff       StaffMember[]
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
+  consents          Consent[]
+  phoneChanges      PhoneChangeRequest[]
 
   @@index([role])
 }
@@ -202,6 +217,20 @@ model Salon {
   instagram        String?
   /// her InstaPay payment link (ipn.eg): the customer pays her there, outside the app
   instapayUrl      String?
+  /// booking rules, per salon, seeded with the platform defaults approved on 17 Dec 2026:
+  /// a pending request expires after 12 hours, or 2 hours before the appointment if that comes first
+  pendingTtlMin         Int     @default(720)
+  pendingCloseBeforeMin Int     @default(120)
+  /// how close to the appointment the customer may still move it
+  rescheduleWindowMin   Int     @default(120)
+  /// a salon cancellation inside this many minutes of the appointment is recorded as late
+  cancelLateMin         Int     @default(1440)
+  /// shop: minutes an InstaPay order waits for its transfer before it closes itself
+  orderPayTtlMin        Int     @default(1440)
+  /// shop: commission kept by the platform on this salon's products, in percent (0 = off)
+  shopCommissionPct     Int     @default(0)
+  /// shop: a product at or below this many units is "about to run out"
+  lowStockAt            Int     @default(3)
   tiktok           String?
   xHandle          String?
   facebook         String?
@@ -214,12 +243,16 @@ model Salon {
   owner        User?               @relation("SalonOwner", fields: [ownerId], references: [id])
   subscription SalonSubscription?
   services     Service[]
+  hours        SalonHours[]
+  timeOff      SalonTimeOff[]
+  orderSellers OrderSeller[]
   staff        StaffMember[]
   reviews      Review[]
   bookings     Booking[]
   offers       Offer[]
   invoices     Invoice[]
   ledger       LedgerEntry[]
+  transfers    SalonTransfer[]
   notes        CustomerNote[]
   loyalty      LoyaltyCard[]
   redemptions  LoyaltyRedemption[]
@@ -300,6 +333,12 @@ model Review {
   rating     Float
   text       String
   textEn     String?
+  /// VISIBLE or HIDDEN. A hidden review keeps its row: the author still sees it, with the
+  /// reason the platform gave, and the salon's counters stop counting it
+  status     String   @default("VISIBLE")
+  hiddenReason String?
+  moderatedAt DateTime?
+  moderatedBy String?
   createdAt  DateTime @default(now())
 
   salon    Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
@@ -324,6 +363,12 @@ model Booking {
   paidAt        DateTime?
   whatsappText  String
   source        String         @default("touch")
+  /// who ended it, and why: a salon apology is a different thing from a customer cancel
+  cancelReason  String?
+  cancelledBy   String?
+  cancelledAt   DateTime?
+  /// a salon cancellation inside 24 hours of the appointment is recorded as late
+  cancelledLate Boolean        @default(false)
   note          String?
   address       String?
   addressEn     String?
@@ -438,24 +483,48 @@ model Invoice {
   @@index([salonId, dueDate])
 }
 
-// One line per money event. Subscription and commission are separate lines and
-// are never merged onto a single booking.
+// One line per money event. Subscription, commission, shop sales and transfers are
+// separate lines and are never merged onto one number: a statement reads them apart.
 model LedgerEntry {
   id          String     @id @default(cuid())
-  salonId     String
+  /// null on a platform-only line, such as a shop order's delivery fee
+  salonId     String?
   kind        LedgerKind
   amount      Int
   bookingId   String?
   invoiceId   String?
+  orderId     String?
+  transferId  String?
   description String
   occurredAt  DateTime   @default(now())
 
-  salon   Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon   Salon?    @relation(fields: [salonId], references: [id], onDelete: Cascade)
   booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([salonId, kind, occurredAt])
   @@index([kind, occurredAt])
+  @@index([orderId])
+}
+
+/// a transfer the platform made to a salon, recorded by hand after it happened.
+/// Nothing here moves money: it records that a transfer happened, and when.
+model SalonTransfer {
+  id         String   @id @default(cuid())
+  salonId    String
+  /// the month it settles, "2026-12"
+  period     String
+  amount     Int
+  method     String   @default("فودافون كاش")
+  reference  String?
+  note       String?
+  recordedBy String?
+  recordedAt DateTime @default(now())
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, period])
+  @@index([recordedAt])
 }
 
 /// one row per saved thing: a salon, a stylist, a spa or a shop product
@@ -510,6 +579,8 @@ enum OrderStatus {
   READY
   DELIVERED
   CANCELLED
+  /// an InstaPay order nobody paid inside the salon's own limit: the stock went back
+  EXPIRED
 }
 
 /// a shop item. salonId null = a Touch product; otherwise the salon/spa that sells it.
@@ -579,12 +650,23 @@ model Order {
   lng           Float?
   phone         String
   note          String?
+  /// an InstaPay order closes itself at this instant if the transfer never lands
+  paymentDueAt  DateTime?
+  cancelledAt   DateTime?
+  cancelReason  String?
+  /// CUSTOMER, SELLER, ADMIN or SYSTEM
+  cancelledBy   String?
+  /// what the platform keeps on this order; zero while shopCommissionPct is zero
+  commissionTotal Int         @default(0)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 
   customer User        @relation(fields: [customerId], references: [id], onDelete: Cascade)
   salon    Salon?      @relation(fields: [salonId], references: [id])
   items    OrderItem[]
+  /// one row per seller in the order: a mixed order is still one order
+  sellers  OrderSeller[]
+  events   OrderEvent[]
 
   @@index([customerId, createdAt])
   @@index([salonId, createdAt])
@@ -596,6 +678,9 @@ model OrderItem {
   id        String  @id @default(cuid())
   orderId   String
   productId String?
+  /// the seller whose product this line is, copied at purchase: this is what makes a
+  /// mixed order show each seller only their own lines
+  salonId   String?
   name      String
   price     Int
   qty       Int
@@ -604,6 +689,55 @@ model OrderItem {
   product Product? @relation(fields: [productId], references: [id])
 
   @@index([orderId])
+  @@index([salonId])
+}
+
+/// one seller's part of one order. The order is one; the work is per seller, so
+/// acceptance, shipping, the cash and the money are tracked here, not on the order.
+model OrderSeller {
+  id          String      @id @default(cuid())
+  orderId     String
+  salonId     String
+  /// PENDING (waiting for the seller to accept) → CONFIRMED → READY → SHIPPED → DELIVERED
+  status      OrderStatus @default(PENDING)
+  acceptedAt  DateTime?
+  declinedAt  DateTime?
+  shippedAt   DateTime?
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+  cancelReason String?
+  /// the cash this seller collected on handover, and when
+  codCollectedAt DateTime?
+  /// the seller's own money on this order: their lines minus the commission
+  subtotal    Int         @default(0)
+  commission  Int         @default(0)
+  createdAt   DateTime    @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, salonId])
+  @@index([salonId, createdAt])
+}
+
+/// every step an order took, in order, with who did it. One timeline, read by the
+/// customer, the seller and the admin.
+model OrderEvent {
+  id      String   @id @default(cuid())
+  orderId String
+  /// ORDER_PLACED, PAYMENT_CONFIRMED, SELLER_ACCEPTED, SELLER_DECLINED, SHIPPED,
+  /// DELIVERED, CANCELLED_CUSTOMER, CANCELLED_SELLER, CANCELLED_ADMIN, EXPIRED, COD_COLLECTED
+  kind    String
+  /// CUSTOMER, SELLER, ADMIN, SYSTEM
+  actor   String
+  actorId String?
+  salonId String?
+  note    String?
+  at      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, at])
 }
 
 // ---------- notifications: the in-app list, and web push on top of it ----------
@@ -633,12 +767,102 @@ model Notification {
   readAt       DateTime?
   pushedAt     DateTime?
   pushError    String?
+  /// a dispatcher claims a row before it sends it, so two clocks firing together
+  /// cannot push the same reminder twice; a stale claim is retaken after five minutes
+  claimedAt    DateTime?
+  claimToken   String?
   createdAt    DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, sortAt])
   @@index([scheduledFor, pushedAt])
+}
+
+/// an image the platform hid, and why. The row stays so the reason can be shown to the
+/// person whose page it is, and so restoring it is one action instead of a re-upload.
+model MediaFlag {
+  id         String    @id @default(cuid())
+  /// SALON_COVER, SALON_AVATAR, STAFF_PHOTO, PRODUCT_IMAGE, USER_AVATAR
+  targetType String
+  targetId   String
+  /// the image itself, so a flag on an old photo cannot hide a new one
+  image      String
+  reason     String
+  flaggedBy  String?
+  flaggedAt  DateTime  @default(now())
+  clearedAt  DateTime?
+  clearedBy  String?
+
+  @@index([targetType, targetId])
+  @@index([clearedAt])
+}
+
+/// every action that changes money, visibility or an account, with who did it.
+/// Written by the action itself, never by a screen.
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String?
+  actorRole  String?
+  action     String
+  targetType String?
+  targetId   String?
+  detail     String?
+  at         DateTime @default(now())
+
+  @@index([at])
+  @@index([action, at])
+}
+
+/// an error the app caught, so it is visible instead of only in a log nobody reads
+model AppError {
+  id        String   @id @default(cuid())
+  message   String
+  digest    String?
+  path      String?
+  userId    String?
+  role      String?
+  userAgent String?
+  at        DateTime @default(now())
+  seenAt    DateTime?
+
+  @@index([at])
+}
+
+/// the terms and privacy version a person accepted, and when. A record, not a checkbox:
+/// it is what lets the platform say which text each account agreed to.
+model Consent {
+  id         String   @id @default(cuid())
+  userId     String
+  /// TERMS or PRIVACY
+  kind       String
+  version    String
+  acceptedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, version])
+  @@index([userId])
+}
+
+/// a request to change the login number. Self-verification needs a real SMS provider,
+/// so for now the platform approves it by hand.
+model PhoneChangeRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  currentPhone String
+  newPhone     String
+  /// PENDING, APPROVED or REJECTED
+  status       String    @default("PENDING")
+  note         String?
+  createdAt    DateTime  @default(now())
+  decidedAt    DateTime?
+  decidedBy    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
 }
 
 /// one browser or phone that agreed to receive push. The push service gives each
@@ -657,4 +881,42 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// a small fixed-window counter behind the rate limits: sign-in, booking, the dispatcher tick
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+}
+
+/// The salon's own week: one row per weekday, minutes from midnight in the salon's timezone.
+/// A salon with no rows falls back to a default week derived from its old closing-time field,
+/// so the 335 salons already on the platform keep taking bookings the day this ships.
+model SalonHours {
+  id       String  @id @default(cuid())
+  salonId  String
+  /// 0 = Sunday
+  weekday  Int
+  openMin  Int     @default(600)
+  closeMin Int     @default(1320)
+  closed   Boolean @default(false)
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@unique([salonId, weekday])
+}
+
+/// A day off, a holiday, or a week away: the salon is not bookable between these two instants.
+model SalonTimeOff {
+  id        String   @id @default(cuid())
+  salonId   String
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+
+  @@index([salonId, startsAt])
 }

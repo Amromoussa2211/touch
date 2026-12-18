@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { clock, clockIn, longDate, longDateIn } from "./format";
+import { clock, clockIn, longDate, longDateIn, prettyPhone } from "./format";
 import { formatEGPIn } from "./money";
 import { queuePush } from "./push";
 
@@ -22,6 +22,10 @@ export type NotificationKind =
   // salon owner
   | "BOOKING_REQUEST"
   | "BOOKING_CANCELLED"
+  | "BOOKING_RESCHEDULED"
+  | "BOOKING_CANCELLED_BY_SALON"
+  | "BOOKING_EXPIRED"
+  | "BOOKING_REQUEST_EXPIRED"
   | "REVIEW_RECEIVED"
   | "STYLIST_JOINED"
   | "INVOICE_PAID"
@@ -34,7 +38,31 @@ export type NotificationKind =
   // shop orders, to the customer
   | "ORDER_PAID"
   | "ORDER_SHIPPED"
-  | "ORDER_DELIVERED";
+  | "ORDER_DELIVERED"
+  | "ORDER_ACCEPTED"
+  | "ORDER_DECLINED"
+  | "ORDER_CANCELLED_BY_TOUCH"
+  | "ORDER_EXPIRED"
+  // shop orders, to the seller
+  | "ORDER_PLACED"
+  | "ORDER_CANCELLED"
+  | "STOCK_LOW"
+  // shop orders, to the platform
+  | "ORDER_PAYMENT_WAITING"
+  // money, to the salon
+  | "TRANSFER_RECORDED"
+  | "SUBSCRIPTION_RENEWS_SOON"
+  // moderation and loyalty
+  | "REVIEW_HIDDEN"
+  | "IMAGE_HIDDEN"
+  | "LOYALTY_STAMP"
+  | "LOYALTY_REWARD"
+  // the account itself
+  | "PHONE_CHANGED"
+  | "PHONE_CHANGE_REJECTED"
+  // the platform, about accounts
+  | "ACCOUNT_DELETED"
+  | "PHONE_CHANGE_REQUEST";
 
 export type NotificationIcon =
   | "calendar"
@@ -161,6 +189,46 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         icon: "calendar",
       };
 
+    case "BOOKING_RESCHEDULED":
+      return {
+        title: "العميلة غيّرت ميعادها",
+        titleEn: "A customer moved her appointment",
+        body: `${customer} نقلت ${service} من ${whenAr({ startsAt: d.wasAt, tz: d.tz })} إلى ${wa}.`,
+        bodyEn: `${customer} moved ${service} from ${whenEn({ startsAt: d.wasAt, tz: d.tz })} to ${we}.`,
+        href: "/owner",
+        icon: "calendar",
+      };
+
+    case "BOOKING_CANCELLED_BY_SALON":
+      return {
+        title: "الصالون اعتذر عن ميعادك",
+        titleEn: "The salon cancelled your appointment",
+        body: `${salon} اعتذرت عن ${service} · ${wa}${d.reason ? `. السبب: ${d.reason}` : ""}. جرّبي ميعاد تاني قريب.`,
+        bodyEn: `${salon} cancelled ${service} · ${we}${d.reasonEn ? `. Reason: ${d.reasonEn}` : ""}. Try another time nearby.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "close",
+      };
+
+    case "BOOKING_EXPIRED":
+      return {
+        title: "طلب حجزك انتهت مدته",
+        titleEn: "Your booking request expired",
+        body: `${salon} مردتش على طلب ${service} · ${wa} في الوقت، فالطلب اتقفل. جرّبي ميعاد تاني أو صالون تاني.`,
+        bodyEn: `${salon} did not answer the request for ${service} · ${we} in time, so it closed. Try another time or another salon.`,
+        href: "/bookings",
+        icon: "clock",
+      };
+
+    case "BOOKING_REQUEST_EXPIRED":
+      return {
+        title: "طلب حجز فات وقته",
+        titleEn: "A booking request expired",
+        body: `${customer} طلبت ${service} · ${wa} ومحدش رد في الوقت، فالطلب اتقفل والميعاد اتفضى.`,
+        bodyEn: `${customer} asked for ${service} · ${we}, nobody answered in time, so the request closed and the slot freed.`,
+        href: "/owner",
+        icon: "clock",
+      };
+
     case "REVIEW_RECEIVED":
       return {
         title: "تقييم جديد",
@@ -269,6 +337,188 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `Order ${d.number ?? ""} was delivered. Thank you 🤍`,
         href: "/orders",
         icon: "check",
+      };
+
+    // ---------- the shop, seller side and platform side ----------
+
+    case "ORDER_PLACED":
+      return {
+        title: "طلب جديد عليكي",
+        titleEn: "You have a new order",
+        body: `طلب ${d.number ?? ""} فيه ${money(Number(d.amount ?? 0)).ar} من منتجاتك. افتحيه واقبليه أو اعتذري.`,
+        bodyEn: `Order ${d.number ?? ""} carries ${money(Number(d.amount ?? 0)).en} of your products. Open it to accept or decline.`,
+        href: "/owner/orders",
+        icon: "store",
+      };
+
+    case "ORDER_PAYMENT_WAITING":
+      return {
+        title: "تحويل إنستا باي مستني تأكيد",
+        titleEn: "An InstaPay transfer is waiting",
+        body: `طلب ${d.number ?? ""} بـ ${money(Number(d.amount ?? 0)).ar} مستني تتأكد إن التحويل وصل.`,
+        bodyEn: `Order ${d.number ?? ""} for ${money(Number(d.amount ?? 0)).en} is waiting for you to confirm the transfer landed.`,
+        href: "/admin/orders?status=AWAITING_PAYMENT",
+        icon: "cash",
+      };
+
+    case "ORDER_ACCEPTED":
+      return {
+        title: "الصالون قبل طلبك",
+        titleEn: "The seller accepted your order",
+        body: `${salon} قبلت طلب ${d.number ?? ""} وهتبدأ تجهزه.`,
+        bodyEn: `${d.salonEn || salon} accepted order ${d.number ?? ""} and is preparing it.`,
+        href: "/orders",
+        icon: "check",
+      };
+
+    case "ORDER_DECLINED":
+      return {
+        title: "الصالون اعتذر عن طلبك",
+        titleEn: "The seller declined your order",
+        body: `${salon} اعتذرت عن طلب ${d.number ?? ""}${d.reason ? ` — السبب: ${d.reason}` : ""}. مش هيتحسب عليكي أي مبلغ.`,
+        bodyEn: `${d.salonEn || salon} declined order ${d.number ?? ""}${d.reason ? ` — reason: ${d.reason}` : ""}. Nothing is charged to you.`,
+        href: "/orders",
+        icon: "close",
+      };
+
+    case "ORDER_CANCELLED":
+      return {
+        title: "العميلة لغت طلبها",
+        titleEn: "The customer cancelled her order",
+        body: `طلب ${d.number ?? ""} اتلغى بناءً على طلب ${customer || "العميلة"}${d.reason ? ` — السبب: ${d.reason}` : ""}. الكميات رجعت للمخزون.`,
+        bodyEn: `Order ${d.number ?? ""} was cancelled by ${customer || "the customer"}${d.reason ? ` — reason: ${d.reason}` : ""}. The units are back in stock.`,
+        href: "/owner/orders",
+        icon: "close",
+      };
+
+    case "ORDER_CANCELLED_BY_TOUCH":
+      return {
+        title: "طلبك اتلغى",
+        titleEn: "Your order was cancelled",
+        body: `طلب ${d.number ?? ""} اتلغى من المنصة${d.reason ? ` — السبب: ${d.reason}` : ""}. مش هيتحسب عليكي أي مبلغ.`,
+        bodyEn: `Order ${d.number ?? ""} was cancelled by Touch${d.reason ? ` — reason: ${d.reason}` : ""}. Nothing is charged to you.`,
+        href: "/orders",
+        icon: "close",
+      };
+
+    case "ORDER_EXPIRED":
+      return {
+        title: "طلبك اتقفل — مفيش تحويل",
+        titleEn: "Your order closed — no transfer",
+        body: `طلب ${d.number ?? ""} مستني تحويل إنستا باي ووصل لآخر مدة، فاتقفل والكميات رجعت. لو لسه عايزاه اعملي طلب جديد.`,
+        bodyEn: `Order ${d.number ?? ""} waited for an InstaPay transfer until its limit, so it closed and the units went back. Place a new order if you still want it.`,
+        href: "/orders",
+        icon: "clock",
+      };
+
+    case "TRANSFER_RECORDED":
+      return {
+        title: "تحويل وصلك من Touch",
+        titleEn: "A transfer arrived from Touch",
+        body: `اتسجل تحويل ${money(Number(d.amount ?? 0)).ar} عن شهر ${d.period ?? ""}${d.method ? ` — ${d.method}` : ""}${d.reference ? ` · ${d.reference}` : ""}. الإيصال في كشف حسابك.`,
+        bodyEn: `A transfer of ${money(Number(d.amount ?? 0)).en} for ${d.period ?? ""} was recorded${d.method ? ` — ${d.method}` : ""}${d.reference ? ` · ${d.reference}` : ""}. The receipt is on your statement.`,
+        href: "/owner/statement",
+        icon: "cash",
+      };
+
+    case "SUBSCRIPTION_RENEWS_SOON":
+      return {
+        title: "اشتراكك بيتجدد قريب",
+        titleEn: "Your subscription renews soon",
+        body: `${d.plan ?? "باقة النمو"} هتتجدد يوم ${d.renewsOn ?? ""} بـ ${money(Number(d.amount ?? 0)).ar}. لو مش عايزة تكمل، كلمينا قبل الميعاد.`,
+        bodyEn: `Your ${d.planEn ?? d.plan ?? "Growth"} plan renews on ${d.renewsOnEn ?? d.renewsOn ?? ""} for ${money(Number(d.amount ?? 0)).en}. If you do not want to continue, tell us before then.`,
+        href: "/owner/subscription",
+        icon: "calendar",
+      };
+
+    case "REVIEW_HIDDEN":
+      return {
+        title: "تقييمك اتخفى",
+        titleEn: "Your review was hidden",
+        body: `تقييمك على ${salon} اتخفى — السبب: ${d.reason ?? ""}. التقييم لسه محفوظ، وتقدري تكلمي الدعم لو مش متفق.`,
+        bodyEn: `Your review of ${d.salonEn || salon} was hidden — reason: ${d.reason ?? ""}. The review is still on file; contact support if you disagree.`,
+        href: "/reviews",
+        icon: "star",
+      };
+
+    case "IMAGE_HIDDEN":
+      return {
+        title: "صورة اتخفت من صفحتك",
+        titleEn: "An image was hidden from your page",
+        body: `صورة${d.product ? ` منتج «${d.product}»` : ""} على ${salon} اتخفت — السبب: ${d.reason ?? ""}. ارفعي صورة تانية أو كلمي الدعم.`,
+        bodyEn: `An image${d.product ? ` of “${d.product}”` : ""} on ${d.salonEn || salon} was hidden — reason: ${d.reason ?? ""}. Upload another one or contact support.`,
+        href: "/owner/card",
+        icon: "store",
+      };
+
+    case "LOYALTY_STAMP":
+      return {
+        title: "ختم جديد على كارتك",
+        titleEn: "A new stamp on your card",
+        body: `${salon}: بقى عندك ${d.stamps ?? 0} من ${d.total ?? 0} أختام. فاضل ${d.left ?? 0} وتاخدي خدمة مجانية.`,
+        bodyEn: `${d.salonEn || salon}: you have ${d.stamps ?? 0} of ${d.total ?? 0} stamps. ${d.left ?? 0} to go for a free service.`,
+        href: "/account",
+        icon: "star",
+      };
+
+    case "LOYALTY_REWARD":
+      return {
+        title: "بطاقتك كملت — خدمة مجانية",
+        titleEn: "Your card is full — a free service",
+        body: `${salon}: كارتك بقى ${d.stamps ?? 0} من ${d.total ?? 0}. الخدمة المجانية مستنياك في زيارتك الجاية.`,
+        bodyEn: `${d.salonEn || salon}: your card reached ${d.stamps ?? 0} of ${d.total ?? 0}. Your free service is waiting on your next visit.`,
+        href: "/account",
+        icon: "star",
+      };
+
+    case "PHONE_CHANGED":
+      return {
+        title: "رقم موبايلك اتغير",
+        titleEn: "Your mobile number changed",
+        body: `بقى ${prettyPhone(String(d.phone ?? ""))} — ادخلي بيه من المرة الجاية. حجوزاتك وفلوسك زي ما هي.`,
+        bodyEn: `It is now ${d.phone ?? ""}. Sign in with it next time; your bookings and money are untouched.`,
+        href: "/account",
+        icon: "user",
+      };
+
+    case "PHONE_CHANGE_REJECTED":
+      return {
+        title: "طلب تغيير الرقم ماتوافقش عليه",
+        titleEn: "Your number change was not approved",
+        body: `الرقم فضل زي ما هو${d.note ? ` — ${d.note}` : ""}. لو محتاجة تغيّره كلمي الدعم.`,
+        bodyEn: `Your number is unchanged${d.note ? ` — ${d.note}` : ""}. Contact support if you still need to change it.`,
+        href: "/account",
+        icon: "user",
+      };
+
+    case "ACCOUNT_DELETED":
+      return {
+        title: "حساب اتحذف",
+        titleEn: "An account was deleted",
+        body: `${d.name ?? ""} (${prettyPhone(String(d.phone ?? ""))}) حذف حسابه بنفسه${d.reason ? ` — السبب: ${d.reason}` : ""}. الحجوزات والفلوس باقية في السجلات.`,
+        bodyEn: `${d.name ?? ""} (${d.phone ?? ""}) deleted their account${d.reason ? ` — reason: ${d.reason}` : ""}. The bookings and the money stay in the records.`,
+        href: "/admin/users",
+        icon: "user",
+      };
+
+    case "PHONE_CHANGE_REQUEST":
+      return {
+        title: "طلب تغيير رقم موبايل",
+        titleEn: "A mobile number change request",
+        body: `${d.name ?? ""} عايزة تغيّر رقمها من ${prettyPhone(String(d.phone ?? ""))} لـ ${prettyPhone(String(d.newPhone ?? ""))}.`,
+        bodyEn: `${d.name ?? ""} wants to change the number from ${d.phone ?? ""} to ${d.newPhone ?? ""}.`,
+        href: "/admin/users",
+        icon: "user",
+      };
+
+    case "STOCK_LOW":
+      return {
+        title: "منتج قرب يخلص",
+        titleEn: "A product is running out",
+        body: `«${d.product ?? ""}» فاضل منه ${d.left ?? 0} بس في المخزون.`,
+        bodyEn: `“${d.productEn || d.product || ""}” has only ${d.left ?? 0} left in stock.`,
+        href: "/owner/products",
+        icon: "store",
       };
   }
 }

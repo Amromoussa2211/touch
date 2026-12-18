@@ -1,5 +1,7 @@
 import { adminUserCounts, adminUsers } from "@/lib/queries";
 import { setUserActive } from "@/lib/user-actions";
+import { approvePhoneChange, rejectPhoneChange } from "@/lib/account-actions";
+import { db } from "@/lib/db";
 import { UserForm } from "./user-form";
 import { prettyPhone } from "@/lib/format";
 import { T } from "@/components/t";
@@ -17,7 +19,13 @@ const ROLE: Record<string, { l: string; c: string }> = {
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   const sp = await searchParams;
   const locale = await getLocale();
-  const [users, totals] = await Promise.all([adminUsers(), adminUserCounts()]);
+  const [users, totals, phoneRequests, deleted] = await Promise.all([
+    adminUsers(),
+    adminUserCounts(),
+    // a change of login number waits here for the platform: self-verification needs a real SMS provider
+    db.phoneChangeRequest.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "desc" }, take: 20, include: { user: { select: { name: true } } } }),
+    db.user.count({ where: { deletedAt: { not: null } } }),
+  ]);
   const { counts, blocked, stylists, salonOwners } = totals;
 
   return (
@@ -27,6 +35,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <div className="num mt-1 text-[13px] font-semibold text-white/45">
           {counts.SUPER_ADMIN ?? 0} <T ar="سوبر ادمن ·" /> {salonOwners} <T ar="صاحبة صالون ·" /> {stylists} <T ar="كوافيرة حرة ·" /> {counts.CUSTOMER ?? 0} <T ar="عميلة" />
           {blocked ? <> · {blocked} <T ar="موقوفة" /></> : null}
+          {deleted ? <> · {deleted} <T ar="محذوفة" /></> : null}
         </div>
       </div>
 
@@ -35,6 +44,38 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       ) : null}
       {sp.done === "active" ? (
         <div className="mx-5 mt-2 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="تم رجوع الحساب ✓ — تقدر تدخل وتظهر في البحث تاني" /></div>
+      ) : null}
+
+      {sp.done === "phone" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="الرقم اتغير ✓ — صاحبته وصله إشعار" /></div>
+      ) : null}
+      {sp.done === "phoneno" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الطلب اترفض، والرقم زي ما هو" /></div>
+      ) : null}
+
+      {phoneRequests.length ? (
+        <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
+          <div className="text-[13px] font-bold"><T ar="طلبات تغيير رقم الموبايل" /></div>
+          {phoneRequests.map((r) => (
+            <div key={r.id} className="mt-2 rounded-xl bg-black/20 p-2.5">
+              <div className="text-[13px] font-bold">{r.user.name}</div>
+              <div className="num text-[12px] font-semibold text-white/50" dir="ltr">
+                {prettyPhone(r.currentPhone)} → {prettyPhone(r.newPhone)}
+              </div>
+              <div className="mt-1.5 flex gap-1.5">
+                <form action={approvePhoneChange}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <button className="h-8 rounded-lg bg-rose px-2.5 text-[12px] font-bold text-white"><T ar="موافقة" /></button>
+                </form>
+                <form action={rejectPhoneChange} className="flex flex-1 gap-1">
+                  <input type="hidden" name="id" value={r.id} />
+                  <input name="note" placeholder="سبب الرفض" className="h-8 min-w-0 flex-1 rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
+                  <button className="h-8 shrink-0 rounded-lg bg-white/10 px-2 text-[12px] font-bold text-white/70"><T ar="رفض" /></button>
+                </form>
+              </div>
+            </div>
+          ))}
+        </div>
       ) : null}
 
       <UserForm />
@@ -47,7 +88,10 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               {u.name.slice(0, 1)}
             </span>
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] leading-tight font-bold">{u.name}</div>
+              <div className="text-[13px] leading-tight font-bold">
+                {u.name}
+                {u.deletedAt ? <span className="mr-1 rounded-md bg-dangersoft px-1 py-0.5 text-[10px] font-extrabold text-danger"><T ar="محذوف" /></span> : null}
+              </div>
               <div className="num truncate text-[13px] font-semibold text-white/45">
                 <span dir="ltr" className="num">{prettyPhone(u.phone)}</span> {u.salon ? `· ${pick(locale, u.salon.name, u.salon.nameEn)}` : ""}
               </div>

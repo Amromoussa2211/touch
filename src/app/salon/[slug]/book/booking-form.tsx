@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createBooking } from "@/lib/booking-actions";
 import { formatEGP } from "@/lib/money";
 import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
@@ -13,13 +13,17 @@ import { PendingButton } from "@/components/pending-button";
 
 type Service = { id: string; name: string; durationMin: number; price: number; note: string | null; popular: boolean };
 type Slot = { iso: string; day: number; label: string; staffIds: string[] };
+type DayReason = "open" | "closed" | "past" | "full";
+type Day = { index: number; weekday: string; dayNum: string; month: string; closed: boolean };
 type Staff = { id: string; name: string; title: string; photo: string | null; rating: number };
 
 export function BookingForm({
   salonId,
   services,
-  slots,
+  slotsByService,
+  reasonsByService,
   days,
+  todayIso,
   staff = [],
   timezone,
   tzLabel,
@@ -36,8 +40,12 @@ export function BookingForm({
   staff?: Staff[];
   timezone?: string;
   tzLabel?: string | null;
-  slots: Slot[];
-  days: { index: number; weekday: string; dayNum: string }[];
+  slotsByService: Record<string, Slot[]>;
+  /** why a day is empty, per service — "closed", "past" or "full" */
+  reasonsByService?: Record<string, Record<number, DayReason>>;
+  days: Day[];
+  /** the salon's today, so the date field cannot jump into the past */
+  todayIso?: string;
   sage: boolean;
   initialService?: string;
   individual?: boolean;
@@ -51,18 +59,46 @@ export function BookingForm({
   // the map card takes plain strings, so these two go through the dictionary here
   const t = (ar: string) => translate(locale, ar);
   const [serviceId, setServiceId] = useState(initialService ?? services[0]?.id ?? "");
-  const [day, setDay] = useState(days.find((d) => slots.some((sl) => sl.day === d.index))?.index ?? 0);
+  const [day, setDay] = useState(0);
   const [slot, setSlot] = useState<string | null>(null);
   const [staffId, setStaffId] = useState<string | null>(null);
   const picked = staff.find((st) => st.id === staffId) ?? null;
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
+  // the slots belong to the chosen service: a 120-minute treatment is not offered where a
+  // 45-minute one is, because the engine clips every start by the service duration
+  const slots = slotsByService[serviceId] ?? [];
   // a slot is offered when the picked stylist is free in it (or when nobody was picked)
+  // the day the customer picked stays picked: it used to snap to the first day with a slot,
+  // so tapping a closed or full day looked like a dead button instead of an answer
+  const activeDay = day;
   const daySlots = useMemo(
-    () => slots.filter((s) => s.day === day && (!staffId || s.staffIds.length === 0 || s.staffIds.includes(staffId))),
-    [slots, day, staffId],
+    () => slots.filter((s) => s.day === activeDay && (!staffId || s.staffIds.length === 0 || s.staffIds.includes(staffId))),
+    [slots, activeDay, staffId],
   );
   const chosen = slot ? slots.find((s) => s.iso === slot) : null;
+  const activeDayInfo = days.find((d) => d.index === activeDay);
+  // a date picked from the field can be far down the strip: bring its chip into view
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const chip = stripRef.current?.querySelector<HTMLElement>(`[data-day="${activeDay}"]`);
+    chip?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [activeDay]);
+  const dayReason: DayReason = activeDayInfo?.closed ? "closed" : (reasonsByService?.[serviceId]?.[activeDay] ?? (daySlots.length ? "open" : "full"));
+  // the grid can be empty on an open day only when the chosen stylist is busy in every time left
+  const staffBlocksDay = dayReason === "open" && daySlots.length === 0 && Boolean(staffId);
+  const monthLabel = activeDayInfo
+    ? new Date(`${activeDayInfo.month}-01T12:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG", { month: "long", year: "numeric" })
+    : "";
+  const jumpToDate = (iso: string) => {
+    const dayNum = Number(iso.slice(8, 10));
+    const month = iso.slice(0, 7);
+    const hit = days.find((d) => d.month === month && d.dayNum === String(dayNum));
+    if (hit) {
+      setDay(hit.index);
+      setSlot(null);
+    }
+  };
   const accent = sage ? "text-sagedeep" : "text-rosedeep";
 
   return (
@@ -141,52 +177,87 @@ export function BookingForm({
         </>
       ) : null}
 
-      <div className="flex items-baseline justify-between px-[22px] pt-4">
-        <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
-        <span className="text-[13px] font-bold text-muted"><T ar="ديسمبر 2026" /></span>
-      </div>
-      <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
-        {days.map((d) => (
-          <button
-            key={d.index}
-            type="button"
-            onClick={() => {
-              setDay(d.index);
-              setSlot(null);
-            }}
-            className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
-              day === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
-            }`}
-          >
-            <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>
-            <span className="num font-kufi text-[15px] font-bold">{d.dayNum}</span>
-          </button>
-        ))}
-      </div>
+      {days.length === 0 ? (
+        // the salon is shut for every day in the window: no chips, and no slot grid behind them
+        <div className="mx-[22px] mt-4 rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted shadow-soft">
+          <T ar="الصالون مقفول الأيام الجاية — جربي تاني بعدين أو كلمي الصالون" />
+        </div>
+      ) : (
+        <>
+        <div className="flex items-baseline justify-between px-[22px] pt-4">
+          <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
+          <label className="flex items-center gap-1 text-[13px] font-bold text-rosedeep">
+            <span>{monthLabel}</span>
+            {/* any date in the salon's window, not only the week in front of her */}
+            <input
+              type="date"
+              value={activeDayInfo ? `${activeDayInfo.month}-${activeDayInfo.dayNum.padStart(2, "0")}` : undefined}
+              min={todayIso}
+              max={days.length ? `${days[days.length - 1].month}-${days[days.length - 1].dayNum.padStart(2, "0")}` : undefined}
+              onChange={(e) => e.target.value && jumpToDate(e.target.value)}
+              aria-label={t("اختاري تاريخ تاني")}
+              className="h-7 rounded-lg border border-line bg-card px-1.5 text-[12px] font-bold text-ink"
+            />
+          </label>
+        </div>
+        <div ref={stripRef} className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
+          {days.map((d) => (
+            <button
+              key={d.index}
+              data-day={d.index}
+              type="button"
+              onClick={() => {
+                setDay(d.index);
+                setSlot(null);
+              }}
+              className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
+                activeDay === d.index ? "border-ink bg-sel text-selfg" : d.closed ? "border-line bg-card/50 text-muted/60" : "border-line bg-card text-soft"
+              }`}
+            >
+              <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>
+              <span className="num font-kufi text-[15px] font-bold">{d.dayNum}</span>
+              {d.closed ? <span className="text-[9px] font-bold leading-none"><T ar="مقفول" /></span> : null}
+            </button>
+          ))}
+        </div>
 
-      <div className="flex items-baseline justify-between px-[22px] pt-4">
-        <h3 className="text-[13px] font-bold"><T ar="اختاري الميعاد" /></h3>
-        <span className="num text-[13px] font-bold text-muted" title={timezone}>
-          {daySlots.length}{" "}
-          <T ar="مواعيد فاضية" />
-          {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
-        </span>
-      </div>
-      <div className="mt-2 grid grid-cols-3 gap-1.5 px-[22px]">
-        {daySlots.map((s) => (
-          <button
-            key={s.iso}
-            type="button"
-            onClick={() => setSlot(s.iso)}
-            className={`flex h-[38px] items-center justify-center rounded-xl border text-[13px] font-bold ${
-              slot === s.iso ? "border-ink bg-sel text-selfg" : "border-line bg-card text-ink"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-        {daySlots.length === 0 ? <div className="col-span-3 py-3 text-center text-[13px] font-semibold text-muted"><T ar="مفيش مواعيد فاضية اليوم ده — جربي يوم تاني" /></div> : null}
-      </div>
+        <div className="flex items-baseline justify-between px-[22px] pt-4">
+          <h3 className="text-[13px] font-bold"><T ar="اختاري الميعاد" /></h3>
+          <span className="num text-[13px] font-bold text-muted" title={timezone}>
+            {daySlots.length}{" "}
+            <T ar="مواعيد فاضية" />
+            {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
+          </span>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5 px-[22px]">
+          {daySlots.map((s) => (
+            <button
+              key={s.iso}
+              type="button"
+              onClick={() => setSlot(s.iso)}
+              className={`flex h-[38px] items-center justify-center rounded-xl border text-[13px] font-bold ${
+                slot === s.iso ? "border-ink bg-sel text-selfg" : "border-line bg-card text-ink"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+          {daySlots.length === 0 ? (
+            <div className="col-span-3 rounded-xl bg-blush/60 px-3 py-2.5 text-center text-[13px] font-semibold leading-relaxed text-ink2">
+              {staffBlocksDay ? (
+                <T ar="الكوافيرة دي مش فاضية في اليوم ده — جربي «أي كوافيرة» أو يوم تاني" />
+              ) : dayReason === "closed" ? (
+                <T ar="الصالون مقفول اليوم ده — مفيش مواعيد عمل مسجلة عليه" />
+              ) : dayReason === "past" ? (
+                <T ar="مواعيد النهاردة خلصت — اختاري يوم تاني" />
+              ) : (
+                <T ar="اليوم ده مكتمل — كل المواعيد محجوزة، جربي يوم تاني" />
+              )}
+            </div>
+          ) : null}
+        </div>
+        </>
+      )}
 
       {individual ? (
         <div className="mx-[22px] mt-4 rounded-2xl bg-card p-3 shadow-soft">
@@ -228,7 +299,7 @@ export function BookingForm({
         <div className="mt-1.5 flex items-center justify-between text-[13px]">
           <span className="font-semibold text-muted"><T ar="الميعاد" /></span>
           <span className="num font-bold">
-            {chosen ? `${days.find((d) => d.index === day)?.weekday} · ${chosen.label}${tzLabel ? ` · ${locale === "en" ? "salon time" : "بتوقيت"} ${tzLabel}` : ""}` : <T ar="لسه مختارتيش" />}
+            {chosen ? `${days.find((d) => d.index === activeDay)?.weekday} · ${chosen.label}${tzLabel ? ` · ${locale === "en" ? "salon time" : "بتوقيت"} ${tzLabel}` : ""}` : <T ar="لسه مختارتيش" />}
           </span>
         </div>
         {staff.length > 1 ? (

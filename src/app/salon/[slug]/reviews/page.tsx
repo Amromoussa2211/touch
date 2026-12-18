@@ -36,13 +36,13 @@ export default async function AllReviews({
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 1000000 ? requestedPage : 1;
   const [rows, total, stats, pending] = await Promise.all([
     db.review.findMany({
-      where: { salonId: salon.id },
+      where: { salonId: salon.id, status: "VISIBLE" },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * PAGE,
       take: PAGE,
       include: { customer: { select: { name: true } } },
     }),
-    db.review.count({ where: { salonId: salon.id } }),
+    db.review.count({ where: { salonId: salon.id, status: "VISIBLE" } }),
     reviewStats([salon.id]),
     customerPendingCount(user.id),
   ]);

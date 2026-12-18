@@ -48,6 +48,11 @@ export default async function MyReviews() {
               </span>
             </div>
             {text ? <p className="mt-1 text-[13px] leading-relaxed font-semibold text-soft">{text}</p> : null}
+            {r.status === "HIDDEN" ? (
+              <div className="mt-1 rounded-xl bg-dangersoft px-2 py-1.5 text-[12px] font-bold text-danger">
+                <T ar="التقييم ده اتخفى عن الصفحة" />{r.hiddenReason ? <> · <T ar="السبب:" /> {r.hiddenReason}</> : null}
+              </div>
+            ) : null}
             <div className="num mt-1 text-[13px] font-semibold text-muted">{longDateIn(r.createdAt, locale, r.salon.timezone)}</div>
           </Link>
           );

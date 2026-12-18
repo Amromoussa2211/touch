@@ -12,6 +12,7 @@ import { CATEGORY_LABEL } from "@/lib/shop";
 import { getLocale } from "@/lib/locale";
 import { FavoriteButton } from "@/components/favorite-button";
 import { PhotoHero } from "@/components/photo-gallery";
+import { hiddenImageUrls } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -25,12 +26,20 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   if (!p || !p.isActive) notFound();
   const pending = await customerPendingCount(user.id);
   const saved = await db.favorite.findUnique({ where: { userId_targetType_targetId: { userId: user.id, targetType: "PRODUCT", targetId: p.id } } }).catch(() => null);
+  const hidden = await hiddenImageUrls([p.image]);
+
 
   return (
     <Shell nav={<CustomerNav pending={pending} />}>
       <div className="relative">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <PhotoHero src={p.image} photos={[p.image]} className="h-[240px]" />
+        {hidden.has(p.image) ? (
+          <div className="grid h-[240px] w-full place-items-center bg-line/40 text-[13px] font-bold text-muted">
+            <T ar="الصورة اتشالت للمراجعة" />
+          </div>
+        ) : (
+          <PhotoHero src={p.image} photos={[p.image]} className="h-[240px]" />
+        )}
         <Link href={salon ? `/shop?salon=${salon}` : "/shop"} aria-label="رجوع" className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-card/90 text-[16px] font-bold text-ink shadow-soft">
           ‹
         </Link>
