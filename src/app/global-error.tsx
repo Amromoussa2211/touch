@@ -1,7 +1,18 @@
 "use client";
 
+import { useEffect } from "react";
+import { sendErrorBeacon } from "@/lib/report-beacon";
+
 /** The last resort: the root layout itself failed, so this file carries its own html. */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    sendErrorBeacon({
+      message: error.message,
+      digest: error.digest,
+      path: typeof window === "undefined" ? undefined : window.location.pathname,
+    });
+  }, [error]);
+
   return (
     <html lang="ar" dir="rtl">
       <body style={{ margin: 0, background: "#FAF8FF", color: "#3A2229", fontFamily: "system-ui, Tahoma, sans-serif" }}>
