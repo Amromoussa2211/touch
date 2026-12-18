@@ -148,6 +148,7 @@ export function ButterflyCursor() {
       tx: 0,
       ty: 0,
       checked: 0,
+      clear: true,
     };
 
     function resize() {
@@ -271,6 +272,9 @@ export function ButterflyCursor() {
         const spot = freeSpot(tx, ty);
         st.tx = spot.x;
         st.ty = spot.y;
+        // and is the place it is in right now clear? it springs, so it passes through
+        // places on the way; this is what keeps a travelling frame off a field
+        st.clear = !boxTaken(st.x, st.y, false);
       }
       tx = st.tx;
       ty = st.ty;
@@ -326,6 +330,17 @@ export function ButterflyCursor() {
       ctx!.clearRect(0, 0, W, H);
       if (!wingCanvas || !bodyCanvas) return;
 
+      // How solid the art is allowed to be right now. A butterfly that springs across the
+      // screen passes over what is between: it fades while it travels and while it is over
+      // anything it must not cover, and comes back to full once it has settled somewhere
+      // clear. Decoration is never allowed to win against a field or a line of text.
+      const gap = Math.hypot(st.tx - st.x, st.ty - st.y);
+      const travel = clamp(1 - (gap - size * 0.25) / (size * 0.4), 0, 1);
+      const clear = st.clear ? 1 : 0;
+      const alpha = Math.min(travel, clear);
+      if (alpha <= 0.02) return;
+      ctx!.globalAlpha = alpha;
+
       if (st.shadowOn) {
         const rad = size * 0.52;
         const g = ctx!.createRadialGradient(st.sx, st.sy, 0, st.sx, st.sy, rad);
@@ -371,6 +386,7 @@ export function ButterflyCursor() {
       const bodyScale = 1 + (st.moving ? Math.sin(w) * 0.02 : 0);
       ctx!.drawImage(bodyCanvas, -size / 2, (-size / 2) * bodyScale, size, size * bodyScale);
       ctx!.restore();
+      ctx!.globalAlpha = 1;
     }
 
     function frame(now: number) {
