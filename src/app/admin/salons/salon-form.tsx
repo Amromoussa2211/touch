@@ -6,6 +6,7 @@ import { LocationPicker } from "@/components/location-picker";
 import { PhotoInput } from "@/components/photo-input";
 import { T } from "@/components/t";
 import { createSalon, updateSalon, type FormState } from "@/lib/admin-crud";
+import { DISTRICT_NAMES } from "@/lib/districts";
 
 const PHOTOS = [
   "/photos/salon_int.jpg",
@@ -140,7 +141,22 @@ export function SalonForm({ mode, values }: { mode: "new" | "edit"; values?: Sal
 
       <div className="grid grid-cols-2 gap-2">
         <Field label="المنطقة" error={e.district}>
-          <input name="district" defaultValue={values?.district} placeholder="المعادي" className={input} onChange={(ev) => setDistrict(ev.target.value)} />
+          {/* the area is picked from the market's list: a free-text area is how the same place
+              ended up stored five different ways, so the list is offered and the server
+              normalises whatever is typed against it */}
+          <input
+            name="district"
+            list="district-options"
+            defaultValue={values?.district}
+            placeholder="المعادي"
+            className={input}
+            onChange={(ev) => setDistrict(ev.target.value)}
+          />
+          <datalist id="district-options">
+            {DISTRICT_NAMES.map((d) => (
+              <option key={d} value={d} />
+            ))}
+          </datalist>
         </Field>
         <Field label="المنطقة بالإنجليزي">
           <input name="districtEn" defaultValue={values?.districtEn} placeholder="Maadi" className={input} dir="ltr" />

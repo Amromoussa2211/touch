@@ -15,6 +15,7 @@ import { asLocalPhone, CATEGORIES, validateSalon, validateService, validateStaff
 import { notifySalonOwner } from "./notifications";
 import { monthlyPrice, trialPeriod } from "./subscription";
 import { CONFIG } from "./config";
+import { canonicalDistrict } from "./districts";
 
 export type FormState = {
   errors?: Record<string, string>;
@@ -62,7 +63,7 @@ export async function createSalon(_prev: FormState, fd: FormData): Promise<FormS
     name: txt(fd, "name"),
     nameEn: txt(fd, "nameEn"),
     type: txt(fd, "type"),
-    district: txt(fd, "district"),
+    district: canonicalDistrict(txt(fd, "district"), txt(fd, "country") || "EG"),
     districtEn: txt(fd, "districtEn"),
     address: txt(fd, "address"),
     addressEn: txt(fd, "addressEn"),
@@ -161,7 +162,7 @@ export async function updateSalon(_prev: FormState, fd: FormData): Promise<FormS
     name: txt(fd, "name"),
     nameEn: txt(fd, "nameEn"),
     type: txt(fd, "type") || current.type,
-    district: txt(fd, "district"),
+    district: canonicalDistrict(txt(fd, "district"), txt(fd, "country") || "EG"),
     districtEn: txt(fd, "districtEn"),
     address: txt(fd, "address"),
     addressEn: txt(fd, "addressEn"),
