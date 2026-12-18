@@ -1444,4 +1444,12 @@ export const EN: Record<string, string> = {
   "مفيش أخطاء مسجلة — وده خبر حلو.": "No errors recorded — good news.",
   "اتشوف": "Mark seen",
   "النسخ الاحتياطي والاسترجاع موثقين في docs/BACKUP.md — قاعدة البيانات على Supabase، والصور في bucket uploads.": "Backup and restore are documented in docs/BACKUP.md — the database on Supabase, the images in the uploads bucket.",
+
+  // booking screen: the day picker and the four empty states
+  "اختاري تاريخ تاني": "Pick another date",
+  "مقفول": "Closed",
+  "الكوافيرة دي مش فاضية في اليوم ده — جربي «أي كوافيرة» أو يوم تاني": "This stylist has nothing free that day — try “any stylist” or another day",
+  "الصالون مقفول اليوم ده — مفيش مواعيد عمل مسجلة عليه": "The salon is closed that day — it has no opening hours on it",
+  "مواعيد النهاردة خلصت — اختاري يوم تاني": "Today's times are gone — pick another day",
+  "اليوم ده مكتمل — كل المواعيد محجوزة، جربي يوم تاني": "That day is full — every time is booked, try another day",
 };

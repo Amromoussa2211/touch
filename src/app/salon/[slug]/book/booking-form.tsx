@@ -13,13 +13,17 @@ import { PendingButton } from "@/components/pending-button";
 
 type Service = { id: string; name: string; durationMin: number; price: number; note: string | null; popular: boolean };
 type Slot = { iso: string; day: number; label: string; staffIds: string[] };
+type DayReason = "open" | "closed" | "past" | "full";
+type Day = { index: number; weekday: string; dayNum: string; month: string; closed: boolean };
 type Staff = { id: string; name: string; title: string; photo: string | null; rating: number };
 
 export function BookingForm({
   salonId,
   services,
   slotsByService,
+  reasonsByService,
   days,
+  todayIso,
   staff = [],
   timezone,
   tzLabel,
@@ -37,7 +41,11 @@ export function BookingForm({
   timezone?: string;
   tzLabel?: string | null;
   slotsByService: Record<string, Slot[]>;
-  days: { index: number; weekday: string; dayNum: string }[];
+  /** why a day is empty, per service — "closed", "past" or "full" */
+  reasonsByService?: Record<string, Record<number, DayReason>>;
+  days: Day[];
+  /** the salon's today, so the date field cannot jump into the past */
+  todayIso?: string;
   sage: boolean;
   initialService?: string;
   individual?: boolean;
@@ -68,6 +76,22 @@ export function BookingForm({
     [slots, activeDay, staffId],
   );
   const chosen = slot ? slots.find((s) => s.iso === slot) : null;
+  const activeDayInfo = days.find((d) => d.index === activeDay);
+  const dayReason: DayReason = activeDayInfo?.closed ? "closed" : (reasonsByService?.[serviceId]?.[activeDay] ?? (daySlots.length ? "open" : "full"));
+  // the grid can be empty on an open day only when the chosen stylist is busy in every time left
+  const staffBlocksDay = dayReason === "open" && daySlots.length === 0 && Boolean(staffId);
+  const monthLabel = activeDayInfo
+    ? new Date(`${activeDayInfo.month}-01T12:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG", { month: "long", year: "numeric" })
+    : "";
+  const jumpToDate = (iso: string) => {
+    const dayNum = Number(iso.slice(8, 10));
+    const month = iso.slice(0, 7);
+    const hit = days.find((d) => d.month === month && d.dayNum === String(dayNum));
+    if (hit) {
+      setDay(hit.index);
+      setSlot(null);
+    }
+  };
   const accent = sage ? "text-sagedeep" : "text-rosedeep";
 
   return (
@@ -155,7 +179,19 @@ export function BookingForm({
         <>
         <div className="flex items-baseline justify-between px-[22px] pt-4">
           <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
-          <span className="text-[13px] font-bold text-muted"><T ar="ديسمبر 2026" /></span>
+          <label className="flex items-center gap-1 text-[13px] font-bold text-rosedeep">
+            <span>{monthLabel}</span>
+            {/* any date in the salon's window, not only the week in front of her */}
+            <input
+              type="date"
+              value={activeDayInfo ? `${activeDayInfo.month}-${activeDayInfo.dayNum.padStart(2, "0")}` : undefined}
+              min={todayIso}
+              max={days.length ? `${days[days.length - 1].month}-${days[days.length - 1].dayNum.padStart(2, "0")}` : undefined}
+              onChange={(e) => e.target.value && jumpToDate(e.target.value)}
+              aria-label={t("اختاري تاريخ تاني")}
+              className="h-7 rounded-lg border border-line bg-card px-1.5 text-[12px] font-bold text-ink"
+            />
+          </label>
         </div>
         <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
           {days.map((d) => (
@@ -167,11 +203,12 @@ export function BookingForm({
                 setSlot(null);
               }}
               className={`flex h-[58px] w-[52px] shrink-0 flex-col items-center justify-center rounded-xl border ${
-                activeDay === d.index ? "border-ink bg-sel text-selfg" : "border-line bg-card text-soft"
+                activeDay === d.index ? "border-ink bg-sel text-selfg" : d.closed ? "border-line bg-card/50 text-muted/60" : "border-line bg-card text-soft"
               }`}
             >
               <span className="text-[13px] font-bold">{locale === "en" ? d.weekday.slice(0, 3) : d.weekday}</span>
               <span className="num font-kufi text-[15px] font-bold">{d.dayNum}</span>
+              {d.closed ? <span className="text-[9px] font-bold leading-none"><T ar="مقفول" /></span> : null}
             </button>
           ))}
         </div>
@@ -197,7 +234,19 @@ export function BookingForm({
               {s.label}
             </button>
           ))}
-          {daySlots.length === 0 ? <div className="col-span-3 py-3 text-center text-[13px] font-semibold text-muted"><T ar="مفيش مواعيد فاضية اليوم ده — جربي يوم تاني" /></div> : null}
+          {daySlots.length === 0 ? (
+            <div className="col-span-3 rounded-xl bg-blush/60 px-3 py-2.5 text-center text-[13px] font-semibold leading-relaxed text-ink2">
+              {staffBlocksDay ? (
+                <T ar="الكوافيرة دي مش فاضية في اليوم ده — جربي «أي كوافيرة» أو يوم تاني" />
+              ) : dayReason === "closed" ? (
+                <T ar="الصالون مقفول اليوم ده — مفيش مواعيد عمل مسجلة عليه" />
+              ) : dayReason === "past" ? (
+                <T ar="مواعيد النهاردة خلصت — اختاري يوم تاني" />
+              ) : (
+                <T ar="اليوم ده مكتمل — كل المواعيد محجوزة، جربي يوم تاني" />
+              )}
+            </div>
+          ) : null}
         </div>
         </>
       )}

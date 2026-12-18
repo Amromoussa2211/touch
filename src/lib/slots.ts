@@ -15,7 +15,7 @@ export type Busy = { startsAt: Date; durationMin: number; staffId: string | null
 export const SLOT_STEP_MIN = 30;
 /** nobody books a slot that starts five minutes from now */
 export const LEAD_MIN = 30;
-export const DAYS_AHEAD = 6;
+export const DAYS_AHEAD = 30;
 
 export function overlaps(startA: Date, minA: number, startB: Date, minB: number): boolean {
   const endA = startA.getTime() + minA * 60000;
@@ -110,13 +110,73 @@ export function buildSlots(opts: {
         leadMin: lead,
       });
       if (!verdict.ok) continue;
+      // the slot belongs to every stylist who is free in it: the screen filters by the
+      // one the customer picked, and a single arbitrary id made her free times disappear
+      const clash = opts.busy.filter((b) => overlaps(start, opts.durationMin, b.startsAt, b.durationMin));
+      const free = opts.team.filter((id) => !clash.some((c) => blocks(c, id)));
       out.push({
         iso: start.toISOString(),
         day: d,
         label: clockIn(start, (opts.locale as "ar" | "en") ?? "ar", opts.tz),
-        staffIds: verdict.staffId ? [verdict.staffId] : [],
+        staffIds: free,
       });
     }
+  }
+  return out;
+}
+
+export type DayReason = "open" | "closed" | "past" | "full";
+
+/**
+ * Why a day has no times on it.
+ *
+ * "closed" is the salon not working that weekday, "past" is today with every start
+ * already behind us, "full" is every start taken. The screen says which one, because
+ * "no times" alone leaves the customer guessing whether to try another day or another week.
+ */
+export function dayReasons(opts: {
+  tz: string;
+  week: DayHours[];
+  timeOff: { startsAt: Date; endsAt: Date }[];
+  durationMin: number;
+  team: string[];
+  busy: Busy[];
+  now: Date;
+  days: number;
+  leadMin?: number;
+}): Record<number, DayReason> {
+  const out: Record<number, DayReason> = {};
+  for (let d = 0; d < opts.days; d++) {
+    const base = new Date(opts.now.getTime() + d * 86400000);
+    const p = partsIn(base, opts.tz);
+    const weekday = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+    const day = opts.week[weekday];
+    if (!day || day.closed || day.closeMin <= day.openMin) {
+      out[d] = "closed";
+      continue;
+    }
+    let open = false;
+    let past = false;
+    for (let t = day.openMin; t + opts.durationMin <= day.closeMin; t += SLOT_STEP_MIN) {
+      const start = utcFromZoned(opts.tz, p.y, p.m, p.d, Math.floor(t / 60), t % 60);
+      const verdict = checkSlot({
+        tz: opts.tz,
+        week: opts.week,
+        timeOff: opts.timeOff,
+        durationMin: opts.durationMin,
+        team: opts.team,
+        busy: opts.busy,
+        start,
+        now: opts.now,
+        leadMin: opts.leadMin,
+      });
+      if (verdict.ok) {
+        open = true;
+        break;
+      }
+      if (verdict.reason === "past") past = true;
+    }
+    out[d] = open ? "open" : past ? "past" : "full";
   }
   return out;
 }

@@ -6,7 +6,7 @@ import { BookingForm } from "./booking-form";
 import { TopBar } from "@/components/ui";
 import { dayNameIn, partsIn, tzCity } from "@/lib/format";
 import { dayShut, rulesFor, timeOffFor, weekFor } from "@/lib/hours";
-import { buildSlots, busyForRange } from "@/lib/slots";
+import { DAYS_AHEAD, buildSlots, busyForRange, dayReasons, type DayReason } from "@/lib/slots";
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
 import { CustomerNav } from "@/components/nav";
@@ -36,24 +36,34 @@ export default async function BookPage({
   const rules = rulesFor(salon);
   const team = salon.staff.map((st) => st.id);
   // one read of the salon's live bookings covers the whole window the picker shows
-  const busy = await busyForRange(salon.id, new Date(now.getTime() - 3600000), new Date(now.getTime() + 7 * 86400000), {
+  const busy = await busyForRange(salon.id, new Date(now.getTime() - 3600000), new Date(now.getTime() + (DAYS_AHEAD + 1) * 86400000), {
     ttlMs: rules.pendingTtlMin * 60000,
     closeBeforeMs: rules.pendingCloseBeforeMin * 60000,
   });
 
   // the engine runs per service, because the service duration decides which starts exist
   const slotsByService: Record<string, { iso: string; day: number; label: string; staffIds: string[] }[]> = {};
+  // why each day is empty, per service: a closed day reads differently from a full one
+  const reasonsByService: Record<string, Record<number, DayReason>> = {};
   for (const s of salon.services) {
-    slotsByService[s.id] = buildSlots({ tz, week, timeOff, durationMin: s.durationMin, team, busy, now, days: 6, locale });
+    const engine = { tz, week, timeOff, durationMin: s.durationMin, team, busy, now, days: DAYS_AHEAD };
+    slotsByService[s.id] = buildSlots({ ...engine, locale });
+    reasonsByService[s.id] = dayReasons(engine);
   }
 
-  const days: { index: number; weekday: string; dayNum: string }[] = [];
-  for (let d = 0; d < 6; d++) {
+  // every day of the window gets a chip, shut ones included and marked: a missing chip
+  // looked like a bug, and a chip that opens onto nothing explained nothing
+  const days: { index: number; weekday: string; dayNum: string; month: string; closed: boolean }[] = [];
+  for (let d = 0; d < DAYS_AHEAD; d++) {
     const base = new Date(now.getTime() + d * 86400000);
-    // a shut day is not offered as a chip at all: it used to open onto "no slots"
-    if (dayShut({ tz, week, timeOff, base })) continue;
     const p = partsIn(base, tz);
-    days.push({ index: d, weekday: dayNameIn(base, locale, tz), dayNum: String(p.d) });
+    days.push({
+      index: d,
+      weekday: dayNameIn(base, locale, tz),
+      dayNum: String(p.d),
+      month: `${p.y}-${String(p.m).padStart(2, "0")}`,
+      closed: dayShut({ tz, week, timeOff, base }),
+    });
   }
 
   const sage = salon.type === "SPA";
@@ -111,7 +121,9 @@ export default async function BookPage({
         initialService={service}
         services={salon.services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price, note: s.note, popular: s.popular }))}
         slotsByService={slotsByService}
+        reasonsByService={reasonsByService}
         days={days}
+        todayIso={`${partsIn(now, tz).y}-${String(partsIn(now, tz).m).padStart(2, "0")}-${String(partsIn(now, tz).d).padStart(2, "0")}`}
         timezone={tz}
         tzLabel={tz === "Africa/Cairo" ? null : tzCity(tz)}
         staff={salon.staff.map((st) => ({ id: st.id, name: st.name, title: st.title, photo: st.photo, rating: st.rating }))}
