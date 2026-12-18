@@ -29,7 +29,7 @@ export default function ModelPage() {
           <span className="num"><T ar="499 ج.م / شهر" /></span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[13px] font-bold">
-          <span><T ar="عمولة ١٪ على كل حجز" /></span>
+          <span><T ar="عمولة 1% على كل حجز" /></span>
           <span className="num"><T ar="5.5 ج.م" /></span>
         </div>
         <div className="mt-1 text-[13px] font-semibold text-white/40"><T ar="الـ 5.5 دي على حجز بـ 550 ج.م" /></div>
