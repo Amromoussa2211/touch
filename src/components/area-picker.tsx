@@ -5,14 +5,26 @@ import { T } from "@/components/t";
 import { IconClose, IconPin } from "@/components/icons";
 
 /**
- * The signup area step as one closed control: the chosen area on a button, and the list
+ * Every area choice in the app as one closed control: the chosen area on a button, and the list
  * behind it. The same shape as the search filter's area panel (a dim, a panel, Escape and a
  * tap outside all close it), because a wall of chips pushed the rest of the form off screen.
  *
  * The list is the market's own short list, not every district a salon happens to sit in, so
  * the same place cannot show up twice in two spellings.
  */
-export function AreaPicker({ areas, initial }: { areas: string[]; initial: string }) {
+export function AreaPicker({
+  areas,
+  initial,
+  name = "district",
+  label = "المنطقة",
+  onChange,
+}: {
+  areas: string[];
+  initial: string;
+  name?: string;
+  label?: string;
+  onChange?: (v: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(initial || areas[0] || "");
   const [q, setQ] = useState("");
@@ -40,7 +52,7 @@ export function AreaPicker({ areas, initial }: { areas: string[]; initial: strin
 
   return (
     <div ref={box} className="relative mt-2">
-      <input type="hidden" name="district" value={value} />
+      <input type="hidden" name={name} value={value} />
       <button
         type="button"
         aria-expanded={open}
@@ -59,7 +71,7 @@ export function AreaPicker({ areas, initial }: { areas: string[]; initial: strin
           <div className="fixed inset-0 z-20 bg-black/40" aria-hidden onClick={() => setOpen(false)} />
           <div className="absolute inset-x-0 z-30 mt-1.5 max-h-[260px] overflow-y-auto rounded-2xl bg-card p-1 shadow-soft">
             <div className="flex items-center justify-between px-2.5 py-1.5">
-              <span className="text-[12px] font-bold text-muted"><T ar="المنطقة" /></span>
+              <span className="text-[12px] font-bold text-muted"><T ar={label} /></span>
               <button type="button" onClick={() => setOpen(false)} className="grid h-7 w-7 place-items-center rounded-full bg-blush text-ink2" aria-label="إغلاق">
                 <IconClose size={11} />
               </button>
@@ -78,6 +90,7 @@ export function AreaPicker({ areas, initial }: { areas: string[]; initial: strin
                 type="button"
                 onClick={() => {
                   setValue(a);
+                  onChange?.(a);
                   setOpen(false);
                   setQ("");
                 }}

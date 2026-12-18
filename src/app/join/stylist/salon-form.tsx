@@ -8,6 +8,7 @@ import { LocationPicker } from "@/components/location-picker";
 import { CURRENCIES, type Currency } from "@/lib/money";
 import { PHONE_RULES } from "@/lib/phone";
 import { T, useLocale } from "@/components/t";
+import { AreaPicker } from "@/components/area-picker";
 
 type Row = { name: string; price: string; min: string };
 
@@ -250,21 +251,7 @@ export function SalonForm({
       <Card title="بيانات التواصل *">
         <label className="block">
           <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة</span>
-          <input type="hidden" name="district" value={district} />
-          <div className="flex flex-wrap gap-1.5">
-            {areas.map((a) => (
-              <button
-                key={a}
-                type="button"
-                onClick={() => setDistrict(a)}
-                className={`flex h-[32px] items-center gap-1 rounded-full px-3 text-[13px] font-bold ${
-                  district === a ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
-                }`}
-              >
-                <T ar={a} />
-              </button>
-            ))}
-          </div>
+          <AreaPicker areas={areas} initial={district} onChange={setDistrict} />
         </label>
         <Field name="whatsapp" label="رقم واتساب" value={whatsapp} onChange={setWhatsapp} placeholder={rule.placeholder} dir="ltr" hint={rule.hint} />
         <Field name="phone" label="رقم التليفون" value={phone} onChange={setPhone} placeholder={rule.placeholder} dir="ltr" />

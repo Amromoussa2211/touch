@@ -7,7 +7,7 @@ import { AvatarPicker } from "@/components/avatar-picker";
 import { providerStats } from "@/lib/queries";
 import { districtsForCountry } from "@/lib/districts";
 import { countryOfPhone } from "@/lib/phone";
-import { AreaPicker } from "./area-picker";
+import { AreaPicker } from "@/components/area-picker";
 import { COUNTRY_COOKIE } from "@/lib/country-pref";
 import { SIGNUP_TYPE_COOKIE } from "@/lib/session";
 

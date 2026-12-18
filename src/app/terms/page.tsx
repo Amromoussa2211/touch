@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
-import { LEGAL_DRAFT_NOTE, LEGAL_PLACEHOLDERS, LEGAL_VERSION, TERMS_SECTIONS } from "@/lib/legal";
+import { LEGAL_ENTITY, LEGAL_VERSION, TERMS_SECTIONS } from "@/lib/legal";
 import { acceptLegal } from "@/lib/account-actions";
 import { longDate, clock } from "@/lib/format";
 
@@ -26,16 +26,10 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
         <span className="rounded-full bg-blush px-2.5 py-1 text-[11px] font-bold text-rosedeep"><T ar={LEGAL_VERSION} /></span>
       </div>
       <h1 className="mt-3 font-kufi text-[19px] font-bold"><T ar="شروط الاستخدام" /></h1>
-      <p className="mt-1 rounded-xl bg-warnsoft px-2.5 py-2 text-[12px] font-semibold leading-relaxed text-ink"><T ar={LEGAL_DRAFT_NOTE.ar} /></p>
-
-      <div className="mt-2 rounded-xl bg-card p-2.5 shadow-soft">
-        <div className="text-[12px] font-bold"><T ar="بيانات ناقصة لحد ما تتحدد:" /></div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {LEGAL_PLACEHOLDERS.map((x) => (
-            <span key={x} className="rounded-md bg-blush px-1.5 py-0.5 text-[10px] font-bold text-rosedeep"><T ar={x} /></span>
-          ))}
-        </div>
-      </div>
+      <p className="mt-1 text-[12px] font-semibold leading-relaxed text-muted">
+        <T ar="Touch (تاتش) · التجمع الخامس، شارع الجزيرة، القاهرة، مصر · للتواصل:" />{" "}
+        <a href="mailto:amro_kaza@hotmail.com" dir="ltr" className="font-bold text-rosedeep underline">amro_kaza@hotmail.com</a>
+      </p>
 
       {sp.accepted ? (
         <div className="mt-2 rounded-xl bg-oksoft px-2.5 py-2 text-[13px] font-bold text-ok"><T ar="اتسجلت موافقتك ✓" /></div>

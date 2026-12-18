@@ -3,6 +3,7 @@
 import { completeSignup } from "@/lib/auth-actions";
 import { AvatarPicker } from "@/components/avatar-picker";
 import { T } from "@/components/t";
+import { AreaPicker } from "@/components/area-picker";
 
 /**
  * Her name, her photo and her area. The save posts to the action that creates an
@@ -56,16 +57,7 @@ export function CustomerProfileForm({
         ) : null}
 
         <span className="mt-3 block text-[13px] font-bold text-soft"><T ar="منطقتك" /></span>
-        <div className="mt-1.5 flex flex-wrap gap-2">
-          {options.map((d) => (
-            <label key={d} className="cursor-pointer">
-              <input type="radio" name="district" value={d} defaultChecked={current === d} className="peer sr-only" />
-              <span className="flex h-[34px] items-center rounded-full border border-line bg-card px-3 text-[13px] font-bold text-soft peer-checked:border-ink peer-checked:bg-sel peer-checked:text-selfg">
-                <T ar={d} />
-              </span>
-            </label>
-          ))}
-        </div>
+        <AreaPicker areas={options} initial={current} />
         {error === "area" ? (
           <div className="mt-1 rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">
             <T ar="اختاري منطقتك من اللي تحت" />
