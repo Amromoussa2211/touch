@@ -10,6 +10,7 @@ const LEN = 6;
 export function OtpForm({ demoCode, minutes, demo }: { demoCode: string | null; minutes: number; demo?: boolean }) {
   const [digits, setDigits] = useState(Array.from({ length: LEN }, () => ""));
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   const filled = digits.every((d) => d !== "");
   const [left, setLeft] = useState(59);
   useEffect(() => {
@@ -19,16 +20,35 @@ export function OtpForm({ demoCode, minutes, demo }: { demoCode: string | null; 
   }, [left]);
 
   function setAt(i: number, v: string) {
-    const clean = v.replace(/\D/g, "").slice(-1);
+    const typed = v.replace(/\D/g, "");
+    // a pasted code fills the boxes from here on instead of landing as one digit
+    if (typed.length > 1) {
+      const next = [...digits];
+      for (let k = 0; k < typed.length && i + k < LEN; k++) next[i + k] = typed[k];
+      setDigits(next);
+      refs.current[Math.min(i + typed.length, LEN - 1)]?.blur();
+      if (next.every((d) => d !== "")) submitSoon();
+      return;
+    }
+    const clean = typed.slice(-1);
     const next = [...digits];
     next[i] = clean;
     setDigits(next);
     if (clean && i < LEN - 1) refs.current[i + 1]?.focus();
-    if (clean && i === LEN - 1) refs.current[LEN - 1]?.blur();
+    if (clean && i === LEN - 1) {
+      refs.current[LEN - 1]?.blur();
+      // the sixth digit is the answer: nobody should have to find the button after it
+      if (next.every((d) => d !== "")) submitSoon();
+    }
+  }
+
+  /** one tick after the state lands, so the hidden field carries all six digits */
+  function submitSoon() {
+    setTimeout(() => formRef.current?.requestSubmit(), 80);
   }
 
   return (
-    <form action={verifyOtp} className="mt-1 flex flex-1 flex-col justify-between gap-[clamp(10px,1.6vh,16px)] pb-5">
+    <form ref={formRef} action={verifyOtp} className="mt-1 flex flex-1 flex-col justify-between gap-[clamp(10px,1.6vh,16px)] pb-5">
       <input type="hidden" name="code" value={digits.join("")} />
 
       <div className="mt-[clamp(4px,1vh,12px)] flex justify-center gap-[clamp(6px,1.6vw,18px)]" dir="ltr">
