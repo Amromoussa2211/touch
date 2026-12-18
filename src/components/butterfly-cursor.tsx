@@ -89,29 +89,23 @@ function clamp(v: number, a: number, b: number) {
   return v < a ? a : v > b ? b : v;
 }
 
-// The butterfly is decoration, and decoration never sits on words. It is off every screen
-// that carries a form, an error message or a receipt: the checkout error line was being cut
-// in half by it. What is left is the screens that are mostly empty space.
+// The butterfly is decoration, and decoration never sits on words. It is off the screens
+// where a person is filling something in, reading an error or looking at a receipt: the
+// checkout error line was being cut in half by it. Every other screen gets it back, so
+// browsing, a salon card and a list of bookings carry it again.
 const QUIET = [
-  /^\/login/,
-  /^\/checkout/,
-  /^\/cart/,
-  /^\/shop/,
-  /^\/salon\/[^/]+\/book/,
-  /^\/booking/,
-  /^\/bookings/,
-  /^\/order/,
-  /^\/orders/,
-  /^\/receipt\//,
-  /^\/transfer\//,
-  /^\/account/,
-  /^\/admin/,
-  /^\/owner/,
-  /^\/join/,
-  /^\/reminders/,
-  /^\/notifications/,
-  /^\/reviews/,
-  /^\/help/,
+  /^\/login/, // signing in, the OTP screen and the signup name step
+  /^\/checkout/, // the checkout form, and the address error this list started from
+  /^\/salon\/[^/]+\/book/, // the booking form
+  /^\/booking\//, // a booking's confirmation, and its reschedule form
+  /^\/bookings\/[^/]+\/review/, // writing a review
+  /^\/order\//, // an order's own page and its receipt
+  /^\/receipt\//, // receipts
+  /^\/join/, // the salon and stylist application forms
+  /^\/reminders/, // the reminder settings
+  // the admin and owner screens that are forms rather than dashboards
+  /^\/admin\/(salons|moderation|money|users|requests|orders|invoices|bookings|errors|products)/,
+  /^\/owner\/(card|hours|customers|orders|offers|products)/,
 ];
 
 export function ButterflyCursor() {
