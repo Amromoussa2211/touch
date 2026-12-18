@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { placeOrder } from "@/lib/shop-actions";
 import { type ShopState } from "@/lib/shop";
 import { Price } from "@/components/l10n";
@@ -30,8 +30,66 @@ export function CheckoutForm({
   const e = state.errors ?? {};
   const fee = how === "DELIVERY" ? deliveryFee : 0;
 
+  // A refused submit has to be visible. Before this, the server said "the address is
+  // missing" under a field that sat off screen, so the button looked dead. Now the form
+  // checks the same fields in the browser, says what is missing at the top, and puts the
+  // cursor in the field that needs it.
+  const addressRef = useRef<HTMLTextAreaElement | null>(null);
+  const phoneRef = useRef<HTMLInputElement | null>(null);
+  const [local, setLocal] = useState<{ address?: string; phone?: string } | null>(null);
+  const addressError = local?.address ?? e.address;
+  const phoneError = local?.phone ?? e.phone;
+
+  function focusField(which: "address" | "phone") {
+    const el = which === "address" ? addressRef.current : phoneRef.current;
+    if (!el) return;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    if (local?.address) focusField("address");
+    else if (local?.phone) focusField("phone");
+  }, [local]);
+
+  // the server can still refuse for a reason only it knows: bring that field into view too
+  useEffect(() => {
+    if (e.address) focusField("address");
+    else if (e.phone) focusField("phone");
+  }, [e.address, e.phone]);
+
+  function check(form: HTMLFormElement) {
+    const missing: { address?: string; phone?: string } = {};
+    if (how === "DELIVERY") {
+      const address = String(new FormData(form).get("address") ?? "").trim();
+      if (address.length < 6) missing.address = "العنوان ناقص · Delivery address is missing";
+    }
+    const phone = String(new FormData(form).get("phone") ?? "").replace(/\D/g, "");
+    if (phone.length < 10) missing.phone = "رقم الموبايل ناقص أو مش صح · Delivery phone is missing or wrong";
+    return Object.keys(missing).length ? missing : null;
+  }
+
   return (
-    <form action={action} className="px-[22px]">
+    <form
+      action={action}
+      className="px-[22px]"
+      noValidate
+      onSubmit={(ev) => {
+        const missing = check(ev.currentTarget);
+        if (missing) {
+          ev.preventDefault();
+          setLocal(missing);
+          return;
+        }
+        setLocal(null);
+      }}
+    >
+      {(addressError || phoneError) ? (
+        <p role="alert" className="mt-3 rounded-xl bg-dangersoft px-3 py-2 text-[13px] font-bold text-danger">
+          <T ar="الطلب مااتعملش — في بيانات ناقصة تحت" />
+          <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Nothing was submitted — a required field is missing below</span>
+        </p>
+      ) : null}
       <input type="hidden" name="fulfillment" value={how} />
       <input type="hidden" name="payment" value={pay} />
 
@@ -52,13 +110,20 @@ export function CheckoutForm({
         <label className="mt-3 block">
           <span className="text-[13px] font-bold text-ink"><T ar="العنوان" /></span>
           <textarea
+            ref={addressRef}
             name="address"
             rows={3}
+            aria-invalid={addressError ? true : undefined}
+            aria-required
             defaultValue={district}
             placeholder="مثال: 12 شارع 9، المعادي، الدور 3، شقة 7"
-            className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2 text-[13px] font-semibold text-ink outline-none placeholder:text-muted focus:border-rose"
+            className={`mt-1 w-full rounded-xl border bg-card px-3 py-2 text-[13px] font-semibold text-ink outline-none placeholder:text-muted focus:border-rose ${addressError ? "border-danger" : "border-line"}`}
           />
-          {e.address ? <span className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">{e.address}</span> : null}
+          {addressError ? (
+            <span role="alert" className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">
+              {addressError}
+            </span>
+          ) : null}
         </label>
       ) : (
         <p className="mt-3 rounded-2xl bg-blush p-3 text-[13px] font-semibold text-ink2">
@@ -69,15 +134,21 @@ export function CheckoutForm({
       <label className="mt-3 block">
         <span className="text-[13px] font-bold text-ink"><T ar="رقم الموبايل للتوصيل" /></span>
         <input
+          ref={phoneRef}
           name="phone"
           type="tel"
+          aria-invalid={phoneError ? true : undefined}
           dir="ltr"
           inputMode="tel"
           defaultValue={phone}
           placeholder="01xxxxxxxxx"
-          className="num mt-1 h-[44px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold text-ink outline-none placeholder:text-muted focus:border-rose"
+          className={`num mt-1 h-[44px] w-full rounded-xl border bg-card px-3 text-[13px] font-semibold text-ink outline-none placeholder:text-muted focus:border-rose ${phoneError ? "border-danger" : "border-line"}`}
         />
-        {e.phone ? <span className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">{e.phone}</span> : null}
+        {phoneError ? (
+          <span role="alert" className="mt-1 block rounded-lg bg-dangersoft px-2 py-1 text-[13px] font-bold text-danger">
+            {phoneError}
+          </span>
+        ) : null}
       </label>
 
       <label className="mt-3 block">

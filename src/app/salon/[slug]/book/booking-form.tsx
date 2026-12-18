@@ -345,9 +345,17 @@ export function BookingForm({
           className={`flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white disabled:opacity-40 ${sage ? "grad-sage" : "grad-rose"}`}
         >
           <IconWhatsApp size={17} /> <T ar="تأكيد الحجز على واتساب" /> </PendingButton>
-        <div className={`mt-1.5 text-center text-[13px] font-semibold text-muted`}>
-          {individual ? <T ar="هيوصل للكوافيرة على واتساب · الحجز يتأكد بعد ردها" /> : <T ar="هيوصل للصالون على واتساب · الحجز يتأكد بعد ردهم" />}
-        </div>
+        {/* a disabled button has to say why it is disabled, or it reads as broken */}
+        {!slot ? (
+          <div role="status" className="mt-1.5 text-center text-[13px] font-bold text-danger">
+            <T ar="اختاري يوم وميعاد الأول — الزرار شغال بعدها" />
+            <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Pick a day and a time first — the button unlocks after that</span>
+          </div>
+        ) : (
+          <div className={`mt-1.5 text-center text-[13px] font-semibold text-muted`}>
+            {individual ? <T ar="هيوصل للكوافيرة على واتساب · الحجز يتأكد بعد ردها" /> : <T ar="هيوصل للصالون على واتساب · الحجز يتأكد بعد ردهم" />}
+          </div>
+        )}
       </div>
     </form>
   );
