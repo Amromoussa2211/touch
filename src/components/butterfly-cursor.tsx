@@ -89,7 +89,30 @@ function clamp(v: number, a: number, b: number) {
   return v < a ? a : v > b ? b : v;
 }
 
-const QUIET = [/^\/receipt\//, /^\/order\/[^/]+\/receipt/, /^\/transfer\//];
+// The butterfly is decoration, and decoration never sits on words. It is off every screen
+// that carries a form, an error message or a receipt: the checkout error line was being cut
+// in half by it. What is left is the screens that are mostly empty space.
+const QUIET = [
+  /^\/login/,
+  /^\/checkout/,
+  /^\/cart/,
+  /^\/shop/,
+  /^\/salon\/[^/]+\/book/,
+  /^\/booking/,
+  /^\/bookings/,
+  /^\/order/,
+  /^\/orders/,
+  /^\/receipt\//,
+  /^\/transfer\//,
+  /^\/account/,
+  /^\/admin/,
+  /^\/owner/,
+  /^\/join/,
+  /^\/reminders/,
+  /^\/notifications/,
+  /^\/reviews/,
+  /^\/help/,
+];
 
 export function ButterflyCursor() {
   const pathname = usePathname();
@@ -365,7 +388,7 @@ export function ButterflyCursor() {
     <canvas
       id="touch-butterfly"
       aria-hidden
-      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 60 }}
+      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 60, opacity: 0.55 }}
     />
   );
 }
