@@ -1,23 +1,37 @@
 "use client";
 
-import { useEffect } from "react";
-import { reportError } from "@/lib/error-actions";
+import { useEffect, useState } from "react";
+import { isStaleChunk, reloadOnceForChunk } from "@/lib/chunk-reload";
+import { sendErrorBeacon } from "@/lib/report-beacon";
 
 /**
  * What a person sees when a screen throws. The app's own voice, in Arabic, with
  * the two things that are actually useful: try again, or go home.
  */
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const [reloading, setReloading] = useState(false);
+
   useEffect(() => {
     console.error("[screen]", error.message);
-    // the admin sees it on one screen, not only in a log
-    void reportError({
-      message: error.message,
-      digest: error.digest,
-      path: typeof window !== "undefined" ? window.location.pathname : undefined,
-      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
-    });
+    const path = typeof window !== "undefined" ? window.location.pathname : "";
+    // a chunk from the build before this deploy: one reload onto the new build, no error page
+    if (isStaleChunk(error.message) && reloadOnceForChunk(`touch:chunk:${path}`)) {
+      setReloading(true);
+      return;
+    }
+    // the admin sees it on one screen, not only in a log; sent by plain fetch so a broken
+    // build cannot swallow the record
+    sendErrorBeacon({ message: error.message, digest: error.digest, path });
   }, [error]);
+
+  if (reloading) {
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="grid h-16 w-16 place-items-center rounded-full bg-blush text-[26px]">🦋</div>
+        <div className="font-kufi text-[15px] font-bold text-ink">بنجدد الصفحة…</div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col items-center justify-center gap-4 px-6 text-center">

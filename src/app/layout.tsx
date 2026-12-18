@@ -8,6 +8,7 @@ import { LocaleProvider } from "@/components/t";
 import { Splash } from "@/components/splash";
 import { ButterflyCursor } from "@/components/butterfly-cursor";
 import { DispatchTick } from "@/components/dispatch-tick";
+import { StaleChunkGuard } from "@/components/stale-chunk-guard";
 
 export const metadata: Metadata = {
   title: "Touch · لمسة",
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <LocaleProvider locale={locale}>
+          <StaleChunkGuard />
           <Splash />
           <ButterflyCursor />
       <DispatchTick />

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { T, useLocale } from "./t";
+import { resolveCountry } from "@/lib/phone";
 import { FlagMark } from "./flag-mark";
 
 export type PhoneCountry = {
@@ -47,6 +48,12 @@ export function PhoneField({ options, initial }: { options: PhoneCountry[]; init
           inputMode="numeric"
           autoComplete="tel"
           placeholder={active.placeholder}
+          onChange={(e) => {
+            // the picker follows the number: type a number from another market and the
+            // flag and rules move with it, instead of the number being refused
+            const next = resolveCountry(e.target.value, code);
+            if (next && next !== code) setCode(next);
+          }}
           dir="ltr" className="num h-full min-w-0 flex-1 bg-transparent text-left text-[16px] font-bold tracking-wide outline-none placeholder:text-left placeholder:font-semibold placeholder:text-[#C0A9AF]"
         />
         {open ? (

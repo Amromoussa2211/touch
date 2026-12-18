@@ -6,12 +6,13 @@ import { providerStats } from "@/lib/queries";
 import { COUNTRIES } from "@/lib/countries";
 import { PhoneField } from "@/components/phone-field";
 import { PHONE_RULES } from "@/lib/phone";
-import { preferredCountry } from "@/lib/country-pref";
 
 export default async function LoginPhone({ searchParams }: { searchParams: Promise<{ error?: string; type?: string }> }) {
   const { error, type } = await searchParams;
   const stats = await providerStats();
-  const country = await preferredCountry();
+  // the field follows the number, so it starts on the home market: a stale country
+  // cookie used to hand an Egyptian number the UAE dial code and rules
+  const initialCountry = "EG";
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="رقم موبايلك" sub="هنبعتلك كود تفعيل على الواتساب عشان نتأكد إنه رقمك." back="/welcome" />
@@ -53,7 +54,7 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
         </div>
 
         <PhoneField
-          initial={country.code}
+          initial={initialCountry}
           options={COUNTRIES.map((c) => ({
             code: c.code,
             label: c.label,
@@ -63,7 +64,7 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
             placeholder: PHONE_RULES[c.code].placeholder,
           }))}
         />
-        {error === "phone" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="اكتبي رقم صحيح للدولة المختارة" /></div> : null}
+        {error === "phone" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الرقم مش واضح — اكتبيه بالكود الدولي زي ‎+971 50 123 4567" /></div> : null}
         {error === "rate" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="بعتنالك كود كذا مرة — استني ربع ساعة وجربي تاني" /></div> : null}
         {error === "blocked" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده موقوف. كلّمي الدعم لو ده مش صح." /></div> : null}
         {error === "deleted" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده اتحذف. لو عايزة ترجعي كلمي الدعم." /></div> : null}

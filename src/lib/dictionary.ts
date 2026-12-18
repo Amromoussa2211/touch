@@ -111,6 +111,7 @@ export const EN: Record<string, string> = {
   "اكتبي وصف قصير للصالون": "Write a short description of the salon",
   "اكتبي الوصف بالإنجليزي": "Write the description in English",
   "اكتبي رقم تليفون صح لبلدك": "Write a correct phone number for your country",
+  "الرقم مش واضح — اكتبيه بالكود الدولي زي ‎+971 50 123 4567": "That number is not clear — write it with its country code, like +971 50 123 4567",
   "لازم صورة غلاف للصالون": "The salon needs a cover photo",
   "لازم صورة واحدة على الأقل": "At least one photo",
   "لازم صورة واحدة على الأقل من الصالون": "At least one photo of the salon",
