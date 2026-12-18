@@ -105,13 +105,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           { k: "العميلة", v: order.customer.name },
           { k: "التوصيل", v: order.fulfillment === "PICKUP" ? "استلام من الفرع" : order.address || "—" },
           ...(order.addressNote ? [{ k: "علامة مميزة", v: order.addressNote }] : []),
-          { k: "الموبايل", v: prettyPhone(order.phone) },
+          { k: "الموبايل", v: prettyPhone(order.phone), ltr: true },
           { k: "الدفع", v: en ? PAYMENT_METHOD_LABEL[order.paymentMethod].en : PAYMENT_METHOD_LABEL[order.paymentMethod].ar },
           ...(order.note ? [{ k: "ملاحظة العميلة", v: order.note }] : []),
         ].map((row) => (
           <div key={row.k} className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px] last:border-b-0">
             <span className="shrink-0 font-semibold text-muted"><T ar={row.k} /></span>
-            <span className="num text-right font-bold">{row.v}</span>
+            <span className="num text-right font-bold" dir={"ltr" in row && row.ltr ? "ltr" : undefined}>{row.v}</span>
           </div>
         ))}
       </div>

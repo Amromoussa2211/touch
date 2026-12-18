@@ -76,7 +76,9 @@ export default async function Account({ searchParams }: { searchParams: Promise<
               <span className="truncate font-kufi text-[15px] font-bold">{user.name}</span>
               {user.isVip ? <Pill tone="rose">VIP</Pill> : null}
             </div>
-            <div className="num mt-0.5 text-[13px] font-semibold text-soft">{prettyPhone(user.phone)}</div>
+            {/* the number is LTR inside an RTL card: without the direction the three digit
+                groups are reordered and 0110 000 0000 reads 0000 000 0110 */}
+            <div className="num mt-0.5 text-[13px] font-semibold text-soft" dir="ltr">{prettyPhone(user.phone)}</div>
             <div className="mt-0.5 text-[13px] font-semibold text-muted">
               <T ar={user.district ?? "المعادي"} /> <T ar="، القاهرة · عضوة من" /> <ShortDate at={user.createdAt} />
             </div>

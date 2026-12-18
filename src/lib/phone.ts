@@ -48,3 +48,16 @@ export function phoneHint(country: string): string {
 export function phonePlaceholder(country: string): string {
   return (PHONE_RULES[country] ?? PHONE_RULES.EG).placeholder;
 }
+
+/** the market a stored number belongs to: the local Egyptian form, else the E.164 dial code */
+export function countryOfPhone(phone?: string | null): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  if (/^01[0125]\d{8}$/.test(digits)) return "EG";
+  for (const [code, rule] of Object.entries(PHONE_RULES)) {
+    if (code === "EG") continue;
+    if (digits.startsWith(rule.dial) && rule.re.test(digits.slice(rule.dial.length))) return code;
+  }
+  return null;
+}

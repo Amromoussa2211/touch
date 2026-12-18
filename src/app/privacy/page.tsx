@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
-import { LEGAL_DRAFT_NOTE, LEGAL_PLACEHOLDERS, LEGAL_VERSION, PRIVACY_SECTIONS } from "@/lib/legal";
+import { LEGAL_ENTITY, LEGAL_VERSION, PRIVACY_SECTIONS } from "@/lib/legal";
 import { acceptLegal } from "@/lib/account-actions";
 import { longDate, clock } from "@/lib/format";
 
@@ -11,28 +11,25 @@ export const dynamic = "force-dynamic";
 
 /** the platform's privacy policy. The text is a draft; the version and the consent are real. */
 export default async function PrivacyPage({ searchParams }: { searchParams: Promise<{ accepted?: string }> }) {
+  // readable by anyone: these two are what the signup screen and the app store both point
+  // at, so a visitor with no session must be able to open them
   const user = await currentUser();
-  if (!user) redirect("/welcome");
   const sp = await searchParams;
-  const accepted = await db.consent.findFirst({ where: { userId: user.id, kind: "PRIVACY", version: LEGAL_VERSION } });
+  const accepted = user
+    ? await db.consent.findFirst({ where: { userId: user.id, kind: "PRIVACY", version: LEGAL_VERSION } })
+    : null;
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] px-[18px] pb-10 pt-4">
       <div className="flex items-center justify-between">
-        <Link href="/account" className="grid tap44 h-9 w-9 place-items-center rounded-full bg-card text-ink shadow-soft">‹</Link>
+        <Link href={user ? "/account" : "/welcome"} className="grid tap44 h-9 w-9 place-items-center rounded-full bg-card text-ink shadow-soft">‹</Link>
         <span className="rounded-full bg-blush px-2.5 py-1 text-[11px] font-bold text-rosedeep"><T ar={LEGAL_VERSION} /></span>
       </div>
       <h1 className="mt-3 font-kufi text-[19px] font-bold"><T ar="سياسة الخصوصية" /></h1>
-      <p className="mt-1 rounded-xl bg-warnsoft px-2.5 py-2 text-[12px] font-semibold leading-relaxed text-ink"><T ar={LEGAL_DRAFT_NOTE.ar} /></p>
-
-      <div className="mt-2 rounded-xl bg-card p-2.5 shadow-soft">
-        <div className="text-[12px] font-bold"><T ar="بيانات ناقصة لحد ما تتحدد:" /></div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {LEGAL_PLACEHOLDERS.map((x) => (
-            <span key={x} className="rounded-md bg-blush px-1.5 py-0.5 text-[10px] font-bold text-rosedeep"><T ar={x} /></span>
-          ))}
-        </div>
-      </div>
+      <p className="mt-1 text-[12px] font-semibold leading-relaxed text-muted">
+        <T ar="Touch (تاتش) · التجمع الخامس، شارع الجزيرة، القاهرة، مصر · للتواصل:" />{" "}
+        <a href="mailto:amro_kaza@hotmail.com" dir="ltr" className="font-bold text-rosedeep underline">amro_kaza@hotmail.com</a>
+      </p>
 
       {sp.accepted ? (
         <div className="mt-2 rounded-xl bg-oksoft px-2.5 py-2 text-[13px] font-bold text-ok"><T ar="اتسجلت موافقتك ✓" /></div>
@@ -53,6 +50,10 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
             <T ar="وافقت على النسخة" /> <span className="font-bold text-ink"><T ar={accepted.version} /></span>
             <div className="num mt-0.5 text-[12px]">{longDate(accepted.acceptedAt, "Africa/Cairo")} · {clock(accepted.acceptedAt, "Africa/Cairo")}</div>
           </div>
+        ) : !user ? (
+          <p className="text-[12px] font-semibold leading-relaxed text-muted">
+            <T ar="سجّلي الدخول عشان تسجّلي موافقتك على النسخة دي." />
+          </p>
         ) : (
           <form action={acceptLegal}>
             <input type="hidden" name="kind" value="PRIVACY" />
