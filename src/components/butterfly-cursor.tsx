@@ -327,13 +327,16 @@ export function ButterflyCursor() {
       if (!wingCanvas || !bodyCanvas) return;
 
       // How solid the art is allowed to be right now. A butterfly that springs across the
-      // screen passes over what is between, so it fades while it is actually travelling and
-      // is fully solid once it has settled. Only the travel gap drives this: a fade tied to
-      // what sits under it would blank a settled butterfly for long stretches on any screen
-      // with a button beneath, which reads as the butterfly having vanished. Where it may
-      // settle is decided by the keep-clear box in update().
-      const gap = Math.hypot(st.tx - st.x, st.ty - st.y);
-      const alpha = clamp(1 - (gap - size * 0.25) / (size * 0.4), 0, 1);
+      // screen passes over what is between, so it fades while it is being steered fast and is
+      // fully solid once it settles.
+      //
+      // Speed while steering, not distance to the target: the idle drift moves slowly on
+      // purpose and never closes that distance, so a gap-driven fade made it blink on a page
+      // nobody was touching (measured: alpha 0 for five samples in a row while idle). Where
+      // it may settle is decided by the keep-clear box in update(), not by this.
+      const speed = Math.hypot(st.vx, st.vy);
+      const steering = performance.now() - st.lastMove < 1500;
+      const alpha = steering ? clamp(1 - (speed - 380) / 700, 0, 1) : 1;
       if (alpha <= 0.02) return;
       ctx!.globalAlpha = alpha;
 
