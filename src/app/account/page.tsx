@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
-import { customerBookings, customerBookingCounts, customerLoyalty, customerPendingCount } from "@/lib/queries";
+import { customerBookings, customerLoyalty, customerPendingCount } from "@/lib/queries";
 import { CustomerNav, Shell } from "@/components/nav";
 import { Pill } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
@@ -38,14 +38,17 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     customerLoyalty(user.id),
     customerPendingCount(user.id),
   ]);
-  // the rows below are a page of 40; the numbers on this screen come from the table
-  const counts = await customerBookingCounts(user.id);
-  const done = bookings.filter((b) => b.status === "COMPLETED");
-  const doneCount = await db.booking.count({ where: { customerId: user.id, status: "COMPLETED" } });
-  const salonsCount = (await db.booking.groupBy({ by: ["salonId"], where: { customerId: user.id } })).length;
+  // the rows below are a page of 40; the numbers on this screen come from the table, in one
+  // grouped read: how many bookings, how many finished, and how many different salons
+  const grouped = await db.booking.groupBy({ by: ["status", "salonId"], where: { customerId: user.id }, _count: { _all: true } });
+  const counts = {
+    total: grouped.reduce((n, g) => n + g._count._all, 0),
+    done: grouped.filter((g) => g.status === "COMPLETED").reduce((n, g) => n + g._count._all, 0),
+    salons: new Set(grouped.map((g) => g.salonId)).size,
+  };
   // only a visit that is still going to happen: a paid or missed one is not "next"
   const upcoming = bookings.find((b) => b.startsAt > new Date() && (b.status === "PENDING" || b.status === "CONFIRMED"));
-  const salons = salonsCount;
+  const salons = counts.salons;
   // the provider side of this number, when it is a stylist number: her application state
   const mySalon = user.role === "SALON_OWNER" ? await db.salon.findUnique({ where: { ownerId: user.id }, select: { status: true, type: true } }) : null;
   const stylistState = mySalon?.status ?? "NONE";
@@ -85,7 +88,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
 
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-blush p-2.5 text-center">
           {[
-            { v: doneCount, l: "زيارة كاملة", en: "completed" },
+            { v: counts.done, l: "زيارة كاملة", en: "completed" },
             { v: stamps, l: "ختم متجمع", en: stamps === 1 ? "stamp" : "stamps" },
             { v: salons, l: "صالون", en: salons === 1 ? "salon" : "salons" },
           ].map((s) => (

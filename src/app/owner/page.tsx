@@ -108,7 +108,12 @@ export default async function OwnerHome({
           </div>
         </div>
 
-        <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
+        <PushPrompt
+          publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""}
+          subscribed={pushOn}
+          compact
+          audience={salon.type === "INDIVIDUAL" ? "stylist" : "owner"}
+        />
 
         {salon.isSuspended ? (
           <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"> <T ar="الصالون موقوف مؤقتاً من إدارة المنصة — مش بيظهر في البحث ومش بياخد حجوزات جديدة" /> </div>

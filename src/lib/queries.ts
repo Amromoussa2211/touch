@@ -531,7 +531,10 @@ export async function platformStats() {
   // next to an amount that skips the trials is the arithmetic that did not add up
   const billed = salonSubs.filter((s) => subState(s) !== "TRIAL");
   const trialSalons = salonSubs.length - billed.length;
-  const planPrice = billed[0]?.price ?? CONFIG.salonSubscriptionPrice;
+  // the subtitle may only multiply when every billed row carries the same price; otherwise
+  // the card prints the count and the amount, and the arithmetic is left out
+  const billedPrices = [...new Set(billed.map((s) => s.price))];
+  const planPrice = billedPrices.length === 1 ? billedPrices[0] : null;
   const individualMrr = individualSubs.reduce((a, s) => a + s.price, 0);
   const commissionTotal = commissions._sum.amount ?? 0;
   const stylists = salons.filter((s) => s.type === "INDIVIDUAL");
@@ -554,6 +557,8 @@ export async function platformStats() {
     billedSalons: billed.length,
     trialSalons,
     planPrice,
+    /** true when the billed rows sit on more than one price, so the card must not multiply */
+    mixedPrices: billedPrices.length > 1,
     individualMrr,
     commissionTotal,
     /** how many salons had at least one commission line this month */

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { T } from "@/components/t";
 import { Rate } from "@/components/ui";
 import { clearImageFlag, flagImage, hideReview, restoreReview } from "@/lib/moderation-actions";
+import { ReasonInput } from "@/components/reason-input";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,9 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
                   <button className="h-8 rounded-lg bg-white/10 px-2 text-[12px] font-bold text-white/80"><T ar="رجّعيه" /></button>
                 ) : (
                   <>
-                    <input name="reason" placeholder="سبب الإخفاء" className="h-8 min-w-0 flex-1 rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
+                    <span className="min-w-0 flex-1">
+                      <ReasonInput className="h-8 w-full rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
+                    </span>
                     <button className="h-8 shrink-0 rounded-lg bg-rose px-2 text-[12px] font-bold text-white"><T ar="اخفيه" /></button>
                   </>
                 )}
@@ -106,7 +109,7 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
         <div className="text-[13px] font-bold"><T ar="إخفاء صورة" /></div>
-        <p className="mt-1 text-[12px] font-semibold text-white/40"><T ar="اختاري صورة منتج أو صالون واكتبي السبب — السبب بيوصل لصاحب الصفحة." /></p>
+        <p className="mt-1 text-[12px] font-semibold text-white/40"><T ar="اختاري صورة منتج أو صالون واكتبي السبب — السبب مطلوب (٣ حروف على الأقل) وبيوصل لصاحب الصفحة." /></p>
         <div className="mt-2 space-y-1.5">
           {products.map((p) => (
             <form key={p.id} action={flagImage} className="flex items-center gap-1.5 rounded-xl bg-black/20 p-2">
@@ -116,7 +119,9 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.image} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
               <span className="min-w-0 flex-1 line-clamp-2 text-[12px] font-semibold text-white/70">{p.name}</span>
-              <input name="reason" placeholder="السبب" className="h-8 w-[92px] shrink-0 rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
+              <span className="shrink-0">
+                <ReasonInput className="h-8 w-[92px] rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
+              </span>
               <button className="h-8 shrink-0 rounded-lg bg-white/10 px-2 text-[11px] font-bold text-white/70"><T ar="اخفي" /></button>
             </form>
           ))}
@@ -128,7 +133,9 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={s.coverPhoto} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
               <span className="min-w-0 flex-1 line-clamp-2 text-[12px] font-semibold text-white/70">{s.name}</span>
-              <input name="reason" placeholder="السبب" className="h-8 w-[92px] shrink-0 rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
+              <span className="shrink-0">
+                <ReasonInput className="h-8 w-[92px] rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
+              </span>
               <button className="h-8 shrink-0 rounded-lg bg-white/10 px-2 text-[11px] font-bold text-white/70"><T ar="اخفي" /></button>
             </form>
           ))}
