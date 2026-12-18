@@ -241,10 +241,13 @@ export function CheckoutForm({
 
       {e.cart ? <p className="mt-2 rounded-xl bg-dangersoft px-3 py-2 text-[13px] font-bold text-danger">{e.cart}</p> : null}
 
+      {/* the bar sits above the bottom nav, like the booking form's, so the one button that
+          finishes the order is never half under the nav on a short page */}
+      <div className="sticky bottom-[calc(74px+env(safe-area-inset-bottom))] z-[600] -mx-[22px] mt-4 border-t border-line bg-card px-[22px] py-3 shadow-[0_-8px_20px_-16px_rgba(58,34,41,.5)]">
       <button
         type="submit"
         disabled={pending}
-        className="grad-rose mt-4 flex h-[52px] w-full items-center justify-center rounded-2xl font-kufi text-[14.5px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]"
+        className="grad-rose flex h-[52px] w-full items-center justify-center rounded-2xl font-kufi text-[14.5px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]"
       >
         {pending ? (
           <T ar="بنسجل الطلب…" />
@@ -254,6 +257,7 @@ export function CheckoutForm({
           how === "DELIVERY" ? <T ar="أكدي الطلب — كاش عند الاستلام" /> : <T ar="أكدي الطلب — كاش وقت الاستلام" />
         )}
       </button>
+      </div>
     </form>
   );
 }

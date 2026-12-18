@@ -6,7 +6,7 @@ import { T } from "@/components/t";
 /**
  * Optional profile photo during signup. Skips cleanly: no photo just means the default avatar.
  */
-export function AvatarPicker({ initial }: { initial?: string | null }) {
+export function AvatarPicker({ initial, hint }: { initial?: string | null; hint?: string }) {
   const [url, setUrl] = useState<string | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function AvatarPicker({ initial }: { initial?: string | null }) {
             </button>
           ) : null}
         </div>
-        <p className="mt-1 text-[13px] font-semibold text-muted"><T ar="اختياري — بتظهر للصالون لما يوصله حجزك" /></p>
+        <p className="mt-1 text-[13px] font-semibold text-muted"><T ar={hint ?? "اختياري — بتظهر للصالون لما يوصله حجزك"} /></p>
         {error ? <p className="mt-1 text-[13px] font-bold text-danger"><T ar={error} /></p> : null}
       </div>
       <input
