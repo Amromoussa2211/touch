@@ -63,7 +63,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             {justNowInstapay ? (
               <T ar="الطلب مستني تحويلك على إنستا باي. مش متأكد لحد ما نتأكد إن الفلوس وصلت، وبعدها بنشحنه ونبلغك." />
             ) : (
-              <T ar="الصالون بياخد موافقة على طلبك الأول، وبعدها بيجهزه والدفع كاش عند الاستلام." />
+              <T ar="البائع بياخد موافقة على طلبك الأول، وبعدها بيجهزه والدفع كاش عند الاستلام." />
             )}
           </p>
           {justNowInstapay ? (
@@ -107,7 +107,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                   </span>
                 </div>
                 <div className="mt-1 text-[13px] font-semibold text-muted">
-                  {o.fulfillment === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من الصالون" />}
+                  {o.fulfillment === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من البائع" />}
                   {groups.length > 1 ? <span> · <T ar="من" /> {groups.length} <T ar="صالونات" /></span> : null}
                   <> · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}</>
                 </div>

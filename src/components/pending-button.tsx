@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { ReactNode } from "react";
 
@@ -7,6 +8,10 @@ import type { ReactNode } from "react";
  * A submit button that shows it is working while its server action runs.
  * The actions on this app take 15-25s against the demo database, and a plain
  * button looks dead for that whole time, so the person taps it again.
+ *
+ * It also gives up on saying "working" after half a minute: a request that never
+ * answers used to spin for ever with no words on it, which is what a hang looks like
+ * from the other side of the screen.
  */
 export function PendingButton({
   children,
@@ -18,6 +23,17 @@ export function PendingButton({
   disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
+  const [slow, setSlow] = useState(false);
+
+  useEffect(() => {
+    if (!pending) {
+      setSlow(false);
+      return;
+    }
+    const t = setTimeout(() => setSlow(true), 30_000);
+    return () => clearTimeout(t);
+  }, [pending]);
+
   return (
     <button
       type="submit"
@@ -27,6 +43,11 @@ export function PendingButton({
     >
       {pending ? <Spinner /> : null}
       {children}
+      {slow ? (
+        <span className="block text-[11px] font-semibold leading-tight opacity-90">
+          الشبكة بطيئة — استنى شوية أو حدّثي الصفحة
+        </span>
+      ) : null}
     </button>
   );
 }

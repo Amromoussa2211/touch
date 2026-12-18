@@ -23,7 +23,7 @@ export const CATEGORY_LABEL: Record<ProductCategoryName, { ar: string; en: strin
  */
 export const ORDER_STATUS_LABEL: Record<string, { ar: string; en: string }> = {
   AWAITING_PAYMENT: { ar: "مستني الدفع", en: "Awaiting payment" },
-  PENDING: { ar: "مستني قبول الصالون", en: "Waiting for the seller" },
+  PENDING: { ar: "مستني قبول البائع", en: "Waiting for the seller" },
   PAID: { ar: "اتدفع · مستني القبول", en: "Paid · waiting for the seller" },
   CONFIRMED: { ar: "قيد التجهيز", en: "Being prepared" },
   READY: { ar: "جاهز", en: "Ready" },

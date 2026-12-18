@@ -7,6 +7,7 @@ import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Price } from "@/components/l10n";
 import { TopBar } from "@/components/ui";
+import { CancelOrder } from "@/components/cancel-order";
 import { prettyPhone, longDate, clock } from "@/lib/format";
 import {
   ACTOR_LABEL,
@@ -20,7 +21,6 @@ import {
   acceptSellerOrder,
   advanceSellerOrder,
   cancelOrderByAdmin,
-  cancelOrderByCustomer,
   collectSellerCash,
   confirmInstapayPayment,
   declineSellerOrder,
@@ -154,7 +154,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                   </div>
                 ) : null}
                 <div className="flex items-center justify-between font-extrabold">
-                  <T ar="صافي الصالون" /> <span className="num"><Price p={part.subtotal - part.commission} /></span>
+                  <T ar="صافي البائع" /> <span className="num"><Price p={part.subtotal - part.commission} /></span>
                 </div>
                 {part.codCollectedAt ? (
                   <div className="rounded-lg bg-oksoft px-2 py-1 text-[12px] font-bold text-ok">
@@ -264,13 +264,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
       {/* the customer can still stop it herself until it leaves the seller's hands */}
       {isCustomer && CUSTOMER_CANCELABLE.includes(order.status) ? (
-        <form action={cancelOrderByCustomer} className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
-          <input type="hidden" name="orderId" value={order.id} />
-          <div className="text-[13px] font-bold"><T ar="تلغي الطلب" /></div>
-          <p className="mt-0.5 text-[12px] font-semibold text-muted"><T ar="ينفع تلغي لحد ما الطلب يتشحن، والكميات بترجع للمخزون." /></p>
-          <input name="reason" placeholder="سبب الإلغاء (اختياري)" className="mt-2 h-9 w-full rounded-xl border border-line bg-card px-2 text-[13px] font-semibold outline-none focus:border-rose" />
-          <button className="mt-1.5 h-9 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-danger"><T ar="تأكيد الإلغاء" /></button>
-        </form>
+        <CancelOrder id={order.id} />
       ) : null}
 
       {isAdmin ? (

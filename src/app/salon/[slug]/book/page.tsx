@@ -102,6 +102,12 @@ export default async function BookPage({
       {error === "address" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="اكتبي عنوانك بالتفصيل — الكوافيرة بتيجي عندك" /></div>
       ) : null}
+      {error === "failed" ? (
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger">
+          <T ar="الحجز ماتمّش — حصلت مشكلة مؤقتة. جرّبي تاني، ولو فضلت كلمي الدعم." />
+          <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">The booking was not saved. Try again.</span>
+        </div>
+      ) : null}
       {salon.isSuspended ? (
         <div className="mx-5 mt-2 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft"><T ar="الصالون موقوف مؤقتاً ومش بياخد حجوزات جديدة" /></div>
       ) : null}
