@@ -87,6 +87,6 @@ export function AdminNav() {
 
 export function Shell({ children, nav }: { children: React.ReactNode; nav?: React.ReactNode }) {
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[108px]">{children}{nav}</div>
+    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[calc(108px+env(safe-area-inset-bottom))]">{children}{nav}</div>
   );
 }

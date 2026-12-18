@@ -14,7 +14,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   if (salon.status !== "APPROVED") redirect("/join/stylist/status");
   const pending = await db.booking.count({ where: { salonId: salon.id, status: "PENDING" } });
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[92px]">
+    <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[calc(92px+env(safe-area-inset-bottom))]">
       {children}
       <OwnerNav pending={pending} />
     </div>

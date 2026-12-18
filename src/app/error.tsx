@@ -27,7 +27,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
         الصفحة دي مكمّلتش. جرّبي تاني، ولو المشكلة فضلت كلمينا على واتساب من صفحة حسابك.
       </p>
       <div className="mt-2 flex w-full flex-col gap-2">
-        <button onClick={reset} className="h-11 w-full rounded-xl bg-accent text-[14px] font-bold text-white">
+        <button onClick={reset} className="h-11 w-full rounded-xl bg-sel text-selfg text-[14px] font-bold">
           جرّبي تاني
         </button>
         <a href="/" className="grid h-11 w-full place-items-center rounded-xl border border-line bg-card text-[14px] font-bold text-soft">

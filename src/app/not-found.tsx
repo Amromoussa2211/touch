@@ -11,7 +11,7 @@ export default function NotFound() {
         يمكن اللينك قديم، أو الصفحة اتشالت. من هنا تقدري ترجعي للبحث أو لحجوزاتك.
       </p>
       <div className="mt-2 flex w-full flex-col gap-2">
-        <a href="/" className="grid h-11 w-full place-items-center rounded-xl bg-accent text-[14px] font-bold text-white">
+        <a href="/" className="grid h-11 w-full place-items-center rounded-xl bg-sel text-selfg text-[14px] font-bold">
           الرئيسية
         </a>
         <a href="/search" className="grid h-11 w-full place-items-center rounded-xl border border-line bg-card text-[14px] font-bold text-soft">

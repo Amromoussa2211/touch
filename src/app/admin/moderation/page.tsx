@@ -6,6 +6,13 @@ import { clearImageFlag, flagImage, hideReview, restoreReview } from "@/lib/mode
 
 export const dynamic = "force-dynamic";
 
+const TARGET_LABEL: Record<string, string> = {
+  PRODUCT_IMAGE: "صورة منتج",
+  SALON_COVER: "صورة غلاف صالون",
+  SALON_AVATAR: "صورة صالون",
+  STAFF_PHOTO: "صورة عضوة فريق",
+};
+
 /**
  * Moderation: reviews and images, each with a reason.
  *
@@ -66,7 +73,7 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
                   <button className="h-8 rounded-lg bg-white/10 px-2 text-[12px] font-bold text-white/80"><T ar="رجّعيه" /></button>
                 ) : (
                   <>
-                    <input name="reason" required placeholder="سبب الإخفاء" className="h-8 min-w-0 flex-1 rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
+                    <input name="reason" placeholder="سبب الإخفاء" className="h-8 min-w-0 flex-1 rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
                     <button className="h-8 shrink-0 rounded-lg bg-rose px-2 text-[12px] font-bold text-white"><T ar="اخفيه" /></button>
                   </>
                 )}
@@ -85,7 +92,7 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
             {flags.map((f) => (
               <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl bg-black/20 p-2">
                 <span className="min-w-0 truncate text-[12px] font-semibold text-white/70">
-                  {f.targetType} · {f.reason}
+                  <T ar={TARGET_LABEL[f.targetType] ?? f.targetType} /> · {f.reason}
                 </span>
                 <form action={clearImageFlag}>
                   <input type="hidden" name="id" value={f.id} />
@@ -108,8 +115,8 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
               <input type="hidden" name="image" value={p.image} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.image} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
-              <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-white/70">{p.name}</span>
-              <input name="reason" required placeholder="السبب" className="h-8 w-[92px] shrink-0 rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
+              <span className="min-w-0 flex-1 line-clamp-2 text-[12px] font-semibold text-white/70">{p.name}</span>
+              <input name="reason" placeholder="السبب" className="h-8 w-[92px] shrink-0 rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
               <button className="h-8 shrink-0 rounded-lg bg-white/10 px-2 text-[11px] font-bold text-white/70"><T ar="اخفي" /></button>
             </form>
           ))}
@@ -120,8 +127,8 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
               <input type="hidden" name="image" value={s.coverPhoto} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={s.coverPhoto} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
-              <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-white/70">{s.name}</span>
-              <input name="reason" required placeholder="السبب" className="h-8 w-[92px] shrink-0 rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
+              <span className="min-w-0 flex-1 line-clamp-2 text-[12px] font-semibold text-white/70">{s.name}</span>
+              <input name="reason" placeholder="السبب" className="h-8 w-[92px] shrink-0 rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" />
               <button className="h-8 shrink-0 rounded-lg bg-white/10 px-2 text-[11px] font-bold text-white/70"><T ar="اخفي" /></button>
             </form>
           ))}

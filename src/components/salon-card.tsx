@@ -140,19 +140,14 @@ export function ResultRow({ salon }: { salon: CardSalon }) {
           {salon.reviewCount > 0 ? <Rate value={salon.rating} size={10} /> : null}
         </div>
         <div className="mt-0.5 truncate text-[13px] font-semibold text-muted">{cats.map((c) => <span key={c}><T ar={catLabel[c] ?? c} /> · </span>)}</div>
+        {/* the badge, the area and the price each get their own line: they used to share one
+            row, and on a narrow card the badge sat on top of the price */}
+        <div className="mt-1 flex flex-wrap items-center gap-1 text-[13px] leading-tight font-semibold text-muted">
+          {salon.type === "INDIVIDUAL" ? <Pill tone="rose"><T ar="بتيجي لك البيت" /></Pill> : <Pill tone="green"><T ar="مفتوح" /></Pill>}
+          <span className="min-w-0 truncate"><T ar={salon.district} /></span>
+          {salon.type === "INDIVIDUAL" ? null : <><span className="text-[#D6C0C4]">·</span> <span className="num">{salon.distanceKm}</span> <T ar="كم" /></>}
+        </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="flex flex-wrap items-center gap-1 text-[13px] leading-tight font-semibold text-muted">
-            {salon.type === "INDIVIDUAL" ? (
-              <>
-                <Pill tone="rose"><T ar="بتيجي لك البيت" /></Pill>
-                <T ar={salon.district} />
-              </>
-            ) : (
-              <>
-                <T ar={salon.district} /> · <span className="num">{salon.distanceKm}</span> <T ar="كم" /> <Pill tone="green"><T ar="مفتوح" /></Pill>
-              </>
-            )}
-          </span>
           <b className="num shrink-0 whitespace-nowrap text-[13px] font-extrabold text-rosedeep"><T ar="من" /> <Price p={salon.priceFrom} currency={(salon.currency ?? "EGP") as any} /></b>
         </div>
       </div>
