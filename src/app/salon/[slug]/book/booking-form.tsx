@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createBooking } from "@/lib/booking-actions";
 import { formatEGP } from "@/lib/money";
 import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
@@ -69,14 +69,21 @@ export function BookingForm({
   // 45-minute one is, because the engine clips every start by the service duration
   const slots = slotsByService[serviceId] ?? [];
   // a slot is offered when the picked stylist is free in it (or when nobody was picked)
-  // a day the chosen service has nothing left in falls back to the first day that has a slot
-  const activeDay = slots.some((s) => s.day === day) ? day : (slots[0]?.day ?? day);
+  // the day the customer picked stays picked: it used to snap to the first day with a slot,
+  // so tapping a closed or full day looked like a dead button instead of an answer
+  const activeDay = day;
   const daySlots = useMemo(
     () => slots.filter((s) => s.day === activeDay && (!staffId || s.staffIds.length === 0 || s.staffIds.includes(staffId))),
     [slots, activeDay, staffId],
   );
   const chosen = slot ? slots.find((s) => s.iso === slot) : null;
   const activeDayInfo = days.find((d) => d.index === activeDay);
+  // a date picked from the field can be far down the strip: bring its chip into view
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const chip = stripRef.current?.querySelector<HTMLElement>(`[data-day="${activeDay}"]`);
+    chip?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [activeDay]);
   const dayReason: DayReason = activeDayInfo?.closed ? "closed" : (reasonsByService?.[serviceId]?.[activeDay] ?? (daySlots.length ? "open" : "full"));
   // the grid can be empty on an open day only when the chosen stylist is busy in every time left
   const staffBlocksDay = dayReason === "open" && daySlots.length === 0 && Boolean(staffId);
@@ -193,10 +200,11 @@ export function BookingForm({
             />
           </label>
         </div>
-        <div className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
+        <div ref={stripRef} className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
           {days.map((d) => (
             <button
               key={d.index}
+              data-day={d.index}
               type="button"
               onClick={() => {
                 setDay(d.index);
