@@ -23,9 +23,10 @@ export async function requestOtp(formData: FormData) {
   // the same address asking for codes over and over is not a person logging in
   const addressLimit = await take(await ipKey("otp:send"), CONFIG.otpIpSends, 60 * 60 * 1000);
   if (!addressLimit.ok) redirect("/login?error=rate");
-  // a new login starts from nobody: an abandoned or failed attempt must never
-  // leave the previous person signed in under the next one's phone number
-  await clearSession();
+  // the session is not touched here. A signed-in customer adding a second number as a
+  // stylist used to be signed out the moment she asked for the code, before the new number
+  // was proved: the session is replaced at verifyOtp/completeSignup instead, and an
+  // abandoned attempt leaves her on her own account
   const jar = await cookies();
   jar.set(PENDING, phone, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 600 });
   // the market they signed in from, so the next screen does not default back to Egypt

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requestOtp } from "@/lib/auth-actions";
 import { Btn, TopBar } from "@/components/ui";
 import { T } from "@/components/t";
@@ -67,7 +68,11 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
         {error === "blocked" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده موقوف. كلّمي الدعم لو ده مش صح." /></div> : null}
         {error === "deleted" ? <div className="mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الحساب ده اتحذف. لو عايزة ترجعي كلمي الدعم." /></div> : null}
 
-        <p className="text-[13px] leading-relaxed font-semibold text-muted"> <T ar="أوافق على" /> <span className="font-bold text-rosedeep"><T ar="الشروط والأحكام" /></span> <T ar="و" /> <span className="font-bold text-rosedeep"> <T ar="سياسة الخصوصية" /></span><T ar="، وإن الصالون ياخد رقمي عشان يرد عليّ." /> </p>
+        <p className="text-[13px] leading-relaxed font-semibold text-muted"> <T ar="أوافق على" />{" "}
+          <Link href="/terms" className="font-bold text-rosedeep underline"><T ar="الشروط والأحكام" /></Link>{" "}
+          <T ar="و" />{" "}
+          <Link href="/privacy" className="font-bold text-rosedeep underline"><T ar="سياسة الخصوصية" /></Link>
+          <T ar="، وإن الصالون ياخد رقمي عشان يرد عليّ." /> </p>
 
         <div className="relative min-h-[56px] flex-1 overflow-hidden rounded-3xl max-h-[34vh]">
           <img src="/photos/salon_int.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
