@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -86,6 +90,21 @@ jobs:
             grep -E '^\s*(✓|✘|×|[0-9]+ (passed|failed))|Error:|expect\(' e2e.log | head -200
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # the run log needs a signed-in account to open; a comment on the pull request
+      # does not, so whoever is fixing the tests reads the failures where the work is
+      - name: say what failed on the pull request
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo 'The end-to-end suite failed. The failing tests and the first line of each cause:'
+            echo ''
+            echo '```'
+            grep -E '^\s*(✘|×|[0-9]+ failed)|Error:|expect\(' e2e.log | head -80
+            echo '```'
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
