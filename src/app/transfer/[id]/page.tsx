@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { currentUser } from "@/lib/session";
+import { ReceiptMark } from "@/components/receipt-mark";
 import { formatEGP } from "@/lib/money";
 import { longDate, clock } from "@/lib/format";
 import { periodLabel } from "@/lib/money-ledger";
@@ -39,11 +40,7 @@ export default async function TransferReceipt({ params }: { params: Promise<{ id
       </div>
 
       <div className="mt-3 rounded-[18px] border border-[#EDE7FE] bg-white px-4 py-5 text-center shadow-[0_10px_26px_-14px_rgba(58,24,32,.35)]">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#12864A] text-white shadow-[0_10px_18px_-8px_rgba(18,134,74,.55)]">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4.5 12.5l5 5 10-11" />
-          </svg>
-        </span>
+        <ReceiptMark state="done" />
         <div className="mt-2 text-[18px] font-extrabold">{transfer.salon.name}</div>
         <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">تحويل مسجّل · Recorded transfer</div>
         <div className="mt-3 flex items-baseline justify-center gap-1.5 text-[#6D3FD6]">

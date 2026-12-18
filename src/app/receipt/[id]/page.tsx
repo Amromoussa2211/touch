@@ -6,6 +6,7 @@ import { formatEGP } from "@/lib/money";
 import { bookingRef } from "@/lib/receipt";
 import { getLocale } from "@/lib/locale";
 import { clock, longDate } from "@/lib/format";
+import { ReceiptMark, type ReceiptState } from "@/components/receipt-mark";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,22 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
   const staffName = booking.staff ? (en && booking.staff.nameEn ? booking.staff.nameEn : booking.staff.name) : null;
   const paid = booking.payment;
   const method = paid?.method === "CARD" ? "CARD" : "CASH";
+  // a cancelled booking is not a thank-you: the header carries the booking's real state
+  const BOOKING_LABEL: Record<string, { ar: string; en: string }> = {
+    PENDING: { ar: "الحجز مستني تأكيد الصالون", en: "Waiting for the salon to confirm" },
+    CONFIRMED: { ar: "الحجز مؤكد", en: "Booking confirmed" },
+    COMPLETED: { ar: "الحجز خلص", en: "Booking completed" },
+    CANCELLED: { ar: "الحجز اتلغى", en: "Booking cancelled" },
+    DECLINED: { ar: "الصالون رفض الحجز", en: "The salon declined the booking" },
+    NO_SHOW: { ar: "الحجز متحضرش", en: "Booking missed" },
+  };
+  const bookingLabel = BOOKING_LABEL[booking.status] ?? { ar: booking.status, en: booking.status };
+  const mark: ReceiptState =
+    booking.status === "CONFIRMED" || booking.status === "COMPLETED"
+      ? "done"
+      : booking.status === "CANCELLED" || booking.status === "DECLINED" || booking.status === "NO_SHOW"
+        ? "cancelled"
+        : "waiting";
   const ref = bookingRef(booking.id);
 
   return (
@@ -58,13 +75,9 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
       </div>
 
       <div className="mt-3 rounded-[18px] border border-[#EDE7FE] bg-white px-4 py-5 text-center shadow-[0_10px_26px_-14px_rgba(58,24,32,.35)]">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#12864A] text-white shadow-[0_10px_18px_-8px_rgba(18,134,74,.55)]">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4.5 12.5l5 5 10-11" />
-          </svg>
-        </span>
-        <div className="mt-2 text-[18px] font-extrabold">شكرًا لاستخدامك</div>
-        <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">Thank you for choosing Touch</div>
+        <ReceiptMark state={mark} />
+        <div className="mt-2 text-[18px] font-extrabold">{bookingLabel.ar}</div>
+        <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">{bookingLabel.en}</div>
         {paid ? (
           <>
             <div className="mt-3 flex items-baseline justify-center gap-1.5 text-[#6D3FD6]">

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { formatEGP } from "@/lib/money";
 import { longDate, clock } from "@/lib/format";
+import { ReceiptMark, type ReceiptState } from "@/components/receipt-mark";
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,14 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
 
   const paid = !!order.paidAt;
   const collected = order.sellers.length > 0 && order.sellers.every((s) => !!s.codCollectedAt);
+  // the header answers the question the customer is asking: did this finish, or not?
+  const statusLabel = ORDER_STATUS_LABEL[order.status] ?? { ar: order.status, en: order.status };
+  const mark: ReceiptState =
+    order.status === "DELIVERED" || order.status === "CONFIRMED" || order.status === "READY" || order.status === "SHIPPED"
+      ? "done"
+      : order.status === "CANCELLED" || order.status === "EXPIRED"
+        ? "cancelled"
+        : "waiting";
   const sellers = order.sellers.map((s) => s.salon.name).join(" · ") || "Touch";
   const itemsLine = order.items.map((i) => `${i.name} ×${i.qty}`).join(" · ");
 
@@ -52,13 +61,9 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="mt-3 rounded-[18px] border border-[#EDE7FE] bg-white px-4 py-5 text-center shadow-[0_10px_26px_-14px_rgba(58,24,32,.35)]">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#12864A] text-white shadow-[0_10px_18px_-8px_rgba(18,134,74,.55)]">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4.5 12.5l5 5 10-11" />
-          </svg>
-        </span>
-        <div className="mt-2 text-[18px] font-extrabold">{order.number}</div>
-        <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">Order · طلب من متجر لمسة</div>
+        <ReceiptMark state={mark} />
+        <div className="mt-2 text-[18px] font-extrabold">{statusLabel.ar}</div>
+        <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">{statusLabel.en} · {order.number}</div>
         <div className="mt-3 flex items-baseline justify-center gap-1.5 text-[#6D3FD6]">
           <b className="num text-[34px] font-extrabold leading-none">{formatEGP(order.total).replace(/\s*ج\.م/, "")}</b>
           <span className="text-[13px] font-extrabold">ج.م <i className="not-italic text-[10px] font-semibold text-[#5E4B52]">EGP</i></span>
