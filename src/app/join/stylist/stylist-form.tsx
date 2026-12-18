@@ -221,20 +221,12 @@ export function StylistForm({
   const missing = showMissing ? collectMissing() : [];
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    // a submit that passes the checks is on its way to the server: the draft has done its job
-    const clearDraft = () => {
-      try {
-        window.localStorage.removeItem(draftKeyFor(draftScope));
-      } catch {
-        /* storage blocked: nothing to clear */
-      }
-    };
+    // the draft is not cleared here: passing these checks does not mean the server took it, and
+    // the draft is exactly what a refused submit needs. It is cleared on the status page instead.
     if (collectMissing().length) {
       e.preventDefault();
       setShowMissing(true);
-      return;
     }
-    clearDraft();
   }
 
   return (

@@ -203,12 +203,8 @@ export function SalonForm({
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
       return;
     }
-    // a submit that passes the checks is on its way to the server: the draft has done its job
-    try {
-      window.localStorage.removeItem(draftKeyFor(draftScope));
-    } catch {
-      /* storage blocked: nothing to clear */
-    }
+    // not cleared here: a refused submit needs the draft. The status page clears it once the
+    // application is actually saved.
   }
 
   return (

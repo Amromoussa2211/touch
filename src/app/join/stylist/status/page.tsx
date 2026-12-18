@@ -7,6 +7,7 @@ import { CONFIG, SERVICE_PLACE_LABEL } from "@/lib/config";
 import { BtnLink, Pill, Rate } from "@/components/ui";
 import { IconBack, IconCheck } from "@/components/icons";
 import { T } from "@/components/t";
+import { ClearDraft } from "./clear-draft";
 
 export default async function StylistStatusPage({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   const user = await currentUser();
@@ -31,6 +32,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
         </h1>
       </div>
 
+      {sp.sent ? <ClearDraft scope={user.id} /> : null}
       {sp.sent ? (
         <div className="mx-[22px] mt-3 flex items-center gap-2 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok">
           <IconCheck size={13} />
