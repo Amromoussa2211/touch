@@ -62,7 +62,7 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
         <div>
         <label className="text-[13px] font-bold text-soft"><T ar="صورتك (اختياري)" /></label>
         <div className="mt-2 rounded-2xl bg-card p-3 shadow-soft">
-          <AvatarPicker />
+          <AvatarPicker hint={picked === "customer" ? undefined : "اختياري — بتظهر للعميلات على صفحتك"} />
         </div>
         <p className="mt-3 text-[13px] leading-relaxed font-semibold text-muted"> <T ar="المنطقة بتحدد نتايج البحث والمسافات — تقدري تغيريها في أي وقت من حسابك." /> </p>
         </div>
