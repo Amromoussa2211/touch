@@ -10,7 +10,7 @@ test("a product reaches the checkout payment step without paying", async ({ page
   await product.click();
   await page.waitForURL(/\/shop\//);
 
-  const add = page.getByRole("button", { name: /السلة/ }).first();
+  const add = page.getByRole("button", { name: "ضيفي للسلة" }).first();
   await expect(add).toBeVisible({ timeout: 15_000 });
   await add.click();
   await expect(page.locator('a[href="/cart"]').first()).toBeVisible({ timeout: 15_000 });
