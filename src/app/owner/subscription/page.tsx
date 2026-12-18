@@ -37,7 +37,7 @@ export default async function SubscriptionPage() {
           <div className="text-[13px] font-bold opacity-80"><T ar="اشتراكك الشهري" /></div>
           <div className="mt-1 font-kufi text-[24px] font-bold leading-none"><T ar="من غير اشتراك" /></div>
           <div className="mt-1.5 text-[13px] font-semibold opacity-85">
-            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة ١٪ بس على كل حجز" />
+            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة 1% بس على كل حجز" />
           </div>
         </div>
 
@@ -49,6 +49,37 @@ export default async function SubscriptionPage() {
           <p className="mt-1.5 text-[13px] leading-relaxed font-semibold text-muted">
             <T ar="العمولة بند لوحدها في حساب المنصة، ومش بتتخصم من سعر الخدمة اللي العميلة بتدفعه لك في الآخر." />
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  // no row is a real state, not a Growth package with a made-up price and a masked card:
+  // this screen used to invent both, and the dashboard read the missing row correctly
+  if (!sub) {
+    return (
+      <div className="pb-6">
+        <div className="px-[22px] pt-5">
+          <h1 className="font-kufi text-[19px] font-bold"><T ar="الاشتراك" /></h1>
+          <div className="mt-1 text-[13px] font-semibold text-muted">{salon.name} · {salon.district}</div>
+        </div>
+
+        <SignOut name={user.name} phone={user.phone} />
+
+        <div className="mx-[22px] mt-3 rounded-[24px] bg-card p-4 shadow-card">
+          <div className="text-[13px] font-bold text-soft"><T ar="اشتراكك الشهري" /></div>
+          <div className="mt-1 font-kufi text-[20px] font-bold"><T ar="مفيش اشتراك مسجل" /></div>
+          <p className="mt-1.5 text-[13px] leading-relaxed font-semibold text-muted">
+            <T ar="الصفحة دي مش مربوطة بباقة على المنصة، فمفيش مبلغ بيتخصم ولا فاتورة جاية. كلمي الدعم لو ده مش متوقع." />
+          </p>
+        </div>
+
+        <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="flex items-center justify-between">
+            <span className="text-[13px] font-bold"><T ar="عمولات الشهر (1%)" /></span>
+            <span className="num text-[13px] font-extrabold text-rosedeep"><Price p={monthCommission} /></span>
+          </div>
+          <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="بتتسجل بند لوحدها لكل حجز في دفتر الحسابات — مش بتتجمع على سعر الخدمة ومش بتتخصم من العميلة" /> </div>
         </div>
       </div>
     );
@@ -67,39 +98,41 @@ export default async function SubscriptionPage() {
         <div className="flex items-start justify-between">
           <div>
             <div className="text-[13px] font-bold opacity-80"><T ar="اشتراك شهري للصالون على المنصة" /></div>
-            <div className="mt-1 font-kufi text-[16px] font-bold"><T ar={sub?.plan ?? "باقة النمو"} /></div>
+            <div className="mt-1 font-kufi text-[16px] font-bold"><T ar={sub.plan} /></div>
           </div>
           <span className="rounded-lg bg-white/20 px-2 py-1 text-[13px] font-extrabold">
             {state === "TRIAL" ? <T ar="تجربة" /> : state === "ACTIVE" ? <T ar="نشطة" /> : state === "LATE" ? <T ar="متأخرة" /> : state === "NONE" ? <T ar="من غير اشتراك" /> : <T ar="متوقفة" />}
           </span>
         </div>
         <div className="mt-3 flex items-end gap-1.5">
-          <span className="num font-kufi text-[30px] font-bold leading-none">{egpNumber(sub?.price ?? 49900)}</span>
+          <span className="num font-kufi text-[30px] font-bold leading-none">{egpNumber(sub.price)}</span>
           <span className="text-[13px] font-bold opacity-85"><T ar="ج.م / شهرياً" /></span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 rounded-2xl bg-white/15 p-2.5">
           <div>
             <div className="text-[13px] font-semibold opacity-80"><T ar="التجديد الجاي" /></div>
-            <div className="num mt-0.5 text-[13px] font-bold">{sub ? shortDateIn(sub.renewsAt, locale) : "—"}</div>
+            <div className="num mt-0.5 text-[13px] font-bold">{shortDateIn(sub.renewsAt, locale)}</div>
           </div>
           <div>
             <div className="text-[13px] font-semibold opacity-80">{state === "TRIAL" ? <T ar="باقي من التجربة" /> : <T ar="باقي" />}</div>
             <div className="num mt-0.5 text-[13px] font-bold">{remaining} <T ar="يوم" /></div>
           </div>
         </div>
-        <div className="mt-2 flex items-center gap-1.5 text-[13px] font-semibold opacity-90">
-          <IconCheck size={11} /> <T ar="ظهورك في أول 3 نتايج بالمعادي" /> </div>
+        {state === "LATE" ? (
+          <div className="mt-2 rounded-xl bg-white/20 px-2.5 py-1.5 text-[13px] font-bold">
+            <T ar="الاشتراك انتهى — بطاقتك بتختفي من نتايج البحث لحد ما يتجدد. جددي من هنا أو كلمي الدعم." />
+          </div>
+        ) : null}
       </div>
 
       <div className="mx-[22px] mt-3 flex items-center justify-between rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blush text-rosedeep"><IconCard size={15} /></span>
           <div>
-            <div className="text-[13px] font-bold">{sub?.method ?? "فودافون كاش"} · <span dir="ltr" className="num">0101 ••• 4471</span></div>
-            <div className="text-[13px] font-semibold text-muted"><T ar="بتتخصم أوتوماتيك أول كل شهر" /></div>
+            <div className="text-[13px] font-bold">{sub.method ?? <T ar="طريقة الدفع مش مسجلة" />}</div>
+            <div className="text-[13px] font-semibold text-muted"><T ar="طريقة تجديد الاشتراك" /></div>
           </div>
         </div>
-        <span className="text-[13px] font-bold text-rosedeep"><T ar="تغيير" /></span>
       </div>
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">

@@ -5,7 +5,7 @@ import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
-import { notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
+import { cancelBookingReminders, notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
 import { clockToMin, rulesFor, WEEKDAY_AR } from "./hours";
 import { utcFromZoned } from "./format";
 import { asLocalPhone, validateSalon } from "./admin-validate";
@@ -72,6 +72,7 @@ export async function declineBooking(formData: FormData) {
   // an apology answers a request that is still waiting, nothing else
   if (booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   await db.booking.update({ where: { id }, data: { status: "DECLINED" } });
+  await cancelBookingReminders(id);
 
   await notify(booking.customerId, "BOOKING_DECLINED", {
     salon: salon.name,
@@ -112,6 +113,8 @@ export async function markNoShow(formData: FormData) {
   if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   if (booking.startsAt.getTime() > Date.now()) redirect("/owner?error=early");
   await db.booking.update({ where: { id }, data: { status: "NO_SHOW" } });
+  // the visit did not happen, so its reminders are not owed
+  await cancelBookingReminders(id);
   revalidatePath("/owner");
   revalidatePath("/bookings");
   redirect("/owner?done=noshow");
@@ -579,6 +582,7 @@ export async function cancelBookingBySalon(formData: FormData) {
       cancelledLate: late,
     },
   });
+  await cancelBookingReminders(id);
 
   await notify(booking.customerId, "BOOKING_CANCELLED_BY_SALON", {
     salon: salon.name,

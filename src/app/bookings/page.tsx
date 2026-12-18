@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
-import { customerBookings, customerPendingCount, customerLoyalty } from "@/lib/queries";
+import { customerBookings, customerBookingCounts, customerPendingCount, customerLoyalty } from "@/lib/queries";
 import { CustomerNav, Shell } from "@/components/nav";
 import { Empty, Pill, Rate } from "@/components/ui";
 import { CancelBooking } from "@/components/cancel-booking";
@@ -38,6 +38,8 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
   const user = await currentUser();
   if (!user) redirect("/welcome");
   const [all, pending, loyalty] = await Promise.all([customerBookings(user.id), customerPendingCount(user.id), customerLoyalty(user.id)]);
+  // the list is capped at 40, so its length is not a total: the header counts the table
+  const counts = await customerBookingCounts(user.id);
   const now = new Date();
   // a declined booking is not still coming: it belongs with the past visits, not the upcoming ones
   const upcoming = all.filter((b) => b.startsAt >= now && b.status !== "COMPLETED" && b.status !== "CANCELLED" && b.status !== "DECLINED");
@@ -51,7 +53,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
           <h1 className="font-kufi text-[19px] font-bold"><T ar="حجوزاتي" /></h1>
         </div>
         <div className="mt-1 text-[13px] font-semibold text-muted">
-          <span className="num">{upcoming.length}</span> <T ar="جاي ·" /> <span className="num">{past.length}</span> <T ar="فاتوا ·" /> {" "}
+          <span className="num">{counts.upcoming}</span> <T ar="جاي ·" /> <span className="num">{counts.past}</span> <T ar="فاتوا ·" /> {" "}
           {loyalty ? (
             <>
               <span className="num">{loyalty.stamps}</span> <T ar="ختم في" /> {locale === "en" && loyalty.salon.nameEn ? loyalty.salon.nameEn : loyalty.salon.name}
@@ -85,17 +87,18 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                   <div className="text-[13px] leading-tight font-bold">{locale === "en" && b.salon.nameEn ? b.salon.nameEn : b.salon.name}</div>
                   <div className="truncate text-[13px] font-semibold text-muted">
                     {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name} · <span className="num">{b.durationMin}</span> <T ar="دقيقة" /> </div>
+                  {/* the status sits on its own line, so it cannot crowd the time and the price */}
+                  <div className="mt-1">
+                    {b.startsAt < now && (b.status === "PENDING" || b.status === "CONFIRMED") ? (
+                      <Pill tone="red"><T ar="فات ميعاده" /></Pill>
+                    ) : (
+                      <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
+                    )}
+                  </div>
                 </div>
               </div>
-              <span className="shrink-0">
-                {b.startsAt < now && (b.status === "PENDING" || b.status === "CONFIRMED") ? (
-                  <Pill tone="red"><T ar="فات ميعاده" /></Pill>
-                ) : (
-                  <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
-                )}
-              </span>
             </div>
-            <div className="mt-2 flex items-center justify-between rounded-xl bg-blush px-2.5 py-1.5">
+            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-blush px-2.5 py-1.5">
               <span className="num text-[13px] font-extrabold text-rosedeep"><Clock at={b.startsAt} tz={b.salon.timezone} /></span>
               <span className="num text-[13px] font-extrabold"><Price p={b.price} currency={(b.salon.currency ?? "EGP") as any} /></span>
             </div>
@@ -105,8 +108,10 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                   b,
                   `${t("مساء الخير، بخصوص حجز")} ${b.service.name} ${t("يوم")} ${longDateIn(b.startsAt, locale, b.salon.timezone)}`,
                 );
-                // the tap reaches the salon on this row, and a row without a number says so
-                return wa ? (
+                // the request is only still a request while the slot is ahead: a booking that
+                // already passed does not shout a green "send it" button over its own status
+                const live = b.startsAt >= now && (b.status === "PENDING" || b.status === "CONFIRMED");
+                return live && wa ? (
                   <a
                     href={wa}
                     target="_blank"
@@ -115,10 +120,14 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                   >
                     <IconWhatsApp size={13} /> <T ar="ابعتي الطلب على واتساب Touch" />
                   </a>
-                ) : (
+                ) : live ? (
                   <span className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-sheets px-2 text-center text-[13px] font-bold text-muted">
                     <T ar="الصالون مش حاطط رقم واتساب" />
                   </span>
+                ) : (
+                  <Link href={`/salon/${b.salon.slug}`} className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[13px] font-bold text-soft">
+                    <T ar={b.salon.type === "INDIVIDUAL" ? "بطاقة الكوافيرة" : "بطاقة الصالون"} />
+                  </Link>
                 );
               })()}
               {(b.status === "PENDING" || b.status === "CONFIRMED") && b.startsAt.getTime() - now.getTime() >= CANCEL_WINDOW_MS ? (
@@ -152,7 +161,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
               <div className="truncate text-[13px] font-semibold text-muted">
                 {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name}
               </div>
-              <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /></div>
+              <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · {b.staff.name}</> : null}</div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="num text-[13px] font-extrabold"><Price p={b.price} currency={(b.salon.currency ?? "EGP") as any} /></span>

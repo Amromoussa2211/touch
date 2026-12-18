@@ -100,7 +100,7 @@ export default async function OwnerHome({
             <T ar="المواعيد" />
           </Link>
           <Link href="/owner/subscription" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
-            {salon.isSuspended ? <T ar="موقوف" /> : salon.type === "INDIVIDUAL" ? <T ar="من غير اشتراك" /> : <T ar={salon.subscription?.plan ?? "باقة النمو"} />}
+            {salon.isSuspended ? <T ar="موقوف" /> : subStateNow === "NONE" ? <T ar="من غير اشتراك" /> : subStateNow === "TRIAL" ? <T ar="تجربة" /> : subStateNow === "LATE" ? <T ar="الاشتراك متأخر" /> : <T ar={salon.subscription?.plan ?? "نشط"} />}
           </Link>
         </div>
 
@@ -453,7 +453,7 @@ export default async function OwnerHome({
             <T ar="مفيش رسوم شهرية عليك — العميلة بتدفعلك سعر الخدمة كامل في الآخر." />
           </div>
           <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
-            <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة Touch ١٪ على الدفع بالكارت بس، وبتتسجل كبند لوحدها في دفتر المنصة" />
+            <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة Touch 1% على الدفع بالكارت بس، وبتتسجل كبند لوحدها في دفتر المنصة" />
           </div>
         </div>
       ) : (
@@ -467,6 +467,10 @@ export default async function OwnerHome({
         <div className="num mt-1.5 text-[13px] font-semibold text-muted">
           {subStateNow === "NONE" ? (
             <T ar="مفيش اشتراك مسجل على الصالون — كلمي الدعم لو ده مش متوقع" />
+          ) : subStateNow === "LATE" ? (
+            <>
+              <T ar="اشتراكك انتهى · التجديد كان" /> {salon.subscription ? <ShortDate at={salon.subscription.renewsAt} /> : "—"} <T ar="— جددي من صفحة الاشتراك" />
+            </>
           ) : subStateNow === "TRIAL" ? (
             <>
               <T ar="تجربة مجانية · فاضل" /> {renewDays} <T ar="يوم" /> <T ar="· بعدها" />{" "}
@@ -479,7 +483,7 @@ export default async function OwnerHome({
           )}
         </div>
         <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
-          <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة الشهر ١٪ على الدفع بالكارت بس — بند لوحده، مش على سعر الخدمة" /> </div>
+          <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة الشهر 1% على الدفع بالكارت بس — بند لوحده، مش على سعر الخدمة" /> </div>
       </div>
       )}
     </>

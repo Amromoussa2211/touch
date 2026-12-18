@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { monthlyRevenue, platformStats } from "@/lib/queries";
-import { formatEGP } from "@/lib/money";
+import { formatEGP, egpNumber } from "@/lib/money";
 import { monthNameIn } from "@/lib/format";
 import { IconChevron, IconStore } from "@/components/icons";
 import { T } from "@/components/t";
@@ -72,12 +72,15 @@ export default async function AdminHome() {
         <div className="rounded-2xl bg-white/[.07] p-3">
           <div className="text-[13px] font-bold text-white/50"><T ar="اشتراكات الصالونات" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.mrr} /></div>
-          <div className="num mt-1 text-[13px] font-bold text-white/40">{stats.subs.length} <T ar="صالون × 499 ج.م" /></div>
+          <div className="num mt-1 text-[13px] font-bold text-white/40">
+            {stats.billedSalons} <T ar="صالون مشترك ×" /> {egpNumber(stats.planPrice)} <T ar="ج.م" />
+            {stats.trialSalons ? <> <T ar="·" /> {stats.trialSalons} <T ar="في التجربة" /></> : null}
+          </div>
         </div>
         <div className="rounded-2xl bg-white/[.07] p-3">
           <div className="text-[13px] font-bold text-white/50"><T ar="عمولة المنصة (كارت)" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.commissionTotal} /></div>
-          <div className="mt-1 text-[13px] font-bold text-white/40"><T ar="١٪ على الكارت بس · الكاش من غير عمولة" /></div>
+          <div className="mt-1 text-[13px] font-bold text-white/40"><T ar="1% على الكارت بس · من دفتر العمولات" /></div>
         </div>
         <div className="rounded-2xl bg-white/[.07] p-3">
           <div className="text-[13px] font-bold text-white/50"><T ar="إجمالي المحصّل من العميلات" /></div>
@@ -101,14 +104,13 @@ export default async function AdminHome() {
         <div>
           <div className="text-[13px] font-bold"><T ar="كوافيرات أفراد" /></div>
           <div className="num mt-0.5 text-[13px] font-semibold text-white/45">
-            {stats.stylists.filter((s) => s.status === "APPROVED").length} <T ar="معتمدة ·" />
-            {stats.pendingStylists} <T ar="مستنية المراجعة" />
+            {stats.stylists.filter((s) => s.status === "APPROVED").length} <T ar="معتمدة ·" /> {stats.pendingStylists} <T ar="مستنية المراجعة" />
           </div>
         </div>
         <div className="flex items-center gap-2">
           <div className="text-left">
             <div className="text-[13px] font-bold text-white/40"><T ar="اشتراك شهري" /></div>
-            <div className="num text-[13px] font-extrabold text-okon"><T ar="من غير اشتراك" /></div>
+            <div className="num text-[13px] font-extrabold text-okon">0 <T ar="ج.م" /></div>
           </div>
           <IconChevron size={13} />
         </div>

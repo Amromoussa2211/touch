@@ -122,14 +122,25 @@ export function minutesSince(date: Date, now = new Date()): number {
 }
 
 /** "دلوقتي" / "من 3 دقايق" / "من ساعة" / "من 2 يوم" */
+/**
+ * Arabic counts take four forms: 1, 2, 3-10, and 11 and up. "من 22 ساعات" is not Arabic;
+ * "من 22 ساعة" is. Every count that a person reads goes through this.
+ */
+export function arCount(n: number, one: string, two: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n >= 3 && n <= 10) return few;
+  return many;
+}
+
 export function ago(date: Date, now = new Date()): string {
   const mins = minutesSince(date, now);
   if (mins < 1) return "دلوقتي";
-  if (mins < 60) return `من ${mins} ${mins === 1 ? "دقيقة" : "دقايق"}`;
+  if (mins < 60) return `من ${arCount(mins, "دقيقة", "دقيقتين", "دقايق", "دقيقة")}`;
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `من ${hours} ${hours === 1 ? "ساعة" : "ساعات"}`;
+  if (hours < 24) return `من ${arCount(hours, "ساعة", "ساعتين", "ساعات", "ساعة")}`;
   const days = Math.round(hours / 24);
-  return `من ${days} ${days === 1 ? "يوم" : "أيام"}`;
+  return `من ${arCount(days, "يوم", "يومين", "أيام", "يوم")}`;
 }
 
 /** 01000000001 -> "0100 000 0001" */

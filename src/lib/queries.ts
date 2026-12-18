@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { db } from "./db";
+import { CONFIG } from "./config";
 import { subState } from "./subscription";
 import { cairoParts, monthStartIn, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
@@ -259,6 +260,18 @@ export async function customerPendingCount(userId: string) {
   return db.booking.count({ where: { customerId: userId, status: "PENDING" } });
 }
 
+/**
+ * How many bookings she has, counted from the table rather than from the page of 40 that the
+ * list renders: a header that prints the length of a capped list is a number that lies.
+ */
+export async function customerBookingCounts(userId: string, now: Date = new Date()) {
+  const [total, upcoming] = await Promise.all([
+    db.booking.count({ where: { customerId: userId } }),
+    db.booking.count({ where: { customerId: userId, startsAt: { gte: now }, status: { in: ["PENDING", "CONFIRMED"] } } }),
+  ]);
+  return { total, upcoming, past: total - upcoming };
+}
+
 export async function customerLoyalty(userId: string) {
   return db.loyaltyCard.findFirst({ where: { customerId: userId }, include: { salon: true }, orderBy: { lastStampAt: "desc" } });
 }
@@ -514,6 +527,11 @@ export async function platformStats() {
   // a trial salon has not been billed yet, so it is not revenue: the list and the money
   // read the same state or they disagree the moment a new salon is created
   const mrr = salonSubs.filter((s) => subState(s) !== "TRIAL").reduce((a, s) => a + s.price, 0);
+  // the card's amount and its subtitle must come from the same rows: a billed salon count
+  // next to an amount that skips the trials is the arithmetic that did not add up
+  const billed = salonSubs.filter((s) => subState(s) !== "TRIAL");
+  const trialSalons = salonSubs.length - billed.length;
+  const planPrice = billed[0]?.price ?? CONFIG.salonSubscriptionPrice;
   const individualMrr = individualSubs.reduce((a, s) => a + s.price, 0);
   const commissionTotal = commissions._sum.amount ?? 0;
   const stylists = salons.filter((s) => s.type === "INDIVIDUAL");
@@ -532,6 +550,10 @@ export async function platformStats() {
 
   return {
     mrr,
+    /** how many salon subscriptions were actually billed, and at what price */
+    billedSalons: billed.length,
+    trialSalons,
+    planPrice,
     individualMrr,
     commissionTotal,
     /** how many salons had at least one commission line this month */

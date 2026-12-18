@@ -47,6 +47,9 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
         ? "cancelled"
         : "waiting";
   const sellers = order.sellers.map((s) => s.salon.name).join(" · ") || "Touch";
+  // a cancelled order charged nothing: the amount stops being the headline and the
+  // payment line stops promising a collection that will not happen
+  const dead = mark === "cancelled";
   const itemsLine = order.items.map((i) => `${i.name} ×${i.qty}`).join(" · ");
 
   return (
@@ -64,10 +67,16 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
         <ReceiptMark state={mark} />
         <div className="mt-2 text-[18px] font-extrabold">{statusLabel.ar}</div>
         <div className="mt-0.5 text-[11px] font-semibold text-[#6B5158]">{statusLabel.en} · {order.number}</div>
-        <div className="mt-3 flex items-baseline justify-center gap-1.5 text-[#6D3FD6]">
-          <b className="num text-[34px] font-extrabold leading-none">{formatEGP(order.total).replace(/\s*ج\.م/, "")}</b>
+        <div className={`mt-3 flex items-baseline justify-center gap-1.5 ${dead ? "text-[#6B5158]" : "text-[#6D3FD6]"}`}>
+          <b className={`num font-extrabold leading-none ${dead ? "text-[20px] line-through" : "text-[34px]"}`}>{formatEGP(order.total).replace(/\s*ج\.م/, "")}</b>
           <span className="text-[13px] font-extrabold">ج.م <i className="not-italic text-[10px] font-semibold text-[#5E4B52]">EGP</i></span>
         </div>
+        {dead ? (
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F3EDEA] px-2.5 py-1 text-[11px] font-bold text-[#6B5158]">
+            <i className="inline-block h-1.5 w-1.5 rounded-full bg-[#B42318]" />
+            اتلغى — مفيش مبلغ اتخصم · Cancelled, nothing was charged
+          </div>
+        ) : (
         <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#E7F5EC] px-2.5 py-1 text-[11px] font-bold text-[#0F6B3B]">
           <i className="inline-block h-1.5 w-1.5 rounded-full bg-[#12864A]" />
           {paid
@@ -78,11 +87,12 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
                 ? "كاش عند الاستلام · Cash on delivery"
                 : "مستني تأكيد التحويل · Transfer pending"}
         </div>
+        )}
       </div>
 
       <div className="mt-3 rounded-[16px] border border-[#EDE7FE] bg-white px-3.5 py-1 shadow-[0_6px_18px_-14px_rgba(58,24,32,.3)]">
         {[
-          { k: "الصالون", ke: "Seller", v: sellers },
+          { k: "البائع", ke: "Seller", v: sellers },
           { k: "الطلب", ke: "Items", v: itemsLine },
           { k: "التاريخ", ke: "Date", v: `${longDate(order.createdAt, "Africa/Cairo")} · ${clock(order.createdAt, "Africa/Cairo")}` },
           { k: "طريقة الدفع", ke: "Payment", v: PAYMENT_METHOD_LABEL[order.paymentMethod].ar },
@@ -127,8 +137,17 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
       </div>
 
       <p className="mt-3 rounded-[14px] bg-[#EDE7FE] px-3 py-2 text-center text-[10px] font-semibold leading-relaxed text-[#6B5158]">
-        الدفع كاش بيتحصل عند التسليم، والتحويل على إنستا باي بيتأكد من المنصة.
-        <em className="mt-0.5 block text-[9px] not-italic text-[#5E4B52]" dir="ltr">Cash is collected on delivery; InstaPay transfers are confirmed by Touch.</em>
+        {dead ? (
+          <>
+            الطلب ده اتلغى — مفيش أي مبلغ اتخصم منك، ولو كنت دفعتي حاجة بترجعلك.
+            <em className="mt-0.5 block text-[9px] not-italic text-[#5E4B52]" dir="ltr">This order was cancelled. Nothing was charged, and any payment made is returned.</em>
+          </>
+        ) : (
+          <>
+            الدفع كاش بيتحصل عند التسليم، والتحويل على إنستا باي بيتأكد من المنصة.
+            <em className="mt-0.5 block text-[9px] not-italic text-[#5E4B52]" dir="ltr">Cash is collected on delivery; InstaPay transfers are confirmed by Touch.</em>
+          </>
+        )}
       </p>
 
       <div className="mt-4 text-center">

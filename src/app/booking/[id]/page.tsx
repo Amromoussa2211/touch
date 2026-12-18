@@ -13,6 +13,7 @@ import { bookingTarget, supportConfigured, supportLink } from "@/lib/whatsapp";
 import { T } from "@/components/t";
 import { Clock, LongDate, Price } from "@/components/l10n";
 import { PushPrompt } from "@/components/push-prompt";
+import { ReceiptMark, type ReceiptState } from "@/components/receipt-mark";
 import { hasPushSubscription } from "@/lib/notifications";
 
 export default async function ConfirmPage({
@@ -50,6 +51,10 @@ export default async function ConfirmPage({
   };
   const st = STATUS[booking.status] ?? STATUS.PENDING;
   const pending = booking.status === "PENDING";
+  // a cancelled, declined or missed booking is not a request on its way: it reads as closed
+  // everywhere on this screen, not as a sent message with a green button under it
+  const closed = booking.status === "CANCELLED" || booking.status === "DECLINED" || booking.status === "NO_SHOW";
+  const mark: ReceiptState = pending ? "waiting" : closed ? "cancelled" : "done";
   const stLine =
     booking.status === "CONFIRMED"
       ? "حجزك اتأكد. مستنيينك في الميعاد"
@@ -65,8 +70,16 @@ export default async function ConfirmPage({
 
   // while the request is pending nothing has gone anywhere yet, so the screen says
   // what is true: it is saved, and sending it on WhatsApp is hers to do
-  const heading = pending ? "الحجز اتحفظ" : "بعتناه على واتساب";
-  const sub = pending
+  const heading = pending
+    ? "الحجز اتحفظ"
+    : closed
+      ? booking.status === "CANCELLED"
+        ? "الحجز اتلغى"
+        : booking.status === "DECLINED"
+          ? "الصالون اعتذر"
+          : "الحجز ماجتش"
+      : "بعتناه على واتساب";
+  const sub = closed ? "" : pending
     ? booking.salon.type === "INDIVIDUAL"
       ? "ابعتي الطلب على واتساب دلوقتي · الكوافيرة بترد عادة في 10 دقايق"
       : "ابعتي الطلب على واتساب دلوقتي · الصالون بيرد عادة في 10 دقايق"
@@ -90,15 +103,11 @@ export default async function ConfirmPage({
       <TopBar title={heading} sub={sub} back="/" />
 
       <div className="mt-4 flex flex-col items-center">
+        <ReceiptMark state={mark} />
         {pending ? (
-          <>
-            <div className="flex h-[64px] w-[64px] items-center justify-center rounded-full bg-oksoft text-ok">
-              <IconWhatsApp size={30} />
-            </div>
-            <div className="mt-3 text-[13px] font-bold">
-              {booking.salon.type === "INDIVIDUAL" ? <T ar="الحجز يتأكد بعد ما ترد الكوافيرة" /> : <T ar="الحجز يتأكد بعد ما يرد الصالون" />}
-            </div>
-          </>
+          <div className="mt-3 text-[13px] font-bold">
+            {booking.salon.type === "INDIVIDUAL" ? <T ar="الحجز يتأكد بعد ما ترد الكوافيرة" /> : <T ar="الحجز يتأكد بعد ما يرد الصالون" />}
+          </div>
         ) : null}
         <div className="mt-1 text-[13px] font-semibold text-muted"><T ar={stLine} /></div>
         {sp.moved ? (
@@ -119,8 +128,8 @@ export default async function ConfirmPage({
         ) : null}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-[#CDEBD9] bg-mintsoft p-3">
-        <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-ok">
+      <div className={`mt-4 rounded-2xl border p-3 ${closed ? "border-line bg-card" : "border-[#CDEBD9] bg-mintsoft"}`}>
+        <div className={`flex items-center gap-1.5 text-[13px] font-extrabold ${closed ? "text-soft" : "text-ok"}`}>
           <IconWhatsApp size={12} /> <T ar={messageLabel} /> </div>
         <pre className="mt-2 whitespace-pre-wrap font-sans text-[13px] leading-relaxed font-semibold text-ink2">{booking.whatsappText}</pre>
       </div>
@@ -224,7 +233,7 @@ export default async function ConfirmPage({
       <div className="mt-4 space-y-2">
         {/* the request goes to the salon she picked. A row with no number is said out
             loud instead of opening a chat that reaches nobody. */}
-        {waHref ? (
+        {closed ? null : waHref ? (
           <WaButton href={waHref} label="ابعتي الطلب على واتساب Touch" />
         ) : (
           <div className="rounded-2xl bg-card p-3 shadow-soft">
