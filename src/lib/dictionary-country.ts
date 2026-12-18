@@ -10,5 +10,6 @@ export const COUNTRY_EN: Record<string, string> = {
   "رقم إماراتي · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان": "UAE number · with or without the 0, with or without the country code",
   "رقم قبرصي · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان": "Cyprus number · with or without the 0, with or without the country code",
   "الرقم مش واضح — اكتبيه بالكود الدولي زي ‎+971 50 123 4567": "That number is not clear — write it with its country code, like +971 50 123 4567",
+  "بنجدد الصفحة…": "Refreshing the page…",
   "كل المناطق": "All areas",
 };

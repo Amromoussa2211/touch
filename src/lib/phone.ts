@@ -9,13 +9,11 @@ export type PhoneRule = { dial: string; re: RegExp; hint: string; placeholder: s
 
 // Nobody is made to write a number one way. The hint says the forms we take, and the
 // server turns whatever came in into the one stored form.
-const TAKES = "اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان";
-
 export const PHONE_RULES: Record<string, PhoneRule> = {
-  EG: { dial: "20", re: /^1[0125]\d{8}$/, hint: `رقم مصري · ${TAKES}`, placeholder: "010 2345 6789" },
-  SA: { dial: "966", re: /^5\d{8}$/, hint: `رقم سعودي · ${TAKES}`, placeholder: "051 234 5678" },
-  AE: { dial: "971", re: /^5\d{8}$/, hint: `رقم إماراتي · ${TAKES}`, placeholder: "050 123 4567" },
-  CY: { dial: "357", re: /^9\d{7}$/, hint: `رقم قبرصي · ${TAKES}`, placeholder: "99 123456" },
+  EG: { dial: "20", re: /^1[0125]\d{8}$/, hint: "رقم مصري · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان", placeholder: "010 2345 6789" },
+  SA: { dial: "966", re: /^5\d{8}$/, hint: "رقم سعودي · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان", placeholder: "051 234 5678" },
+  AE: { dial: "971", re: /^5\d{8}$/, hint: "رقم إماراتي · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان", placeholder: "050 123 4567" },
+  CY: { dial: "357", re: /^9\d{7}$/, hint: "رقم قبرصي · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان", placeholder: "99 123456" },
 };
 
 function shapeOf(raw: string, code: string): string | null {
