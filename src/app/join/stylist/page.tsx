@@ -158,6 +158,7 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
       <div className="mt-3">
         {providerType === "salon" ? (
           <SalonForm
+            draftScope={user.id}
             serverError={sp.error && ERRORS[sp.error] ? ERRORS[sp.error] : undefined}
             defaults={salonDefaults}
             country={market}
@@ -168,6 +169,7 @@ export default async function JoinStylistPage({ searchParams }: { searchParams: 
           />
         ) : (
           <StylistForm
+            draftScope={user.id}
             serverError={sp.error && ERRORS[sp.error] ? ERRORS[sp.error] : undefined}
             defaults={defaults}
             allowedPlaces={allowedPlaces()}

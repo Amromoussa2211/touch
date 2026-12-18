@@ -29,7 +29,9 @@ type Draft = {
   lng: number | null;
 };
 
+// the draft belongs to one account, never to the browser (same rule as the stylist form)
 const DRAFT_KEY = "touch_salon_draft";
+const draftKeyFor = (scope: string) => `${DRAFT_KEY}:${scope}`;
 
 /** the server's own shape rule for her market, so the browser can check before sending */
 function phoneOk(raw: string, country: string): boolean {
@@ -42,6 +44,7 @@ function phoneOk(raw: string, country: string): boolean {
 }
 
 export function SalonForm({
+  draftScope,
   defaults,
   country,
   areas,
@@ -50,6 +53,8 @@ export function SalonForm({
   zoom,
   serverError,
 }: {
+  /** the signed-in account: the draft key carries it so it is never shared across accounts */
+  draftScope: string;
   defaults?: {
     name: string;
     nameEn: string;
@@ -105,7 +110,8 @@ export function SalonForm({
   // the same rule as the stylist form: a refused submit must not cost her the form
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(DRAFT_KEY);
+      window.localStorage.removeItem(DRAFT_KEY);
+      const raw = window.localStorage.getItem(draftKeyFor(draftScope));
       const d = raw ? (JSON.parse(raw) as Partial<Draft>) : null;
       if (d && (serverError || !defaults)) {
         if (typeof d.name === "string") setName(d.name);
@@ -133,11 +139,11 @@ export function SalonForm({
     if (!ready) return;
     const draft: Draft = { name, nameEn, tagline, taglineEn, district, whatsapp, phone, cover, photos, rows, address: pin.address, lat: pin.lat, lng: pin.lng };
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      window.localStorage.setItem(draftKeyFor(draftScope), JSON.stringify(draft));
     } catch {
       // storage blocked: the form still works
     }
-  }, [ready, name, nameEn, tagline, taglineEn, district, whatsapp, phone, cover, photos, rows, pin]);
+  }, [ready, draftScope, name, nameEn, tagline, taglineEn, district, whatsapp, phone, cover, photos, rows, pin]);
 
   function setRow(i: number, patch: Partial<Row>) {
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
@@ -195,6 +201,13 @@ export function SalonForm({
       e.preventDefault();
       setShowMissing(true);
       requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      return;
+    }
+    // a submit that passes the checks is on its way to the server: the draft has done its job
+    try {
+      window.localStorage.removeItem(draftKeyFor(draftScope));
+    } catch {
+      /* storage blocked: nothing to clear */
     }
   }
 

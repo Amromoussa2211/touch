@@ -35,7 +35,10 @@ type Draft = {
   lng: number | null;
 };
 
+// the draft belongs to one account, never to the browser: the key carries her id, so the next
+// person to open this form on the same phone cannot inherit her name, number or photos
 const DRAFT_KEY = "touch_stylist_draft";
+const draftKeyFor = (scope: string) => `${DRAFT_KEY}:${scope}`;
 
 /** the server's own shape rule for her market, so the browser can check before sending */
 function phoneOk(raw: string, country: string): boolean {
@@ -48,6 +51,7 @@ function phoneOk(raw: string, country: string): boolean {
 }
 
 export function StylistForm({
+  draftScope,
   defaults,
   allowedPlaces,
   country,
@@ -57,6 +61,8 @@ export function StylistForm({
   zoom,
   serverError,
 }: {
+  /** the signed-in account: the draft key carries it so it is never shared across accounts */
+  draftScope: string;
   defaults?: { name: string; district: string; whatsapp: string; bio: string; specialties: string[]; photos: string[]; avatarUrl?: string | null; servicePlace: string; services: Row[]; address?: string; lat?: number; lng?: number };
   allowedPlaces: string[];
   /** her market: the phone shape, the areas, the currency and where the map opens */
@@ -98,7 +104,10 @@ export function StylistForm({
   // nothing in it. Everything she types is kept here, and read back on the way in.
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(DRAFT_KEY);
+      // an unscoped draft from before this change is dropped, not migrated: it cannot be
+      // proven to belong to whoever is signing in now
+      window.localStorage.removeItem(DRAFT_KEY);
+      const raw = window.localStorage.getItem(draftKeyFor(draftScope));
       const d = raw ? (JSON.parse(raw) as Partial<Draft>) : null;
       // her saved application wins when there is one, unless the server just refused this
       // attempt, in which case what she typed is the truth
@@ -127,11 +136,11 @@ export function StylistForm({
     if (!ready) return;
     const draft: Draft = { name, whatsapp, bio, district, specialties, photos, avatar, place, rows, address: pin.address, lat: pin.lat, lng: pin.lng };
     try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      window.localStorage.setItem(draftKeyFor(draftScope), JSON.stringify(draft));
     } catch {
       // storage full or blocked: the form still works, it just will not survive a reload
     }
-  }, [ready, name, whatsapp, bio, district, specialties, photos, avatar, place, rows, pin]);
+  }, [ready, draftScope, name, whatsapp, bio, district, specialties, photos, avatar, place, rows, pin]);
 
   const places = PLACES.filter((p) => allowedPlaces.includes(p.key));
 
@@ -212,10 +221,20 @@ export function StylistForm({
   const missing = showMissing ? collectMissing() : [];
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    // a submit that passes the checks is on its way to the server: the draft has done its job
+    const clearDraft = () => {
+      try {
+        window.localStorage.removeItem(draftKeyFor(draftScope));
+      } catch {
+        /* storage blocked: nothing to clear */
+      }
+    };
     if (collectMissing().length) {
       e.preventDefault();
       setShowMissing(true);
+      return;
     }
+    clearDraft();
   }
 
   return (
