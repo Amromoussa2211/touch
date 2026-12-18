@@ -78,7 +78,6 @@ export const DISTRICTS: Record<string, string[]> = {
     "Egkomi", "Trypiotis", "Mesa Geitonia",
     "Dasoupolis", "Lycavitos", "Anavargos",
     "Zakaki", "Latsia", "Kato Polemidia",
-    "من 30 €",
   ],
 };
 
