@@ -2,8 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser, homeFor } from "@/lib/session";
 import { customerPendingCount } from "@/lib/queries";
-import { hasPushSubscription, listNotifications, markAllNotificationsRead, unreadCount } from "@/lib/notifications";
-import { markAllRead } from "@/lib/notification-actions";
+import { hasPushSubscription, listNotifications, unreadCount } from "@/lib/notifications";
+import { markAllRead, clearRead } from "@/lib/notification-actions";
 import { db } from "@/lib/db";
 import { AdminNav, CustomerNav, OwnerNav } from "@/components/nav";
 import { NotificationList, type NotificationItem } from "@/components/notification-list";
@@ -40,9 +40,9 @@ export default async function NotificationsPage() {
     sortAt: r.sortAt.toISOString(),
   }));
 
-  // looking at the list is what clears the badge: everything on this screen has now been seen.
-  // Approvals and other events still write their own rows — this only marks what she has opened.
-  await markAllNotificationsRead(user.id).catch(() => 0);
+  // looking at the list no longer clears the badge by itself: it used to mark everything read
+  // on load, so the unread state could never be seen and the button had nothing to do
+  const readCount = items.filter((i) => i.readAt).length;
 
   // the bottom nav is the same one the rest of the app shows, with its own badge
   const nav =
@@ -82,6 +82,13 @@ export default async function NotificationsPage() {
           <form action={markAllRead}>
             <button className={`shrink-0 text-[13px] font-bold ${dark ? "text-white/70" : "text-rosedeep"}`}>
               <T ar="علّمي الكل كمقروء" />
+            </button>
+          </form>
+        ) : null}
+        {readCount > 0 ? (
+          <form action={clearRead}>
+            <button className={`shrink-0 text-[13px] font-bold ${dark ? "text-white/45" : "text-muted"}`}>
+              <T ar="امسحي المقروء" />
             </button>
           </form>
         ) : null}

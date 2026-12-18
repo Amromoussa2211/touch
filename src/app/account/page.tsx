@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
-import { customerBookings, customerLoyalty, customerPendingCount } from "@/lib/queries";
+import { customerBookings, customerBookingCounts, customerLoyalty, customerPendingCount } from "@/lib/queries";
 import { CustomerNav, Shell } from "@/components/nav";
 import { Pill } from "@/components/ui";
 import { logout } from "@/lib/auth-actions";
@@ -38,10 +38,14 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     customerLoyalty(user.id),
     customerPendingCount(user.id),
   ]);
+  // the rows below are a page of 40; the numbers on this screen come from the table
+  const counts = await customerBookingCounts(user.id);
   const done = bookings.filter((b) => b.status === "COMPLETED");
+  const doneCount = await db.booking.count({ where: { customerId: user.id, status: "COMPLETED" } });
+  const salonsCount = (await db.booking.groupBy({ by: ["salonId"], where: { customerId: user.id } })).length;
   // only a visit that is still going to happen: a paid or missed one is not "next"
   const upcoming = bookings.find((b) => b.startsAt > new Date() && (b.status === "PENDING" || b.status === "CONFIRMED"));
-  const salons = new Set(bookings.map((b) => b.salonId)).size;
+  const salons = salonsCount;
   // the provider side of this number, when it is a stylist number: her application state
   const mySalon = user.role === "SALON_OWNER" ? await db.salon.findUnique({ where: { ownerId: user.id }, select: { status: true, type: true } }) : null;
   const stylistState = mySalon?.status ?? "NONE";
@@ -81,7 +85,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
 
         <div className="mt-3 grid grid-cols-3 gap-2 rounded-2xl bg-blush p-2.5 text-center">
           {[
-            { v: done.length, l: "حجز كامل", en: "completed" },
+            { v: doneCount, l: "زيارة كاملة", en: "completed" },
             { v: stamps, l: "ختم متجمع", en: stamps === 1 ? "stamp" : "stamps" },
             { v: salons, l: "صالون", en: salons === 1 ? "salon" : "salons" },
           ].map((s) => (
@@ -166,7 +170,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         {[
           { t: "بياناتي", s: <><span>{user.name}</span> · <span dir="ltr" className="num">{prettyPhone(user.phone)}</span></>, href: "/account?edit=1" },
           { t: "صالونات زرتها", s: <><span className="num">{salons}</span> {locale === "en" ? (salons === 1 ? "salon" : "salons") : <T ar="صالون" />}</>, href: "/bookings" },
-          { t: "حجوزاتي", s: <><span className="num">{bookings.length}</span> {locale === "en" ? (bookings.length === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
+          { t: "كل حجوزاتي", s: <><span className="num">{counts.total}</span> {locale === "en" ? (counts.total === 1 ? "booking" : "bookings") : <T ar="حجز" />}</>, href: "/bookings" },
           { t: "المفضلة", s: <><span className="num">{favCount}</span> {locale === "en" ? (favCount === 1 ? "saved item" : "saved items") : <T ar="عنصر محفوظ" />}</>, href: "/favorites" },
           { t: "تقييماتي", s: <T ar="اللي كتبتيه بعد زياراتك" />, href: "/reviews" },
           { t: "المساعدة والدعم", s: <T ar="واتساب" />, href: supportHref },

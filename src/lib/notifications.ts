@@ -141,20 +141,20 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
 
     case "BOOKING_REMINDER_24":
       return {
-        title: "ميعادك بكرة",
-        titleEn: "Your appointment is tomorrow",
-        body: `فاضل يوم على ميعادك في ${salon}: ${service} · ${wa}.`,
-        bodyEn: `One day to go: ${service} at ${salon} · ${we}.`,
+        title: "فاضل يوم على ميعادك",
+        titleEn: "Your appointment is coming up",
+        body: `ميعادك في ${salon}: ${service} · ${wa}.`,
+        bodyEn: `${service} at ${salon} · ${we}.`,
         href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
         icon: "clock",
       };
 
     case "BOOKING_REMINDER_1":
       return {
-        title: "ميعادك بعد ساعة",
-        titleEn: "Your appointment is in an hour",
-        body: `${salon} مستنياك الساعة ${ta} لـ${service}.`,
-        bodyEn: `${salon} expects you at ${te} for ${service}.`,
+        title: "ميعادك قرب",
+        titleEn: "Your appointment is coming up",
+        body: `${salon} مستنياك ${wa} لـ${service}.`,
+        bodyEn: `${salon} expects you ${we} for ${service}.`,
         href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
         icon: "clock",
       };
@@ -675,6 +675,34 @@ export type NotificationRow = {
   createdAt: Date;
   sortAt: Date;
 };
+
+/**
+ * A booking that was cancelled, declined, missed or moved must not remind anyone of the old
+ * time. Only rows that were never sent are removed; a delivered reminder stays as history.
+ */
+export async function cancelBookingReminders(bookingId: string): Promise<number> {
+  try {
+    const res = await db.notification.deleteMany({
+      where: {
+        pushedAt: null,
+        OR: [
+          { dedupeKey: { startsWith: `BOOKING_REMINDER_24:${bookingId}` } },
+          { dedupeKey: { startsWith: `BOOKING_REMINDER_1:${bookingId}` } },
+        ],
+      },
+    });
+    return res.count;
+  } catch (e) {
+    console.error("[cancelBookingReminders]", e instanceof Error ? e.message : e);
+    return 0;
+  }
+}
+
+/** clearing the read rows, so the list does not only grow */
+export async function clearReadNotifications(userId: string): Promise<number> {
+  const res = await db.notification.deleteMany({ where: { userId, readAt: { not: null } } });
+  return res.count;
+}
 
 /** the list a person sees, newest first, reminders included only once they are due */
 export async function listNotifications(userId: string, take = 60): Promise<NotificationRow[]> {

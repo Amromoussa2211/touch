@@ -6,7 +6,7 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { bookingMessage } from "./whatsapp";
 import { revalidatePath as revalidate } from "./revalidate";
-import { notifySalonOwner } from "./notifications";
+import { cancelBookingReminders, notifySalonOwner, scheduleBookingReminders } from "./notifications";
 import { ipKey, take } from "./rate-limit";
 import { rulesFor, timeOffFor, weekFor } from "./hours";
 import { busyAround, checkSlot, type SlotCheck } from "./slots";
@@ -186,6 +186,8 @@ export async function cancelBooking(formData: FormData) {
     redirect("/bookings?error=late");
   }
   await db.booking.update({ where: { id }, data: { status: "CANCELLED" } });
+  // the reminders written when the salon confirmed are about a visit that is not happening
+  await cancelBookingReminders(id);
 
   // the salon loses a slot, so the salon is the one told
   await notifySalonOwner(booking.salonId, "BOOKING_CANCELLED", {
@@ -254,6 +256,19 @@ export async function rescheduleBooking(formData: FormData) {
   await db.booking.update({
     where: { id },
     data: { startsAt: next, staffId: verdict.staffId, whatsappText: text },
+  });
+
+  // the reminders were written for the old moment: drop the unsent ones and write the new ones
+  await cancelBookingReminders(booking.id);
+  await scheduleBookingReminders({
+    bookingId: booking.id,
+    customerId: booking.customerId,
+    startsAt: next,
+    salon: booking.salon.name,
+    salonEn: booking.salon.nameEn,
+    service: booking.service.name,
+    serviceEn: booking.service.nameEn,
+    tz: booking.salon.timezone,
   });
 
   // her day moved: the salon is the one told, the customer just did it herself
