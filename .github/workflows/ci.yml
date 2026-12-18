@@ -72,7 +72,20 @@ jobs:
       - name: build
         run: npx next build
       - name: end-to-end
-        run: npx playwright test
+        run: |
+          set -o pipefail
+          npx playwright test 2>&1 | tee e2e.log
+      # the log needs a signed-in account to open; the job summary does not, so the
+      # names of the failing tests and their causes are printed where anyone can read them
+      - name: what failed
+        if: always()
+        run: |
+          {
+            echo '### end-to-end results'
+            echo '```'
+            grep -E '^\s*(✓|✘|×|[0-9]+ (passed|failed))|Error:|expect\(' e2e.log | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

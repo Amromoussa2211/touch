@@ -7,8 +7,8 @@ const BASE = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
 
 module.exports = defineConfig({
   testDir: "tests/e2e",
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  timeout: 45_000,
+  expect: { timeout: 8_000 },
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
