@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { useEffect } from "react";
 
 /**
@@ -87,7 +89,34 @@ function clamp(v: number, a: number, b: number) {
   return v < a ? a : v > b ? b : v;
 }
 
+// The butterfly is decoration, and decoration never sits on words. It is off every screen
+// that carries a form, an error message or a receipt: the checkout error line was being cut
+// in half by it. What is left is the screens that are mostly empty space.
+const QUIET = [
+  /^\/login/,
+  /^\/checkout/,
+  /^\/cart/,
+  /^\/shop/,
+  /^\/salon\/[^/]+\/book/,
+  /^\/booking/,
+  /^\/bookings/,
+  /^\/order/,
+  /^\/orders/,
+  /^\/receipt\//,
+  /^\/transfer\//,
+  /^\/account/,
+  /^\/admin/,
+  /^\/owner/,
+  /^\/join/,
+  /^\/reminders/,
+  /^\/notifications/,
+  /^\/reviews/,
+  /^\/help/,
+];
+
 export function ButterflyCursor() {
+  const pathname = usePathname();
+  const quiet = QUIET.some((r) => r.test(pathname ?? ""));
   useEffect(() => {
     const canvas = document.getElementById("touch-butterfly") as HTMLCanvasElement | null;
     if (!canvas) return;
@@ -352,11 +381,14 @@ export function ButterflyCursor() {
     };
   }, []);
 
+  // receipts are read line by line: the butterfly stays off them so nothing sits on the rows
+  if (quiet) return null;
+
   return (
     <canvas
       id="touch-butterfly"
       aria-hidden
-      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 60 }}
+      style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 60, opacity: 0.55 }}
     />
   );
 }
