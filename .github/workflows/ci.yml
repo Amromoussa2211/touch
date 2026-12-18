@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   build:
@@ -36,6 +35,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     needs: build
+    # the one thing this job writes outside the runner: the failure comment below
+    permissions:
+      contents: read
+      pull-requests: write
     services:
       postgres:
         image: postgres:14
@@ -51,7 +54,10 @@ jobs:
       DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/touch_e2e
       SESSION_SECRET: e2e-session-secret-not-a-real-one
       DEMO_OTP_BANNER: "1"
-      NEXT_PUBLIC_I18N_READY: "1"
+      # the suite signs in once per test, on purpose; the limits that protect a real
+      # number and a real address would otherwise stop it partway through the run
+      OTP_MAX_SENDS: "100"
+      OTP_IP_SENDS: "100"
       NEXT_PUBLIC_SUPABASE_URL: https://e2e.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e-anon-key
       SUPABASE_URL: https://e2e.supabase.co
@@ -93,7 +99,7 @@ jobs:
       # the run log needs a signed-in account to open; a comment on the pull request
       # does not, so whoever is fixing the tests reads the failures where the work is
       - name: say what failed on the pull request
-        if: failure()
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

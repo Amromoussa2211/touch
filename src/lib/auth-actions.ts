@@ -21,7 +21,7 @@ export async function requestOtp(formData: FormData) {
     redirect("/login?error=phone");
   }
   // the same address asking for codes over and over is not a person logging in
-  const addressLimit = await take(await ipKey("otp:send"), 12, 60 * 60 * 1000);
+  const addressLimit = await take(await ipKey("otp:send"), CONFIG.otpIpSends, 60 * 60 * 1000);
   if (!addressLimit.ok) redirect("/login?error=rate");
   // a new login starts from nobody: an abandoned or failed attempt must never
   // leave the previous person signed in under the next one's phone number

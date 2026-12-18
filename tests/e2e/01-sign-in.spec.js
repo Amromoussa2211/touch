@@ -1,6 +1,6 @@
 // The door: a phone number, the code printed on the OTP screen, and a session.
 const { test, expect } = require("@playwright/test");
-const { ACCOUNTS, signIn, signOut } = require("./helpers");
+const { ACCOUNTS, signIn, signOut, typeCode } = require("./helpers");
 
 test("a customer signs in with the OTP code and lands on their account", async ({ page }) => {
   await signIn(page, ACCOUNTS.customer);
@@ -18,9 +18,9 @@ test("the admin signs in and reaches the admin home", async ({ page }) => {
 
 test("a wrong code is refused", async ({ page }) => {
   await page.goto("/login");
-  await page.locator('input[name="phone"], input[type="tel"]').first().fill(ACCOUNTS.customer2);
+  await page.locator('input[name="phone"]').first().fill(ACCOUNTS.customer2);
   await page.locator('form button[type="submit"]').first().click();
   await page.waitForURL(/\/login\/otp/);
-  await page.locator('input[inputmode="numeric"], input[name="code"], input[name="otp"]').first().fill("000000");
+  await typeCode(page, "000000");
   await expect(page.locator("body")).toContainText(/الكود مش صح|محاولات كتير/, { timeout: 15_000 });
 });

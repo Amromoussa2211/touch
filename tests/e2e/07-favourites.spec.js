@@ -5,10 +5,14 @@ const { ACCOUNTS, signIn, openFirstSalon } = require("./helpers");
 test("a salon saved as a favourite appears on the favourites screen", async ({ page }) => {
   await signIn(page, ACCOUNTS.customer);
   await openFirstSalon(page);
-  const url = page.url();
-  const heart = page.locator('button[aria-label*="مفضل"], button:has(svg path[d*="M12 21"])').first();
-  if (await heart.count()) await heart.click();
+  const path = new URL(page.url()).pathname;
+  const heart = page.locator('button[aria-label*="مفضل"]').first();
+  const canSave = (await heart.count()) > 0;
+  if (canSave) {
+    await heart.click();
+    await expect(page.locator('button[aria-pressed="true"]').first()).toBeVisible({ timeout: 15_000 });
+  }
   await page.goto("/favorites");
   await expect(page.locator("body")).toContainText(/مفضل/, { timeout: 20_000 });
-  if (await heart.count()) await expect(page.locator(`a[href="${new URL(url).pathname}"]`).first()).toBeVisible({ timeout: 15_000 });
+  if (canSave) await expect(page.locator(`a[href="${path}"]`).first()).toBeVisible({ timeout: 15_000 });
 });

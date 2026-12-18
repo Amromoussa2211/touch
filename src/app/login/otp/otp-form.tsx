@@ -72,7 +72,7 @@ export function OtpForm({ demoCode, minutes, demo }: { demoCode: string | null; 
       {demoCode ? (
         <div className="rounded-2xl border border-[#E7D2A8] bg-ambersoft px-3 py-2 text-center">
           <div className="text-[13px] font-extrabold text-warn"><T ar="كود ديمو · مفيش واتساب مربوط لسه" /></div>
-          <div className="num mt-0.5 font-kufi text-[20px] font-bold tracking-[6px] text-ink">{`\u2066${demoCode}\u2069`}</div>
+          <div data-testid="demo-otp" className="num mt-0.5 font-kufi text-[20px] font-bold tracking-[6px] text-ink">{`\u2066${demoCode}\u2069`}</div>
           <div className="mt-0.5 text-[13px] font-semibold text-soft"><T ar="صالح" /> <span className="num">{minutes}</span> <T ar="دقايق · بيتغير مع كل طلب" /></div>
         </div>
       ) : null}

@@ -1,32 +1,39 @@
 // Search: the country, the category and the region filters all narrow the same list.
 const { test, expect } = require("@playwright/test");
+const { ACCOUNTS, signIn } = require("./helpers");
 
-test("the search screen lists providers and filters by category", async ({ page }) => {
+test("the search screen lists providers and narrows them to the freelance stylists", async ({ page }) => {
+  await signIn(page, ACCOUNTS.customer);
   await page.goto("/search");
-  await expect(page.locator('a[href^="/salon/"]').first()).toBeVisible({ timeout: 20_000 });
-  const all = await page.locator('a[href^="/salon/"]').count();
+  const rows = page.locator('a[href^="/salon/"]');
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  const all = await rows.count();
+  expect(all).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "كوافيرة" }).first().click();
-  await page.waitForTimeout(1500);
-  const stylistsOnly = await page.locator('a[href^="/salon/"]').count();
-  expect(stylistsOnly).toBeGreaterThan(0);
-  expect(stylistsOnly).toBeLessThanOrEqual(all);
+  await page.getByRole("link", { name: "كوافيرات أفراد" }).first().click();
+  await page.waitForURL(/who=individual/);
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  const stylists = await rows.count();
+  expect(stylists).toBeGreaterThan(0);
+  expect(stylists).toBeLessThanOrEqual(all);
 
-  await page.getByRole("button", { name: "الكل" }).first().click();
-  await page.waitForTimeout(1500);
-  expect(await page.locator('a[href^="/salon/"]').count()).toBe(all);
+  await page.getByRole("link", { name: "الكل", exact: true }).first().click();
+  await page.waitForURL((u) => !u.search.includes("who="));
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  expect(await rows.count()).toBe(all);
 });
 
-test("the region filter changes the result set", async ({ page }) => {
+test("the district filter changes the result set", async ({ page }) => {
+  await signIn(page, ACCOUNTS.customer);
   await page.goto("/search");
-  await expect(page.locator('a[href^="/salon/"]').first()).toBeVisible({ timeout: 20_000 });
-  const before = await page.locator('a[href^="/salon/"]').count();
-  const region = page.locator('select[name="region"], button:has-text("المنطقة")').first();
-  if (await region.count()) {
-    await region.click();
-    const option = page.locator('[role="option"], option').nth(1);
-    if (await option.count()) await option.click();
-    await page.waitForTimeout(1500);
-  }
-  expect(await page.locator('a[href^="/salon/"]').count()).toBeLessThanOrEqual(before);
+  const rows = page.locator('a[href^="/salon/"]');
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  const before = await rows.count();
+
+  await page.getByRole("button", { name: /كل المناطق/ }).first().click();
+  const district = page.locator('a[href*="area="]').nth(1);
+  await expect(district).toBeVisible();
+  await district.click();
+  await page.waitForURL(/area=/);
+  expect(await rows.count()).toBeLessThanOrEqual(before);
 });
