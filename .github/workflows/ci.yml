@@ -1,0 +1,27 @@
+name: ci
+
+# the only automated gate before a merge: types, a production build, and the
+# translation count so the number is visible on every pull request.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: types
+        run: npx tsc --noEmit
+      - name: build
+        run: npx next build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: untranslated strings
+        run: node scripts/scan-i18n.mjs --total
