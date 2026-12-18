@@ -102,7 +102,8 @@ const QUIET = [
 ];
 
 /** What the butterfly must never sit on. It moves out of the way instead of covering it. */
-const KEEP_CLEAR = 'input, textarea, select, label, [role="alert"], .text-danger, [data-keep-clear]';
+const KEEP_CLEAR =
+  'input, textarea, select, label, button, [role="button"], [role="combobox"], [role="listbox"], [role="alert"], .text-danger, [data-keep-clear]';
 
 /**
  * How far the drawn art reaches from its anchor, as a share of `size`.
