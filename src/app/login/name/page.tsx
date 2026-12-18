@@ -4,7 +4,10 @@ import { completeSignup } from "@/lib/auth-actions";
 import { Btn, TopBar } from "@/components/ui";
 import { T } from "@/components/t";
 import { AvatarPicker } from "@/components/avatar-picker";
-import { providerStats, districtsFor } from "@/lib/queries";
+import { providerStats } from "@/lib/queries";
+import { districtsForCountry } from "@/lib/districts";
+import { countryOfPhone } from "@/lib/phone";
+import { AreaPicker } from "./area-picker";
 import { COUNTRY_COOKIE } from "@/lib/country-pref";
 import { SIGNUP_TYPE_COOKIE } from "@/lib/session";
 
@@ -13,10 +16,14 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
   const jar = await cookies();
   const stats = await providerStats();
   if (!jar.get("touch_pending_phone")?.value) redirect("/login");
-  // the market she signed in from: the same areas the filter offers there, not a shorter list
-  const market = jar.get(COUNTRY_COOKIE)?.value ?? "EG";
+  // the market is the number being signed up, not whatever country the device last browsed:
+  // an Egyptian number was being offered Dubai's districts because the country cookie said AE
+  const pendingPhone = jar.get("touch_pending_phone")?.value ?? "";
+  const market = countryOfPhone(pendingPhone) ?? jar.get(COUNTRY_COOKIE)?.value ?? "EG";
   const picked = jar.get(SIGNUP_TYPE_COOKIE)?.value ?? "customer";
-  const areas = (await districtsFor({ country: market })).map((d) => d.name);
+  // the market's own list, not the district strings the salons in it happen to carry: that is
+  // where "دبي مارينا" and "Dubai Marina" came from as two different areas
+  const areas = districtsForCountry(market);
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar
@@ -48,16 +55,7 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
         </div>
         <div>
         <label className="text-[13px] font-bold text-soft"><T ar="منطقتك" /></label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {areas.map((d, i) => (
-            <label key={d} className="cursor-pointer">
-              <input type="radio" name="district" value={d} defaultChecked={i === 0} className="peer sr-only" />
-              <span className="flex h-[34px] items-center rounded-full border border-line bg-card px-3 text-[13px] font-bold text-soft peer-checked:border-ink peer-checked:bg-sel peer-checked:text-selfg">
-                <T ar={d} />
-              </span>
-            </label>
-          ))}
-        </div>
+        <AreaPicker areas={areas} initial={areas[0] ?? ""} />
         </div>
         <div>
         <label className="text-[13px] font-bold text-soft"><T ar="صورتك (اختياري)" /></label>
