@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { T } from "@/components/t";
+import { EN } from "@/lib/dictionary";
 import { IconClose, IconPin } from "@/components/icons";
 
 /**
@@ -48,7 +49,12 @@ export function AreaPicker({
     };
   }, [open]);
 
-  const shown = q.trim() ? areas.filter((a) => a.includes(q.trim())) : areas;
+  // the list is written in Arabic, but half the stored areas are Latin: a search for "mar"
+  // has to reach "دبي مارينا" the way a customer would type it, so the English name counts too
+  const needle = q.trim().toLowerCase();
+  const shown = needle
+    ? areas.filter((a) => a.includes(q.trim()) || (EN[a] ?? "").toLowerCase().includes(needle) || a.toLowerCase().includes(needle))
+    : areas;
 
   return (
     <div ref={box} className="relative mt-2">
