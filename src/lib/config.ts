@@ -32,6 +32,8 @@ export const CONFIG = {
   otpMaxSends: envNum(process.env.OTP_MAX_SENDS, 3),
   otpSendWindowMinutes: envNum(process.env.OTP_SEND_WINDOW_MIN, 15),
   otpMaxAttempts: envNum(process.env.OTP_MAX_ATTEMPTS, 5),
+  /** how many codes one address may ask for in the send window, across every phone */
+  otpIpSends: envNum(process.env.OTP_IP_SENDS, 12),
   /** no WhatsApp/SMS provider is wired yet: the demo shows the code in a labelled banner */
   demoOtpBanner: process.env.DEMO_OTP_BANNER !== "0",
   /** where uploaded photos are written (local disk; swap for blob storage in production) */

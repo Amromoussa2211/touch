@@ -13,7 +13,8 @@
     "db:constraints": "bash scripts/db.sh constraints",
     "db:seed": "tsx prisma/seed.ts",
     "setup": "npm run db:up && npm run db:reset",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:e2e": "playwright test"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -26,6 +27,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^22.10.0",

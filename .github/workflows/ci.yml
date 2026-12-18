@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,3 +28,94 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
       - name: untranslated strings
         run: node scripts/scan-i18n.mjs --total
+
+  # The real screens, in a real browser, against a throwaway database that this job
+  # creates and drops. Never production, never the live site: the app is built and
+  # served from the runner, and every row the tests write dies with the container.
+  e2e:
+    runs-on: ubuntu-latest
+    needs: build
+    # the one thing this job writes outside the runner: the failure comment below
+    permissions:
+      contents: read
+      pull-requests: write
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: touch_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/touch_e2e
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/touch_e2e
+      SESSION_SECRET: e2e-session-secret-not-a-real-one
+      DEMO_OTP_BANNER: "1"
+      # the suite signs in once per test, on purpose; the limits that protect a real
+      # number and a real address would otherwise stop it partway through the run
+      OTP_MAX_SENDS: "100"
+      OTP_IP_SENDS: "100"
+      NEXT_PUBLIC_SUPABASE_URL: https://e2e.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e-anon-key
+      SUPABASE_URL: https://e2e.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: e2e-service-role-key
+      SUPABASE_BUCKET: uploads
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: schema and demo data
+        run: |
+          npx prisma db push --skip-generate --accept-data-loss
+          for f in scripts/ensure-*.mjs; do node "$f"; done
+          npx tsx prisma/seed.ts
+      - name: browser
+        run: npx playwright install --with-deps chromium
+      - name: build
+        run: npx next build
+      - name: end-to-end
+        run: |
+          set -o pipefail
+          npx playwright test 2>&1 | tee e2e.log
+      # the log needs a signed-in account to open; the job summary does not, so the
+      # names of the failing tests and their causes are printed where anyone can read them
+      - name: what failed
+        if: always()
+        run: |
+          {
+            echo '### end-to-end results'
+            echo '```'
+            grep -E '^\s*(✓|✘|×|[0-9]+ (passed|failed))|Error:|expect\(' e2e.log | head -200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # the run log needs a signed-in account to open; a comment on the pull request
+      # does not, so whoever is fixing the tests reads the failures where the work is
+      - name: say what failed on the pull request
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo 'The end-to-end suite failed. The failing tests and the first line of each cause:'
+            echo ''
+            echo '```'
+            grep -E '^\s*(✘|×|[0-9]+ failed)|Error:|expect\(' e2e.log | head -80
+            echo '```'
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
