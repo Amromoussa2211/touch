@@ -19,7 +19,11 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
   const areas = (await districtsFor({ country: market })).map((d) => d.name);
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
-      <TopBar title="اسمك ومنطقتك" sub="عشان نوريكي الصالونات القريبة منك الأول." back="/login/otp" />
+      <TopBar
+        title={picked === "customer" ? "اسمك ومنطقتك" : "اسمك ومنطقتك"}
+        sub={picked === "customer" ? "عشان نوريكي الصالونات القريبة منك الأول." : "بنسجّل الاسم والمنطقة اللي هيظهر بها شغلك."}
+        back="/login/otp"
+      />
       {picked !== "customer" ? (
         <div className="mt-2 rounded-xl bg-mintsoft p-2.5 text-[13px] font-bold text-ok">
           {picked === "salon" ? (
@@ -66,7 +70,7 @@ export default async function NamePage({ searchParams }: { searchParams: Promise
         <div className="relative min-h-[56px] flex-1 overflow-hidden rounded-3xl max-h-[55vh]">
           <img src="/photos/lavender.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-4 pb-3 pt-8 text-right">
-            <div className="text-[13px] font-bold text-white"><T ar="أول ما تخلصي، بنوريكي الصالونات القريبة" /></div>
+            <div className="text-[13px] font-bold text-white">{picked === "customer" ? <T ar="أول ما تخلصي، بنوريكي الصالونات القريبة" /> : <T ar="بعد الخطوة دي بنكمّل بيانات شغلك" />}</div>
             <div className="text-[13px] font-semibold text-white/80"><span className="num">{stats.providers}</span> <T ar="مزوّد في" /> <span className="num">{stats.countries}</span> <T ar="دول" /></div>
           </div>
         </div>

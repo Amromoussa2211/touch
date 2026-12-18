@@ -92,6 +92,10 @@ export function SalonForm({
   });
   const [ready, setReady] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
+  // a refused submit is answered at the top of the form, where the eye already is
+  const topRef = useRef<HTMLDivElement>(null);
+  // once she edits anything, the server's last complaint is stale and goes away
+  const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState<"" | "cover" | "photos">("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const coverRef = useRef<HTMLInputElement>(null);
@@ -189,27 +193,61 @@ export function SalonForm({
     if (collectMissing().length) {
       e.preventDefault();
       setShowMissing(true);
+      requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     }
   }
 
   return (
-    <form action={submitStylistApplication} onSubmit={onSubmit} className="space-y-3 px-[22px] pb-8">
+    <form
+      action={submitStylistApplication}
+      onSubmit={onSubmit}
+      onChange={() => setDirty(true)}
+      className="space-y-3 px-[22px] pb-8"
+    >
       <input type="hidden" name="intent" value="salon" />
+      <div ref={topRef} className="scroll-mt-4">
+        <div className="text-[12px] font-semibold text-muted">
+          <T ar="الحقول اللي عليها * مطلوبة. لو ناقص حاجة، بنقولك كلها مرة واحدة هنا." />
+        </div>
+        {(serverError && !dirty) || missing.length ? (
+          <div className="mt-2 rounded-xl bg-dangersoft p-2.5">
+            {serverError && !dirty ? (
+              <div className="text-[13px] font-bold text-danger">
+                <T ar={serverError} />
+              </div>
+            ) : null}
+            {missing.length ? (
+              <>
+                <div className="text-[13px] font-extrabold text-danger">
+                  <T ar="ناقص:" />
+                </div>
+                <ul className="mt-1 list-inside list-disc space-y-0.5 text-[13px] font-semibold text-dangerdeep">
+                  {missing.map((m) => (
+                    <li key={m}>
+                      <T ar={m} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       <input type="hidden" name="services" value={JSON.stringify(filledServices.map((r) => ({ name: r.name, price: Number(r.price), min: Number(r.min) })))} />
       <input type="hidden" name="cover" value={cover} />
       <input type="hidden" name="photos" value={JSON.stringify(photos)} />
 
-      <Card title="اسم الصالون" hint="الاسم اللي العميلات هيشوفوه — عربي وإنجليزي">
+      <Card title="اسم الصالون *" hint="الاسم اللي العميلات هيشوفوه — عربي وإنجليزي">
         <Field name="name" label="الاسم بالعربي" value={name} onChange={setName} placeholder="مثال: صالون ليلى بيوتي" />
         <Field name="nameEn" label="الاسم بالإنجليزي" value={nameEn} onChange={setNameEn} placeholder="Layla Beauty Salon" dir="ltr" />
       </Card>
 
-      <Card title="نبذة قصيرة" hint="سطرين عن الصالون — عربي وإنجليزي">
+      <Card title="نبذة قصيرة *" hint="سطرين عن الصالون — عربي وإنجليزي">
         <Area name="tagline" label="الوصف بالعربي" value={tagline} onChange={setTagline} placeholder="صالون نسائي في المعادي، شعر ومكياج وأظافر" />
         <Area name="taglineEn" label="الوصف بالإنجليزي" value={taglineEn} onChange={setTaglineEn} placeholder="A women's salon in Maadi: hair, makeup and nails" dir="ltr" />
       </Card>
 
-      <Card title="بيانات التواصل">
+      <Card title="بيانات التواصل *">
         <label className="block">
           <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة</span>
           <input type="hidden" name="district" value={district} />
@@ -232,7 +270,7 @@ export function SalonForm({
         <Field name="phone" label="رقم التليفون" value={phone} onChange={setPhone} placeholder={rule.placeholder} dir="ltr" />
       </Card>
 
-      <Card title="صور الصالون" hint="غلاف + لحد ٥ صور من المكان والشغل">
+      <Card title="صور الصالون *" hint="غلاف + لحد ٥ صور من المكان والشغل">
         <div className="flex flex-wrap gap-2">
           {cover ? (
             <div className="relative h-[76px] w-[76px] overflow-hidden rounded-xl bg-blush">
@@ -345,30 +383,6 @@ export function SalonForm({
           </button>
         ) : null}
       </Card>
-
-      {serverError || missing.length ? (
-        <div className="rounded-xl bg-dangersoft p-2.5">
-          {serverError ? (
-            <div className="text-[13px] font-bold text-danger">
-              <T ar={serverError} />
-            </div>
-          ) : null}
-          {missing.length ? (
-            <>
-              <div className="text-[13px] font-extrabold text-danger">
-                <T ar="ناقص:" />
-              </div>
-              <ul className="mt-1 list-inside list-disc space-y-0.5 text-[13px] font-semibold text-dangerdeep">
-                {missing.map((m) => (
-                  <li key={m}>
-                    <T ar={m} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </div>
-      ) : null}
 
       <div className="rounded-xl bg-ambersoft p-2.5 text-[13px] leading-relaxed font-bold text-warn">
         بعد الإرسال بنراجع طلب الصالون وبنرد عليك في أقرب وقت. صفحته مش بتظهر للعميلات غير بعد الموافقة.

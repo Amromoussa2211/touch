@@ -98,7 +98,10 @@ export function CheckoutForm({
           <button
             key={k}
             type="button"
-            onClick={() => setHow(k)}
+            onClick={() => {
+              setHow(k);
+              setLocal(null);
+            }}
             className={`rounded-2xl border px-3 py-3 text-[13px] font-bold ${how === k ? "border-rose bg-rosesoft text-ink" : "border-line bg-card text-ink2"}`}
           >
             {k === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من البائع" />}
@@ -132,7 +135,7 @@ export function CheckoutForm({
       )}
 
       <label className="mt-3 block">
-        <span className="text-[13px] font-bold text-ink"><T ar="رقم الموبايل للتوصيل" /></span>
+        <span className="text-[13px] font-bold text-ink">{how === "DELIVERY" ? <T ar="رقم الموبايل للتوصيل" /> : <T ar="رقم موبايلك للتواصل" />}</span>
         <input
           ref={phoneRef}
           name="phone"
@@ -166,15 +169,21 @@ export function CheckoutForm({
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setPay("COD")}
+            onClick={() => {
+              setPay("COD");
+              setLocal(null);
+            }}
             className={`rounded-2xl border px-3 py-2.5 text-center ${pay === "COD" ? "border-rose bg-rosesoft" : "border-line bg-card"}`}
           >
-            <span className="block text-[13px] font-extrabold text-ink"><T ar="كاش عند الاستلام" /></span>
-            <span className="mt-0.5 block text-[12px] font-semibold text-muted"><T ar="تدفعي للساعي وقت التسليم" /></span>
+            <span className="block text-[13px] font-extrabold text-ink">{how === "DELIVERY" ? <T ar="كاش عند الاستلام" /> : <T ar="كاش عند الاستلام من البائع" />}</span>
+            <span className="mt-0.5 block text-[12px] font-semibold text-muted">{how === "DELIVERY" ? <T ar="تدفعي للساعي وقت التسليم" /> : <T ar="تدفعي في مكان البائع وقت الاستلام" />}</span>
           </button>
           <button
             type="button"
-            onClick={() => setPay("INSTAPAY")}
+            onClick={() => {
+              setPay("INSTAPAY");
+              setLocal(null);
+            }}
             className={`rounded-2xl border px-3 py-2.5 text-center ${pay === "INSTAPAY" ? "border-rose bg-rosesoft" : "border-line bg-card"}`}
           >
             <span className="block text-[13px] font-extrabold text-ink"><T ar="إنستا باي" /></span>
@@ -209,7 +218,7 @@ export function CheckoutForm({
           </div>
         ))}
         <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[13px] font-semibold text-ink2">
-          <span><T ar="التوصيل" /></span>
+          <span>{how === "DELIVERY" ? <T ar="التوصيل" /> : <T ar="الاستلام" />}</span>
           <span className="font-bold text-ink">{fee ? <Price p={fee} /> : <T ar="مجاناً" />}</span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[15px] font-extrabold text-ink">
@@ -222,7 +231,11 @@ export function CheckoutForm({
         {pay === "INSTAPAY" ? (
           <T ar="بعد التحويل، الطلب بيفضل «مستني الدفع» لحد ما نتأكد إن الفلوس وصلت — مش بيتأكد لوحده. أول ما نتأكد هنشحنه ونبلغك." />
         ) : (
-          <T ar="الدفع كاش عند الاستلام. Touch مش بتقبض منك أونلاين ومفيش أي خصم من الكارت." />
+          how === "DELIVERY" ? (
+            <T ar="الدفع كاش عند الاستلام. Touch مش بتقبض منك أونلاين ومفيش أي خصم من الكارت." />
+          ) : (
+            <T ar="الاستلام من مكان البائع، والدفع كاش وقت الاستلام. العنوان بالتفصيل بيوصلك في رسالة تأكيد الطلب." />
+          )
         )}
       </p>
 
@@ -238,7 +251,7 @@ export function CheckoutForm({
         ) : pay === "INSTAPAY" ? (
           <T ar="أكدي الطلب — هحوّل على إنستا باي" />
         ) : (
-          <T ar="أكدي الطلب — كاش عند الاستلام" />
+          how === "DELIVERY" ? <T ar="أكدي الطلب — كاش عند الاستلام" /> : <T ar="أكدي الطلب — كاش وقت الاستلام" />
         )}
       </button>
     </form>
