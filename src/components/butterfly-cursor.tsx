@@ -89,24 +89,20 @@ function clamp(v: number, a: number, b: number) {
   return v < a ? a : v > b ? b : v;
 }
 
-// The butterfly is decoration, and decoration never sits on words. It is off the screens
-// where a person is filling something in, reading an error or looking at a receipt: the
-// checkout error line was being cut in half by it. Every other screen gets it back, so
-// browsing, a salon card and a list of bookings carry it again.
+// The butterfly belongs to every screen. It is off only where a number is being read off
+// the page and nothing may sit on it: checkout, a receipt, an order, a booking confirmation.
+// Signup, the application forms and the dashboards carry it too; there the butterfly keeps
+// clear of fields, labels and error lines by itself (KEEP_CLEAR below), so the content wins
+// by layering rather than by the decoration being taken away.
 const QUIET = [
-  /^\/login/, // signing in, the OTP screen and the signup name step
-  /^\/checkout/, // the checkout form, and the address error this list started from
-  /^\/salon\/[^/]+\/book/, // the booking form
-  /^\/booking\//, // a booking's confirmation, and its reschedule form
-  /^\/bookings\/[^/]+\/review/, // writing a review
-  /^\/order\//, // an order's own page and its receipt
-  /^\/receipt\//, // receipts
-  /^\/join/, // the salon and stylist application forms
-  /^\/reminders/, // the reminder settings
-  // the admin and owner screens that are forms rather than dashboards
-  /^\/admin\/(salons|moderation|money|users|requests|orders|invoices|bookings|errors|products)/,
-  /^\/owner\/(card|hours|customers|orders|offers|products)/,
+  /^\/checkout/, // paying: the amount and the address error
+  /^\/receipt\//, // a receipt
+  /^\/order\//, // an order and its confirmation
+  /^\/booking\/[^/]+$/, // a booking's own confirmation
 ];
+
+/** What the butterfly must never sit on. It moves out of the way instead of covering it. */
+const KEEP_CLEAR = 'input, textarea, select, label, [role="alert"], .text-danger, [data-keep-clear]';
 
 export function ButterflyCursor() {
   const pathname = usePathname();
@@ -139,6 +135,9 @@ export function ButterflyCursor() {
       moving: !reduceMQ.matches,
       starsOn: true,
       shadowOn: true,
+      tx: 0,
+      ty: 0,
+      checked: 0,
     };
 
     function resize() {
@@ -172,6 +171,35 @@ export function ButterflyCursor() {
       if (st.stars.length > 90) st.stars.shift();
     }
 
+    /** is this point already spoken for by a field, a label or an error line? */
+    function taken(x: number, y: number): boolean {
+      if (x < 0 || y < 0 || x > W || y > H) return true;
+      for (const el of document.elementsFromPoint(x, y)) {
+        const e = el as HTMLElement;
+        if (e.id === "touch-butterfly") continue;
+        if (e.matches && e.matches(KEEP_CLEAR)) return true;
+      }
+      return false;
+    }
+
+    /** the spot asked for, or the nearest one around it that nothing else owns */
+    function freeSpot(x: number, y: number): { x: number; y: number } {
+      if (!taken(x, y)) return { x, y };
+      const d = size * 0.95;
+      const tries: [number, number][] = [
+        [-1, -1], [1, -1], [-1, 1], [1, 1],
+        [0, -1], [-1, 0], [1, 0], [0, 1],
+        [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6],
+      ];
+      for (const [dx, dy] of tries) {
+        const nx = clamp(x + dx * d, size * 0.5, W - size * 0.5);
+        const ny = clamp(y + dy * d, size * 0.5, H - size * 0.5);
+        if (!taken(nx, ny)) return { x: nx, y: ny };
+      }
+      // nothing free around it: stay put rather than jump somewhere worse
+      return { x, y };
+    }
+
     function update(dt: number, now: number) {
       const idle = (now - st.lastMove) / 1000;
       if (idle > 3 && st.moving) {
@@ -196,6 +224,17 @@ export function ButterflyCursor() {
         tx = W / 2;
         ty = H * 0.36;
       }
+
+      // never sit on a field, a label or a validation line: a few times a second, look at
+      // what is under the spot we want and move to the nearest free one if it is taken
+      if (now - st.checked > 120) {
+        st.checked = now;
+        const spot = freeSpot(tx, ty);
+        st.tx = spot.x;
+        st.ty = spot.y;
+      }
+      tx = st.tx;
+      ty = st.ty;
 
       st.vx += ((tx - st.x) * 13 - st.vx * 4.6) * dt;
       st.vy += ((ty - st.y) * 13 - st.vy * 4.6) * dt;
@@ -349,6 +388,8 @@ export function ButterflyCursor() {
     st.sx = st.x + size * 0.1;
     st.sy = st.y + size * 0.42;
     st.lastMove = performance.now();
+    st.tx = st.x;
+    st.ty = st.y;
 
     Promise.all([raster(WINGS_SVG), raster(BODY_SVG)])
       .then(([wings, body]) => {
