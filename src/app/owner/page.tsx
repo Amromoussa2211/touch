@@ -82,26 +82,30 @@ export default async function OwnerHome({
   return (
     <>
       <div className="px-[22px] pt-5">
-        <div className="flex items-start justify-between">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rosesoft to-rosedeep font-kufi text-[17px] font-bold text-white">
-              {salon.logoLetter}
-            </div>
-            <div className="min-w-0">
-              <h1 className="font-kufi text-[16px] font-bold leading-tight"><T ar="لوحة" /> {" "}{salon.name.replace("صالون ", "")}</h1>
-              <div className="text-[13px] font-semibold text-muted">
-                {salon.district} · {salon.type === "INDIVIDUAL" ? <T ar="كوافيرة مستقلة" /> : salon.type === "SPA" ? <T ar="سبا" /> : <T ar="صالون" />}
-              </div>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rosesoft to-rosedeep font-kufi text-[17px] font-bold text-white">
+            {salon.logoLetter}
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-kufi text-[16px] font-bold leading-tight"><T ar="لوحة" /> {" "}{salon.name.replace("صالون ", "")}</h1>
+            <div className="text-[13px] font-semibold text-muted">
+              {salon.district} · {salon.type === "INDIVIDUAL" ? <T ar="كوافيرة مستقلة" /> : salon.type === "SPA" ? <T ar="سبا" /> : <T ar="صالون" />}
             </div>
           </div>
-          <NotificationBell count={unread} compact />
-          <LocaleSwitch locale={locale} back="/owner" />
+        </div>
+        {/* the actions sit on their own row: five things on one line squeezed the name block
+            until a long dashboard title wrapped to three lines */}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <Link href="/owner/hours" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-soft shadow-soft">
             <T ar="المواعيد" />
           </Link>
           <Link href="/owner/subscription" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
             {salon.isSuspended ? <T ar="موقوف" /> : subStateNow === "NONE" ? <T ar="من غير اشتراك" /> : subStateNow === "TRIAL" ? <T ar="تجربة" /> : subStateNow === "LATE" ? <T ar="الاشتراك متأخر" /> : <T ar={salon.subscription?.plan ?? "نشط"} />}
           </Link>
+          <div className="ms-auto flex items-center gap-1.5">
+            <LocaleSwitch locale={locale} back="/owner" />
+            <NotificationBell count={unread} compact />
+          </div>
         </div>
 
         <PushPrompt publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} subscribed={pushOn} compact />
