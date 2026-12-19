@@ -11,10 +11,12 @@ import { longDateIn } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 /**
- * The salon's month on one page, as separate lines and never one blended number:
- * what customers paid it, what the platform kept, its subscription, what it sold in
- * the shop, and what is left. The delivery fee is shown apart, because it is the
- * platform's line and belongs to nobody's net.
+ * The salon's month, in the order the money actually moves.
+ *
+ * What she took herself is hers and nobody owes it to her. What the platform holds is the
+ * only thing it can pay her. What she owes is deducted from that, not transferred. The
+ * number at the end says which way it goes, and the delivery fee is the platform's own
+ * line in both directions.
  */
 export default async function OwnerStatement({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const user = await requireOwner();
@@ -27,6 +29,10 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
   const st = await salonStatement(salon.id, period);
   if (!st) redirect("/welcome");
   const months = recentPeriods(6);
+
+  // the whole month in one sentence, so the arithmetic is visible and not a black box
+  const owedToHer = st.net > 0;
+  const settled = st.net === 0 && st.balance === 0;
 
   return (
     <div className="pb-24">
@@ -48,40 +54,71 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
         </div>
       </div>
 
-      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
-        {st.lines.map((line) => {
-          const negative = line.amount < 0;
-          const strong = line.key === "net";
-          return (
-            <div
-              key={line.key}
-              className={`flex items-start justify-between gap-3 py-1.5 text-[13px] ${strong ? "mt-1 border-t border-line pt-2" : "border-b border-line last:border-b-0"}`}
-            >
-              <span className={`min-w-0 font-semibold ${strong ? "font-extrabold text-ink" : "text-muted"}`}>
-                {en ? line.en : line.ar}
-                {line.key === "bookingRevenue" ? <span className="num text-muted"> · {st.bookingCount}</span> : null}
-              </span>
-              <span className={`num shrink-0 font-bold ${strong ? "text-[14px] text-rosedeep" : negative ? "text-danger" : "text-ink"}`}>
-                {negative ? "−" : ""}
-                <Price p={Math.abs(line.amount)} />
+      {st.blocks.map((block) => {
+        const tone = block.key === "collected" ? "text-ok" : block.key === "held" ? "text-ink" : "text-danger";
+        return (
+          <div key={block.key} className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[14px] font-extrabold text-ink">{en ? block.en : block.ar}</div>
+                <div className="mt-0.5 text-[12px] font-semibold leading-relaxed text-muted">{en ? block.hintEn : block.hintAr}</div>
+              </div>
+              {block.key === "collected" ? (
+                <span className="shrink-0 rounded-full bg-oksoft px-2 py-0.5 text-[11px] font-bold text-ok"><T ar="مش على المنصة" /></span>
+              ) : null}
+            </div>
+            <div className="mt-2">
+              {block.lines.map((line) => (
+                <div key={line.key} className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px] last:border-b-0">
+                  <span className="min-w-0 font-semibold text-muted">{en ? line.en : line.ar}</span>
+                  <span className={`num shrink-0 font-bold ${line.amount < 0 ? "text-danger" : "text-ink"}`}>
+                    {line.amount < 0 ? "−" : ""}
+                    <Price p={Math.abs(line.amount)} />
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-1.5 flex items-center justify-between border-t border-line pt-2 text-[13px] font-extrabold">
+              <span>{en ? block.totalEn : block.totalAr}</span>
+              <span className={`num ${tone}`}>
+                <Price p={block.total} />
               </span>
             </div>
-          );
-        })}
-      </div>
+          </div>
+        );
+      })}
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
-        <div className="flex items-center justify-between">
-          <div className="text-[13px] font-bold"><T ar="حالة التحويل" /></div>
-          <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${st.stillDue > 0 ? "bg-ambersoft text-warn" : "bg-oksoft text-ok"}`}>
-            {st.stillDue > 0 ? <T ar="مستحق" /> : <T ar="اتحول بالكامل" />}
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-[14px] font-extrabold"><T ar="النتيجة" /></div>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+              owedToHer ? "bg-oksoft text-ok" : settled ? "bg-neutralsoft text-muted" : "bg-dangersoft text-danger"
+            }`}
+          >
+            {owedToHer ? <T ar="مستحق لك" /> : settled ? <T ar="الحساب متساوي" /> : <T ar="مستحق عليك للمنصة" />}
           </span>
         </div>
-        <div className="mt-1.5 flex items-center justify-between text-[13px] font-semibold text-muted">
-          <T ar="اتحوّل لك الشهر ده" /> <span className="num"><Price p={st.transferred} /></span>
+        <div className="mt-1 font-kufi text-[22px] font-extrabold">
+          <span className={owedToHer ? "text-ok" : settled ? "text-ink" : "text-danger"}>
+            <Price p={Math.abs(st.net)} />
+          </span>
         </div>
-        <div className="mt-1 flex items-center justify-between text-[13px] font-extrabold">
-          <T ar="الباقي لك" /> <span className="num text-rosedeep"><Price p={st.stillDue} /></span>
+        <div className="num mt-1 text-[12px] font-semibold leading-relaxed text-muted">
+          <T ar="اللي المنصة شايلاه لك" /> <Price p={st.held.total} /> <span className="mx-1">−</span> <T ar="اللي عليك" />{" "}
+          <Price p={st.owed.total} />
+        </div>
+
+        <div className="mt-2.5 border-t border-line pt-2">
+          <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
+            <T ar="اتحوّل لك الشهر ده" /> <span className="num"><Price p={st.transferred} /></span>
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[13px] font-extrabold">
+            <span>{owedToHer ? <T ar="الباقي لك" /> : <T ar="الباقي عليك" />}</span>
+            <span className={`num ${st.balance < 0 ? "text-danger" : "text-rosedeep"}`}>
+              <Price p={Math.abs(st.balance)} />
+            </span>
+          </div>
         </div>
 
         {st.transfers.length ? (
@@ -96,11 +133,53 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
               </Link>
             ))}
           </div>
-        ) : (
-          <div className="mt-2 rounded-xl bg-neutralsoft px-2.5 py-2 text-[12px] font-semibold text-muted">
-            <T ar="لسه مفيش تحويلات مسجّلة الشهر ده." />
+        ) : null}
+      </div>
+
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="flex items-center justify-between">
+          <div className="text-[13px] font-bold"><T ar="التوصيل — خط المنصة" /></div>
+          <span className="num text-[13px] font-bold"><Price p={st.delivery.fee} /></span>
+        </div>
+        <div className="mt-1 text-[12px] font-semibold leading-relaxed text-muted">
+          {st.delivery.withSalon > 0 ? (
+            <T ar="مش من حقك. العميلة بتدفعه للمنصة وقت الطلب، وعلى طلبات الدفع عند الاستلام بتستلميه كاش مع الطلب — والجزء ده متحسب في «مستحق عليك» فوق." />
+          ) : (
+            <T ar="مش من حقك ولا عليك، ومش داخل الصافي. العميلة بتدفعه للمنصة وقت الطلب." />
+          )}
+        </div>
+        <div className="num mt-1.5 flex flex-wrap gap-x-3 text-[12px] font-semibold text-muted">
+          <span><T ar="مع المنصة" /> <Price p={st.delivery.withPlatform} /></span>
+          <span><T ar="استلمتيه كاش" /> <Price p={st.delivery.withSalon} /></span>
+        </div>
+      </div>
+
+      {st.inTransit.orders > 0 ? (
+        <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+          <div className="text-[13px] font-bold"><T ar="لسه مش فلوس" /></div>
+          <div className="num mt-1 space-y-0.5 text-[12px] font-semibold text-muted">
+            {st.inTransit.cod ? (
+              <div className="flex items-center justify-between">
+                <T ar="طلبات كاش لسه ما اتحصّلتش" /> <Price p={st.inTransit.cod} />
+              </div>
+            ) : null}
+            {st.inTransit.awaitingPayment ? (
+              <div className="flex items-center justify-between">
+                <T ar="طلبات إنستاباي لسه ما اتأكدتش" /> <Price p={st.inTransit.awaitingPayment} />
+              </div>
+            ) : null}
           </div>
-        )}
+        </div>
+      ) : null}
+
+      {st.pendingSubscription > 0 ? (
+        <div className="mx-[22px] mt-3 rounded-xl bg-ambersoft p-2.5 text-[12px] font-semibold leading-relaxed text-warn">
+          <T ar="اشتراك الشهر لسه ما اتسجلش — مش داخل الحساب ده." /> <span className="num"><Price p={st.pendingSubscription} /></span>
+        </div>
+      ) : null}
+
+      <div className="mx-[22px] mt-3 rounded-xl bg-card p-2.5 text-[12px] font-semibold leading-relaxed text-muted shadow-soft">
+        <T ar="الاشتراك والعمولة بيتخصموا من فلوس المتجر اللي عند المنصة — مش بتحوّلي حاجة، والكاش اللي بتحصليه من عملائك بيفضل معاك." />
       </div>
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
@@ -111,10 +190,6 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
           <a href="/api/export?what=customers" className="flex h-9 items-center rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="العملاء" /></a>
           <a href="/api/export?what=orders" className="flex h-9 items-center rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-ink"><T ar="طلبات المتجر" /></a>
         </div>
-      </div>
-
-      <div className="mx-[22px] mt-3 rounded-xl bg-card p-2.5 text-[12px] font-semibold leading-relaxed text-muted shadow-soft">
-        <T ar="التوصيل على طلبات المتجر بيتحسب مرة واحدة على الطلب وبيكون خط للمنصة، مش جزء من صافي حسابك. والكاش اللي بتحصليه من عملائك مسجّل هنا كمرجع، مش مبلغ عليكي." />
       </div>
     </div>
   );
