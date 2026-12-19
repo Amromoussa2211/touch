@@ -10,7 +10,7 @@ Two commercial rules shape the whole design:
 
 * **The customer pays the provider on site.** Touch never takes customer money. There is no card form
   anywhere in the customer flow.
-* **Touch earns 499 EGP per salon per month plus 1% commission on card payments only.** Cash carries no
+* **Touch earns 499 EGP per salon per month plus 4% commission on card payments only.** Cash carries no
   commission. Subscription and commission are always two separate ledger lines and are never summed onto
   a booking.
 
@@ -231,7 +231,7 @@ run by the deploy.
 
 * Prices and amounts are integer piasters; `formatEGP`/`Price` render them.
 * A booking's price is the service price; the platform never adds anything to it.
-* `Payment` records `CASH` or `CARD`. On card, a `COMMISSION` ledger line of 1% is written; on cash, no
+* `Payment` records `CASH` or `CARD`. On card, a `COMMISSION` ledger line of 4% is written; on cash, no
   commission line is written at all. The admin dashboard shows subscriptions and commissions as two
   separate numbers and sums them only as "platform revenue".
 * Subscription invoices are their own ledger lines (`SUBSCRIPTION`), per provider, per month.

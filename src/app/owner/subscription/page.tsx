@@ -37,7 +37,7 @@ export default async function SubscriptionPage() {
           <div className="text-[13px] font-bold opacity-80"><T ar="اشتراكك الشهري" /></div>
           <div className="mt-1 font-kufi text-[24px] font-bold leading-none"><T ar="من غير اشتراك" /></div>
           <div className="mt-1.5 text-[13px] font-semibold opacity-85">
-            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة 1% بس على كل حجز" />
+            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة 4% بس على حجوزات الكارت" />
           </div>
         </div>
 
@@ -76,7 +76,7 @@ export default async function SubscriptionPage() {
 
         <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-bold"><T ar="عمولات الشهر (1%)" /></span>
+            <span className="text-[13px] font-bold"><T ar="عمولات الشهر (4%)" /></span>
             <span className="num text-[13px] font-extrabold text-rosedeep"><Price p={monthCommission} /></span>
           </div>
           <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="بتتسجل بند لوحدها لكل حجز في دفتر الحسابات — مش بتتجمع على سعر الخدمة ومش بتتخصم من العميلة" /> </div>
@@ -137,7 +137,7 @@ export default async function SubscriptionPage() {
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center justify-between">
-          <span className="text-[13px] font-bold"><T ar="عمولات الشهر (1%)" /></span>
+          <span className="text-[13px] font-bold"><T ar="عمولات الشهر (4%)" /></span>
           <span className="num text-[13px] font-extrabold text-rosedeep"><Price p={monthCommission} /></span>
         </div>
         <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="بتتسجل بند لوحدها لكل حجز في دفتر الحسابات — مش بتتجمع على سعر الخدمة ومش بتتخصم من العميلة" /> </div>

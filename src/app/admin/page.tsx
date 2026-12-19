@@ -85,7 +85,7 @@ export default async function AdminHome() {
         <div className="rounded-2xl bg-white/[.07] p-3">
           <div className="text-[13px] font-bold text-white/50"><T ar="عمولة المنصة (كارت)" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.commissionTotal} /></div>
-          <div className="mt-1 text-[13px] font-bold text-white/40"><T ar="1% على الكارت بس · من دفتر العمولات" /></div>
+          <div className="mt-1 text-[13px] font-bold text-white/40"><T ar="4% على الكارت بس · من دفتر العمولات" /></div>
         </div>
         <div className="rounded-2xl bg-white/[.07] p-3">
           <div className="text-[13px] font-bold text-white/50"><T ar="إجمالي المحصّل من العميلات" /></div>

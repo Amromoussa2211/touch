@@ -115,11 +115,11 @@ Any other number creates a new customer account. All numbers in the seed are fic
 - The customer pays the **full service price to the provider, on site**: cash, or card on the
   provider's own machine.
 - The provider pays the platform two separate things: a **flat monthly subscription** (499 EGP for a
-  salon, nothing for an independent stylist) and a **1% commission on card bookings**. Cash bookings
+  salon, nothing for an independent stylist) and a **4% commission on card bookings**. Cash bookings
   carry no commission unless `COMMISSION_ON_CASH=1`.
 - Each is its own row in `LedgerEntry`. They are never summed onto one booking, and the commission is
   never deducted from the service price.
-- Money is stored in integer piasters, so a 3.5 EGP commission is exact.
+- Money is stored in integer piasters, so a 14 EGP commission on a 350 EGP booking is exact.
 
 ## Repository layout
 

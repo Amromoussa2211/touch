@@ -1,6 +1,6 @@
 // Touch / لمسة — salon & spa booking platform
-// Money is stored in piasters (1 EGP = 100) as integers, so 1% commission lines
-// like 3.5 EGP stay exact and are never rounded onto a booking.
+// Money is stored in piasters (1 EGP = 100) as integers, so a 4% commission line
+// like 14 EGP on a 350 EGP booking stays exact and are never rounded onto a booking.
 
 generator client {
   provider = "prisma-client-js"

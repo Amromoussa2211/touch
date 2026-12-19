@@ -7,7 +7,7 @@ import { MrrLabel } from "@/components/mrr-label";
 export default async function RevenuePage() {
   const stats = await platformStats();
   const mr = stats.mr;
-  // commission is 1% of a card payment, so the average is over the salons that paid one this
+  // commission is 4% of a card payment, so the average is over the salons that paid one this
   // month, not over every subscription row: stylists pay no subscription and a salon with no
   // card booking carries no commission, and dividing by them reported a number nobody earned
   const avgCommission = stats.commissionSalons > 0 ? Math.round(stats.commissionTotal / stats.commissionSalons) : 0;
@@ -40,10 +40,10 @@ export default async function RevenuePage() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[13px] font-bold"><T ar="عمولة على الحجز" /></div>
-              <div className="text-[13px] font-semibold text-white/45"><T ar="1% على كل حجز — حجز 350 ج.م = 3.5 ج.م" /></div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="4% على حجوزات الكارت — حجز 350 ج.م = 14 ج.م" /></div>
             </div>
             <div className="text-left">
-              <div className="num font-kufi text-[16px] font-bold">1%</div>
+              <div className="num font-kufi text-[16px] font-bold">4%</div>
               <div className="text-[13px] font-semibold text-white/45"><T ar="من سعر الخدمة" /></div>
             </div>
           </div>
@@ -66,7 +66,7 @@ export default async function RevenuePage() {
         <div className="text-[13px] font-bold"><T ar="الشهر الحالي من الداتا" /></div>
         {[
           { k: "subs", l: <><T ar="اشتراك شهري متكرر (MRR)" /> · <MrrLabel mr={mr} /></>, v: <Price p={stats.mrr} /> },
-          { k: "comm", l: <T ar="عمولات (1% من الحجوزات)" />, v: <Price p={stats.commissionTotal} /> },
+          { k: "comm", l: <T ar="عمولات (4% من الحجوزات)" />, v: <Price p={stats.commissionTotal} /> },
         ].map((r) => (
           <div key={r.k} className="mt-1.5 flex items-center justify-between gap-2 text-[13px]">
             <span className="min-w-0 font-semibold text-white/55">{r.l}</span>
