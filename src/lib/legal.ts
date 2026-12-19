@@ -12,9 +12,10 @@
  * move an appointment (it is 2 hours), and a salon dropping out of search when its
  * subscription is late (it does not — only the platform hides a page, and it says why).
  *
- * Version 1.3: the numbers in this text are no longer written here. Section 5 and section 6
- * carry {commission}, {subscription}, {trial} and {delivery}, filled at render from
- * src/lib/money-settings.ts, so the terms cannot state a rate the platform is not charging.
+ * The numbers in this text are not written here: section 5 and section 6 carry {commission},
+ * {subscription}, {trial} and {delivery}, filled at render from src/lib/money-settings.ts, so
+ * the terms cannot state a rate the platform is not charging. The wording did not change with
+ * that, which is why it is still version 1.2.
  *
  * Version 1.2, same day: the card commission moved from 1% to 5%, because 1% did not cover
  * the payment gateway's 2.5% + 2.5 EGP. Section 5 also says which rate applies to a payment
@@ -22,7 +23,7 @@
  *
  * Replacing the text is a new version: every consent record keeps the version it accepted.
  */
-export const LEGAL_VERSION = "1.3 · 19 ديسمبر 2026";
+export const LEGAL_VERSION = "1.2 · 19 ديسمبر 2026";
 
 export type LegalKind = "TERMS" | "PRIVACY";
 

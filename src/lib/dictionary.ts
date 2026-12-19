@@ -1795,7 +1795,7 @@ export const EN: Record<string, string> = {
   "ممنوع أي محتوى مسيء أو تهديد أو بيانات شخصية لحد تاني أو محتوى مضلل. الصور اللي بترفعيها — غلاف الصفحة وصور الفريق وصور المنتجات — بتتراجع قبل ما تظهر للعملاء، والصور اللي اتنشرت قبل كده مابتتأثرش. الصورة المرفوضة بيوصلك سبب رفضها مكتوب.": "Abusive content, threats, another person's private details and anything misleading are not allowed. The photos you upload — the page cover, team photos and product photos — are reviewed before they show to customers, and photos already published are not affected. A photo that is turned down reaches you with its reason in writing.",
 
   // --- the terms and privacy text, in the English a native reader expects (19 Dec 2026) ---
-  "1.3 · 19 ديسمبر 2026": "1.3 · 19 December 2026",
+  "1.2 · 19 ديسمبر 2026": "1.2 · 19 December 2026",
   "Touch (تاتش)": "Touch",
   "التجمع الخامس، شارع الجزيرة، القاهرة، مصر": "Fifth Settlement, El Gezira Street, Cairo, Egypt",
   "قانون جمهورية مصر العربية": "the law of the Arab Republic of Egypt",
