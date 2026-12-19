@@ -153,6 +153,7 @@ export type SalonMoney = {
     shopSales: number;
     shopOrders: number;
     shopCommission: number;
+    /** the gross the platform received: the commission is taken off in `owed`, once */
     total: number;
   };
   /** what the platform is owed by the salon, and pays itself by deduction */
@@ -160,6 +161,8 @@ export type SalonMoney = {
     subscription: number;
     commission: number;
     shopCommission: number;
+    /** the delivery fee she took in cash at the door: Touch's money, in her hand */
+    delivery: number;
     total: number;
   };
   /** the platform's own line: never her money, whichever way it was collected */
@@ -248,7 +251,7 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
       type: s.type,
       collected: { bookingsCash: 0, bookingsCard: 0, bookingCount: 0, shopCod: 0, total: 0 },
       held: { shopSales: 0, shopOrders: 0, shopCommission: 0, total: 0 },
-      owed: { subscription: 0, commission: 0, shopCommission: 0, total: 0 },
+      owed: { subscription: 0, commission: 0, shopCommission: 0, delivery: 0, total: 0 },
       delivery: { fee: 0, withPlatform: 0, withSalon: 0 },
       inTransit: { cod: 0, awaitingPayment: 0, orders: 0 },
       pendingSubscription: 0,
@@ -334,9 +337,14 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
 
   for (const row of rows.values()) {
     row.collected.total = row.collected.bookingsCash + row.collected.bookingsCard + row.collected.shopCod;
-    row.held.total = row.held.shopSales - row.held.shopCommission;
+    // held is the gross the platform received. The commission is one debt, in `owed`, and
+    // taking it off here as well would charge the salon twice and flip the sign.
+    row.held.total = row.held.shopSales;
     row.owed.shopCommission = row.held.shopCommission;
-    row.owed.total = row.owed.subscription + row.owed.commission + row.owed.shopCommission;
+    // the delivery fee a salon took in cash at the door is the platform's money sitting in
+    // her hand, so it is a debt like the subscription, not a platform cost she never saw
+    row.owed.delivery = row.delivery.withSalon;
+    row.owed.total = row.owed.subscription + row.owed.commission + row.owed.shopCommission + row.owed.delivery;
     // the whole point: only money the platform holds can be owed to her, and only what she
     // owes can be taken off it
     row.net = row.held.total - row.owed.total;
@@ -368,11 +376,10 @@ function blocksOf(row: SalonMoney): StatementBlock[] {
       key: "held",
       ar: "فلوس المنصة بتحتفظ بها لك",
       en: "Money the platform holds for you",
-      hintAr: "العميلة دفعت للمنصة، والمنصة هتدفعهم لك أو تخصم منهم اللي عليك.",
-      hintEn: "The customer paid the platform, and it pays this out to you or offsets what you owe.",
+      hintAr: "العميلة دفعت للمنصة، والمنصة هتدفعهم لك أو تخصم منهم اللي عليك. عمولة المتجر متحسوبة في اللي عليك تحت.",
+      hintEn: "The customer paid the platform, and it pays this out to you or offsets what you owe. The shop commission is counted in what you owe, below.",
       lines: [
         { key: "shopSales", ar: "طلبات متجر مدفوعة للمنصة", en: "Shop orders the customer paid to Touch", amount: row.held.shopSales },
-        { key: "shopCommission", ar: "عمولة المنصة على المتجر", en: "The platform's cut on the shop", amount: -row.held.shopCommission },
       ],
       total: row.held.total,
       totalAr: "اللي المنصة شايلاه لك",
@@ -388,6 +395,10 @@ function blocksOf(row: SalonMoney): StatementBlock[] {
         { key: "subscription", ar: "اشتراكك الشهري", en: "Your monthly subscription", amount: -row.owed.subscription },
         { key: "commission", ar: "عمولة 1% على الحجوزات بالكارت", en: "1% commission on card bookings", amount: -row.owed.commission },
         { key: "shopCommissionOwed", ar: "عمولة المتجر", en: "Shop commission", amount: -row.owed.shopCommission },
+        // only when she actually took one in cash: a fee she never touched is not her debt
+        ...(row.owed.delivery
+          ? [{ key: "deliveryOwed", ar: "توصيل Touch استلمتيه كاش مع الطلب", en: "Touch delivery you took in cash at the door", amount: -row.owed.delivery }]
+          : []),
       ],
       total: row.owed.total,
       totalAr: "الإجمالي اللي عليك",
@@ -421,7 +432,17 @@ export type PlatformMoney = {
   /** shop money the platform is holding for salons */
   heldForSalons: { shopSales: number; shopCommission: number; total: number; deliveryWithPlatform: number };
   /** what the salons owe the platform, and how much of it is already deducted */
-  owedBySalons: { subscription: number; commission: number; shopCommission: number; total: number; deducted: number; stillOwed: number; salonsOwing: number };
+  owedBySalons: {
+    subscription: number;
+    commission: number;
+    shopCommission: number;
+    /** delivery fees the salons took in cash at the door: Touch's money, in their hands */
+    delivery: number;
+    total: number;
+    deducted: number;
+    stillOwed: number;
+    salonsOwing: number;
+  };
   /** what is still in transit: not money yet, on either side */
   inTransit: { cod: number; awaitingPayment: number; orders: number };
   shop: { sales: number; orders: number; cancelled: number };
@@ -456,7 +477,8 @@ export async function platformMoney(period: string): Promise<PlatformMoney> {
   const subscription = sum((r) => r.owed.subscription);
   const commission = sum((r) => r.owed.commission);
   const shopCommission = sum((r) => r.owed.shopCommission);
-  const owedTotal = subscription + commission + shopCommission;
+  const deliveryOwed = sum((r) => r.owed.delivery);
+  const owedTotal = subscription + commission + shopCommission + deliveryOwed;
   const payable = sum((r) => Math.max(0, r.net));
   const stillOwed = sum((r) => Math.max(0, -r.net));
   // how much of the debt the platform already took off the money it holds
@@ -487,6 +509,7 @@ export async function platformMoney(period: string): Promise<PlatformMoney> {
       subscription,
       commission,
       shopCommission,
+      delivery: deliveryOwed,
       total: owedTotal,
       deducted,
       stillOwed,

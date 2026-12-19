@@ -142,7 +142,11 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
           <span className="num text-[13px] font-bold"><Price p={st.delivery.fee} /></span>
         </div>
         <div className="mt-1 text-[12px] font-semibold leading-relaxed text-muted">
-          <T ar="مش من حقك ولا عليك، ومش داخل الصافي. العميلة بتدفعه للمنصة وقت الطلب، وعلى طلبات الدفع عند الاستلام بتستلميه كاش وبتسلّميه للمنصة." />
+          {st.delivery.withSalon > 0 ? (
+            <T ar="مش من حقك. العميلة بتدفعه للمنصة وقت الطلب، وعلى طلبات الدفع عند الاستلام بتستلميه كاش مع الطلب — والجزء ده متحسب في «مستحق عليك» فوق." />
+          ) : (
+            <T ar="مش من حقك ولا عليك، ومش داخل الصافي. العميلة بتدفعه للمنصة وقت الطلب." />
+          )}
         </div>
         <div className="num mt-1.5 flex flex-wrap gap-x-3 text-[12px] font-semibold text-muted">
           <span><T ar="مع المنصة" /> <Price p={st.delivery.withPlatform} /></span>

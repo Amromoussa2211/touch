@@ -109,7 +109,6 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
         "text-warnon",
         [
           { k: "hs", l: <T ar="طلبات متجر مدفوعة للمنصة" />, v: money.heldForSalons.shopSales },
-          { k: "hc", l: <T ar="عمولة متجر" />, v: -money.heldForSalons.shopCommission },
         ],
         { l: <T ar="توصيل للمنصة (مش للصالون)" />, v: money.heldForSalons.deliveryWithPlatform }
       )}
@@ -123,6 +122,7 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
           { k: "os", l: <T ar="اشتراكات الشهر" />, v: owed.subscription },
           { k: "oc", l: <T ar="عمولة 1% على حجوزات الكارت" />, v: owed.commission },
           { k: "osc", l: <T ar="عمولة المتجر" />, v: owed.shopCommission },
+          ...(owed.delivery ? [{ k: "od", l: <T ar="توصيل استلموه كاش عند التسليم" />, v: owed.delivery }] : []),
         ],
         { l: <T ar="منها اتخصم من فلوس المنصة" />, v: owed.deducted }
       )}
@@ -148,8 +148,7 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
           </div>
         </div>
         <div className="mt-2 rounded-xl bg-black/20 px-2.5 py-2 text-[12px] font-semibold leading-relaxed text-white/45">
-          <T ar="المنصة شايلة" /> <Price p={money.heldForSalons.total} /> <T ar="+ توصيل" /> <Price p={money.heldForSalons.deliveryWithPlatform} /> ·{" "}
-          <T ar="بتخصم منها" /> <Price p={owed.deducted} /> · <T ar="وبتدفع للصالونات" /> <Price p={money.totals.payable} />
+          <T ar="المنصة شايلة للصالونات" /> <Price p={money.heldForSalons.total} /> · <T ar="بتخصم منها" /> <Price p={owed.deducted} /> · <T ar="وبتدفع للصالونات" /> <Price p={money.totals.payable} />
         </div>
       </div>
 

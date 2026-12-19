@@ -1615,4 +1615,9 @@ export const EN: Record<string, string> = {
   "في الطريق": "In transit",
   "مفيش تحويل — الصالون مدين للمنصة، والتخصم من مبيعات المتجر الجاية.": "No transfer — the salon owes the platform, and it comes off next month's shop sales.",
   "تسجيل التحويل بيسجل إن التحويل حصل ووقته وطريقته — المنصة مش بتحوّل فلوس من هنا. والاشتراك والعمولة بيتخصموا من فلوس المتجر اللي عند المنصة.": "Recording a transfer records that it happened, when and how — the platform moves no money from here. The subscription and the commission come off the shop money the platform holds.",
+  "توصيل استلموه كاش عند التسليم": "Delivery they took in cash at the door",
+  "المنصة شايلة للصالونات": "The platform holds for salons",
+  "مش من حقك. العميلة بتدفعه للمنصة وقت الطلب، وعلى طلبات الدفع عند الاستلام بتستلميه كاش مع الطلب — والجزء ده متحسب في «مستحق عليك» فوق.": "Not yours. The customer pays it to the platform at checkout, and on cash-on-delivery orders you take it in cash with the order — that part is counted in what you owe, above.",
+  "توصيل Touch استلمتيه كاش مع الطلب": "Touch delivery you took in cash at the door",
+  "العميلة دفعت للمنصة، والمنصة هتدفعهم لك أو تخصم منهم اللي عليك. عمولة المتجر متحسوبة في اللي عليك تحت.": "The customer paid the platform, and it pays this out to you or offsets what you owe. The shop commission is counted in what you owe, below.",
 };
