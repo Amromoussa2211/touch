@@ -37,7 +37,7 @@ export default async function SubscriptionPage() {
           <div className="text-[13px] font-bold opacity-80"><T ar="اشتراكك الشهري" /></div>
           <div className="mt-1 font-kufi text-[24px] font-bold leading-none"><T ar="من غير اشتراك" /></div>
           <div className="mt-1.5 text-[13px] font-semibold opacity-85">
-            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة 4% بس على حجوزات الكارت" />
+            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة 6% بس على حجوزات الكارت" />
           </div>
         </div>
 

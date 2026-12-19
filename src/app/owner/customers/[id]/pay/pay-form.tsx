@@ -101,7 +101,7 @@ export function PayForm({
             <><T ar="الختم" /><span className="num">{stampsAfter}</span><T ar="من" /><span className="num">{total}</span><T ar="في كارت العميلة" /></>
           )}
         </div>
-        <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="عمولة Touch 4% بتتسجل كبند لوحدها في دفتر الحسابات على الدفع بالكارت بس — الكاش من غير عمولة، ومش بتتخصم من سعر الخدمة" /> </div>
+        <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="عمولة Touch 6% بتتسجل كبند لوحدها في دفتر الحسابات على الدفع بالكارت بس — الكاش من غير عمولة، ومش بتتخصم من سعر الخدمة" /> </div>
       </div>
 
       <button

@@ -41,8 +41,8 @@ export function formatEGP(piasters: number): string {
   return `${egpNumber(piasters)} ج.م`;
 }
 
-/** commission on a service price, in piasters (350 ج.م at 4% -> 14 ج.م) */
-export function commissionFor(price: number, rate = 0.04): number {
+/** commission on a service price, in piasters (350 ج.م at 6% -> 21 ج.م) */
+export function commissionFor(price: number, rate = 0.06): number {
   return Math.round(price * rate);
 }
 
