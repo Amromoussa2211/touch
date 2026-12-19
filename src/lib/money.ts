@@ -10,7 +10,11 @@ export function egp(pounds: number): number {
 /** 35000 -> "350"  |  3550 -> "3.5" */
 export function egpNumber(piasters: number): string {
   const pounds = piasters / EGP;
-  return Number.isInteger(pounds) ? String(pounds) : pounds.toFixed(2).replace(/0$/, "");
+  const plain = Number.isInteger(pounds) ? String(pounds) : pounds.toFixed(2).replace(/0$/, "");
+  // thousands grouped, so a reader can size the number at a glance: 20,166.5, not 20166.5
+  const [whole, fraction] = plain.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return fraction ? `${grouped}.${fraction}` : grouped;
 }
 
 /** the currency each market prices in */
