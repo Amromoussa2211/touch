@@ -5,6 +5,7 @@ import { SalonFlipCard } from "@/components/salon-flip-card";
 import { SalonCardBack, SalonCardFront, type CardSalon } from "@/components/salon-card-faces";
 import { T, useLocale } from "@/components/t";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LocaleSwitch } from "@/components/locale-switch";
 import { MapView } from "@/components/map-view";
 import {
   IconCalendar, IconCard, IconCash, IconChart, IconCheck, IconClock, IconFlip,
@@ -241,6 +242,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
             <a href="#numbers">الأرقام</a>
           </nav>
           <div className="flex items-center gap-2">
+            <LocaleSwitch locale={locale} back="/landing" />
             <ThemeToggle compact />
             <a className="btn btn-main" href={WHATSAPP_DEMO} target="_blank" rel="noreferrer" style={{ height: 44, padding: "0 18px", fontSize: 13.5 }}>
               <IconWhatsApp size={15} /> احجز ديمو

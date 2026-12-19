@@ -3,7 +3,10 @@ import "./globals.css";
 import "leaflet/dist/leaflet.css";
 import { dirOf } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/session";
+import { consentExempt, missingConsents } from "@/lib/consent";
 import { LocaleProvider } from "@/components/t";
 import { Splash } from "@/components/splash";
 import { ButterflyCursor } from "@/components/butterfly-cursor";
@@ -34,6 +37,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const jar = await cookies();
   const theme = jar.get("touch_theme")?.value;
+  // the terms promise a prompt when the text changes, so a signed-in person with no row
+  // for the current version is sent to one screen that asks. Narrow on purpose: it fires
+  // only for somebody who is signed in, only off the legal pages themselves, and never
+  // for an admin (the platform's own operator reads the text as the author of it).
+  const path = (await headers()).get("x-touch-path") ?? "";
+  const session = await getSession();
+  if (session && session.role !== "SUPER_ADMIN" && path && !consentExempt(path)) {
+    const missing = await missingConsents(session.userId);
+    if (missing.length) redirect(`/consent?next=${encodeURIComponent(path)}`);
+  }
   return (
     <html lang={locale} dir={dirOf(locale)} data-theme={theme === "dark" ? "dark" : theme === "light" ? "light" : undefined}
       data-brand={DEFAULT_BRAND} suppressHydrationWarning>

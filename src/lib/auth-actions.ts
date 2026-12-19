@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { db } from "./db";
 import { isStoredImage } from "./storage";
+import { recordConsent } from "./consent";
 import { setSession, clearSession, currentUser, homeFor, SIGNUP_TYPE_COOKIE } from "./session";
 import { CONFIG } from "./config";
 import { randomInt } from "node:crypto";
@@ -130,6 +131,9 @@ export async function completeSignup(formData: FormData) {
   const user = await db.user.create({
     data: { phone, name, district, role: provider ? "SALON_OWNER" : "CUSTOMER", avatarUrl: isStoredImage(avatarUrl) ? avatarUrl : null },
   });
+  // the signup screen says "أوافق على الشروط والأحكام وسياسة الخصوصية" before the number is
+  // entered, so the account that screen creates carries that acceptance with its version
+  await recordConsent(user.id);
   await setSession({ userId: user.id, role: user.role, name: user.name, phone: user.phone });
   jar.delete(PENDING);
   // the type stays: the join screen is the next page and it is the only thing that knows

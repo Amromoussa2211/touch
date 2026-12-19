@@ -4,6 +4,8 @@ import { AdminNav } from "@/components/nav";
 import { logout } from "@/lib/auth-actions";
 import { T } from "@/components/t";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LocaleSwitch } from "@/components/locale-switch";
+import { getLocale } from "@/lib/locale";
 import { NotificationBell } from "@/components/notification-bell";
 import { hasPushSubscription, unreadCount } from "@/lib/notifications";
 import { PushPrompt } from "@/components/push-prompt";
@@ -13,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect("/welcome");
   if (user.role !== "SUPER_ADMIN") redirect(user.role === "SALON_OWNER" ? "/owner" : "/");
   const [unread, pushOn] = await Promise.all([unreadCount(user.id), hasPushSubscription(user.id)]);
+  const locale = await getLocale();
   return (
     <div className="dark-bg mx-auto min-h-dvh w-full max-w-[430px] pb-[92px] text-white md:max-w-[1100px] md:px-6">
       {/* a clear way out of the admin account: Amr switches to a customer to test */}
@@ -21,6 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <T ar="الداخل:" /> {user.name}
         </span>
         <div className="flex items-center gap-2">
+        <LocaleSwitch locale={locale} back="/admin" />
         <NotificationBell count={unread} dark />
         <ThemeToggle compact />
         <form action={logout}>

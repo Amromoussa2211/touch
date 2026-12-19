@@ -21,6 +21,7 @@ export type AuditAction =
   | "IMAGE_RESTORED"
   | "PHOTO_APPROVED"
   | "PHOTO_REJECTED"
+  | "CONSENT_ACCEPTED"
   | "USER_BLOCKED"
   | "USER_RESTORED"
   | "ACCOUNT_DELETED"

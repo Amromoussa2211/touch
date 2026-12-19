@@ -17,7 +17,11 @@ export function middleware(req: NextRequest) {
   if (pathname === "/join" || pathname === "/join/") {
     return NextResponse.redirect(new URL("/join/stylist", req.url));
   }
-  return NextResponse.next();
+  // the layout cannot ask which page it is drawing, so the path rides along with the
+  // request: that is what the consent gate uses to leave the legal pages alone
+  const headers = new Headers(req.headers);
+  headers.set("x-touch-path", pathname);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
