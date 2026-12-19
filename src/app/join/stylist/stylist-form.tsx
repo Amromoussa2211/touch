@@ -253,7 +253,7 @@ export function StylistForm({
                   type="button"
                   onClick={() => setAvatar("")}
                   className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white"
-                  aria-label="حذف الصورة"
+                  aria-label={translate(locale, "حذف الصورة")}
                 >
                   <IconClose size={9} />
                 </button>
@@ -264,7 +264,7 @@ export function StylistForm({
                 onClick={() => avatarRef.current?.click()}
                 className="flex h-full w-full flex-col items-center justify-center gap-1 border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] text-[13px] font-extrabold text-rosedeep"
               >
-                {avatarBusy ? "بنرفع…" : <>+<span>صورتك</span></>}
+                {avatarBusy ? translate(locale, "بنرفع…") : <>+<span>{translate(locale, "صورتك")}</span></>}
               </button>
             )}
           </div>
@@ -337,7 +337,7 @@ export function StylistForm({
                 }`}
               >
                 {on ? <IconCheck size={10} /> : null}
-                {s}
+                {translate(locale, s)}
               </button>
             );
           })}
@@ -353,7 +353,7 @@ export function StylistForm({
                 type="button"
                 onClick={() => setPhotos((prev) => prev.filter((x) => x !== p))}
                 className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white"
-                aria-label="حذف الصورة"
+                aria-label={translate(locale, "حذف الصورة")}
               >
                 <IconClose size={9} />
               </button>
@@ -366,11 +366,11 @@ export function StylistForm({
               className="flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-xl border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] bg-blush2 text-[13px] font-extrabold text-rosedeep"
             >
               {uploading ? (
-                <span className="text-[13px] leading-tight">بنرفع…</span>
+                <span className="text-[13px] leading-tight">{translate(locale, "بنرفع…")}</span>
               ) : (
                 <>
                   <span className="text-[17px] leading-none">+</span>
-                  <span className="text-[13px] leading-tight">صورة</span>
+                  <span className="text-[13px] leading-tight">{translate(locale, "صورة")}</span>
                 </>
               )}
             </button>
@@ -384,7 +384,7 @@ export function StylistForm({
           className="hidden"
           onChange={(e) => upload(e.target.files)}
         />
-        {uploadError ? <div className="mt-2 text-[13px] font-bold text-danger">{uploadError}</div> : null}
+        {uploadError ? <div className="mt-2 text-[13px] font-bold text-danger">{translate(locale, uploadError)}</div> : null}
       </Card>
 
       <Card
@@ -400,7 +400,7 @@ export function StylistForm({
           {rows.map((r, i) => (
             <div key={i} className="flex items-end gap-1.5">
               <label className="min-w-0 flex-1">
-                <span className="mb-1 block text-[13px] font-extrabold text-muted">الخدمة</span>
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">{translate(locale, "الخدمة")}</span>
                 <input
                   value={r.name}
                   onChange={(e) => setRow(i, { name: e.target.value })}
@@ -419,7 +419,7 @@ export function StylistForm({
                 />
               </label>
               <label className="w-[58px] shrink-0">
-                <span className="mb-1 block text-[13px] font-extrabold text-muted">دقيقة</span>
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">{translate(locale, "دقيقة")}</span>
                 <input
                   value={r.min}
                   onChange={(e) => setRow(i, { min: e.target.value.replace(/[^\d]/g, "") })}
