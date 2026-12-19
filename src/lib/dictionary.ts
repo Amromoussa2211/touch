@@ -1620,4 +1620,5 @@ export const EN: Record<string, string> = {
   "مش من حقك. العميلة بتدفعه للمنصة وقت الطلب، وعلى طلبات الدفع عند الاستلام بتستلميه كاش مع الطلب — والجزء ده متحسب في «مستحق عليك» فوق.": "Not yours. The customer pays it to the platform at checkout, and on cash-on-delivery orders you take it in cash with the order — that part is counted in what you owe, above.",
   "توصيل Touch استلمتيه كاش مع الطلب": "Touch delivery you took in cash at the door",
   "العميلة دفعت للمنصة، والمنصة هتدفعهم لك أو تخصم منهم اللي عليك. عمولة المتجر متحسوبة في اللي عليك تحت.": "The customer paid the platform, and it pays this out to you or offsets what you owe. The shop commission is counted in what you owe, below.",
+  "مش من حقك ولا عليك، ومش داخل الصافي. العميلة بتدفعه للمنصة وقت الطلب.": "Neither yours nor charged to you, and not in the net. The customer pays it to the platform at checkout.",
 };
