@@ -382,7 +382,7 @@ export async function ownerLists(salonId: string, tz = "Africa/Cairo") {
   const [twoDays, upcoming, done, missed] = await Promise.all([
     db.booking.findMany({ where: { salonId, startsAt: { gte: start, lt: tomorrowEnd } }, orderBy: { startsAt: "asc" }, include }),
     db.booking.findMany({ where: { salonId, startsAt: { gte: tomorrowEnd }, status: { in: [...open] } }, orderBy: { startsAt: "asc" }, take: 30, include }),
-    db.booking.findMany({ where: { salonId, status: { in: ["COMPLETED", "NO_SHOW", "DECLINED", "CANCELLED"] } }, orderBy: { startsAt: "desc" }, take: 20, include }),
+    db.booking.findMany({ where: { salonId, status: { in: ["COMPLETED", "NO_SHOW", "UNRESOLVED", "DECLINED", "CANCELLED"] } }, orderBy: { startsAt: "desc" }, take: 20, include }),
     db.booking.findMany({
       where: { salonId, startsAt: { lt: now }, status: { in: [...open] } },
       orderBy: { startsAt: "desc" },

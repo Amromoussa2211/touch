@@ -14,6 +14,7 @@ const STATUS: Record<string, string> = {
   CANCELLED: "اتلغى",
   COMPLETED: "خلص",
   NO_SHOW: "ماجتش",
+  UNRESOLVED: "من غير تأكيد",
 };
 
 /**
@@ -97,6 +98,7 @@ export default async function AdminBookings({ searchParams }: { searchParams: Pr
             </div>
             <div className="num mt-0.5 text-[12px] font-semibold text-white/50">
               <ShortDate at={b.startsAt} /> · {clock(b.startsAt, "Africa/Cairo")} · {b.customer.name} · <span dir="ltr">{prettyPhone(b.customer.phone)}</span>
+              {b.source === "salon" ? <span className="text-white/35"> · <T ar="سجّله الصالون" /></span> : null}
             </div>
             <div className="mt-0.5 flex items-center justify-between text-[12px] font-semibold text-white/40">
               <span>{b.payment ? <>{b.payment.method} · <Price p={b.payment.amount} /></> : <T ar="مفيش دفعة مسجلة" />}</span>

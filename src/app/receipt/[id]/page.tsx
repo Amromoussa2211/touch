@@ -53,14 +53,17 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
     CANCELLED: { ar: "الحجز اتلغى", en: "Booking cancelled" },
     DECLINED: { ar: "الصالون رفض الحجز", en: "The salon declined the booking" },
     NO_SHOW: { ar: "الحجز متحضرش", en: "Booking missed" },
+    UNRESOLVED: { ar: "الحجز اتقفل من غير تأكيد", en: "Closed without a confirmed visit" },
   };
   const bookingLabel = BOOKING_LABEL[booking.status] ?? { ar: booking.status, en: booking.status };
   const mark: ReceiptState =
     booking.status === "CONFIRMED" || booking.status === "COMPLETED"
       ? "done"
-      : booking.status === "CANCELLED" || booking.status === "DECLINED" || booking.status === "NO_SHOW"
-        ? "cancelled"
-        : "waiting";
+      : booking.status === "UNRESOLVED"
+        ? "neutral"
+        : booking.status === "CANCELLED" || booking.status === "DECLINED" || booking.status === "NO_SHOW"
+          ? "cancelled"
+          : "waiting";
   const ref = bookingRef(booking.id);
 
   return (

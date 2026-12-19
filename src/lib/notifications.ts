@@ -18,6 +18,7 @@ export type NotificationKind =
   | "BOOKING_DECLINED"
   | "BOOKING_REMINDER_24"
   | "BOOKING_REMINDER_1"
+  | "BOOKING_MANUAL"
   | "OFFER_FROM_FAVORITE"
   // salon owner
   | "BOOKING_REQUEST"
@@ -137,6 +138,16 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `${salon} could not take ${service} · ${we}. Try another time nearby.`,
         href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
         icon: "close",
+      };
+
+    case "BOOKING_MANUAL":
+      return {
+        title: "الصالون سجللك حجز",
+        titleEn: "The salon booked you in",
+        body: `${salon} سجلتلك ${service} · ${wa}. هتلاقيه في حجوزاتك، ولو مش مناسب كلميهم.`,
+        bodyEn: `${salon} booked ${service} for you · ${we}. You will find it in your bookings — call them if it does not suit you.`,
+        href: d.bookingId ? `/booking/${d.bookingId}` : "/bookings",
+        icon: "calendar",
       };
 
     case "BOOKING_REMINDER_24":

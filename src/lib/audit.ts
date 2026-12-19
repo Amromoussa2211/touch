@@ -26,7 +26,12 @@ export type AuditAction =
   | "PHONE_CHANGE_REJECTED"
   | "PRODUCT_SAVED"
   | "PRODUCT_DELETED"
-  | "ORDER_STATUS";
+  | "ORDER_STATUS"
+  | "BOOKING_ATTENDED"
+  | "BOOKING_NO_SHOW"
+  | "BOOKING_UNRESOLVED"
+  | "BOOKING_MANUAL"
+  | "PAYMENT_RECORDED";
 
 export async function audit(entry: {
   action: AuditAction;

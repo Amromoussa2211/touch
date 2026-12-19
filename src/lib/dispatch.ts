@@ -4,6 +4,7 @@ import { pushConfigured, pushNotifications } from "./push";
 import { notify, notifySalonOwner } from "./notifications";
 import { longDateIn } from "./format";
 import { expireUnpaidOrders } from "./shop-actions";
+import { audit } from "./audit";
 
 /**
  * The one clock in the notification system.
@@ -26,18 +27,21 @@ export type DispatchResult = {
   remindersMarked: number;
   ordersExpired: number;
   renewalsReminded: number;
+  visitsClosed: number;
   skipped?: string;
 };
 
 const CLAIM_STALE_MS = 5 * 60 * 1000;
 
 export async function runDispatch(): Promise<DispatchResult> {
-  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0, ordersExpired: 0, renewalsReminded: 0 };
+  const out: DispatchResult = { due: 0, expired: 0, remindersClosed: 0, claimed: 0, sent: 0, failed: 0, gone: 0, remindersMarked: 0, ordersExpired: 0, renewalsReminded: 0, visitsClosed: 0 };
   // a reminder whose appointment has already happened can never be sent: it is closed
   // out with the reason on the row, so the queue stops looking like it is stuck
   out.remindersClosed = await closeRemindersForPastAppointments();
   // a request nobody answered runs out of time and stops holding its slot
   out.expired = await expirePendingRequests();
+  // a visit nobody answered stops waiting to be answered, into a neutral state
+  out.visitsClosed = await closeUnansweredVisits();
   // an InstaPay order nobody paid inside the limit closes itself and the stock goes back
   out.ordersExpired = await expireUnpaidOrders();
   // a week before a subscription renews, the salon hears about it once
@@ -152,6 +156,45 @@ async function expirePendingRequests(): Promise<number> {
     };
     await notify(row.customerId, "BOOKING_EXPIRED", data).catch(() => null);
     await notifySalonOwner(row.salonId, "BOOKING_REQUEST_EXPIRED", { ...data, customer: "العميلة" }).catch(() => null);
+  }
+  return rows.length;
+}
+
+/**
+ * A confirmed appointment whose time passed, that nobody answered.
+ *
+ * The salon is asked, on the day and again in "فات ميعادها", whether the client came or
+ * did not show: that answer is what writes the stamp, the commission or the no-show. When
+ * no answer comes for a whole day the booking closes itself into a neutral state — not
+ * completed, no stamp, no commission, and no blame on either side — so a visit nobody
+ * confirmed stops being an open question that holds a slot's story forever.
+ *
+ * The salon is not told about the close: it can see the state on the booking, and a daily
+ * nag about a day that is already over is noise, not information.
+ */
+async function closeUnansweredVisits(): Promise<number> {
+  let rows: { id: string; customerId: string; salonId: string; startsAt: Date }[] = [];
+  try {
+    rows = await db.$queryRawUnsafe(
+      `UPDATE "Booking" AS b
+          SET "status" = 'UNRESOLVED'
+        WHERE b."status" = 'CONFIRMED'
+          AND b."startsAt" + (b."durationMin" || ' minutes')::interval + interval '24 hours' < now()
+        RETURNING b."id", b."customerId", b."salonId", b."startsAt"`
+    );
+  } catch (e) {
+    console.error("[dispatch] close unanswered visits", e instanceof Error ? e.message : e);
+    return 0;
+  }
+  // the platform closed it, so the log says so with no person's name on it
+  for (const row of rows) {
+    await audit({
+      action: "BOOKING_UNRESOLVED",
+      targetType: "Booking",
+      targetId: row.id,
+      detail: `${longDateIn(row.startsAt, "ar", "Africa/Cairo")} · محدش سجل حضور ولا غياب خلال ٢٤ ساعة`,
+      actor: null,
+    });
   }
   return rows.length;
 }

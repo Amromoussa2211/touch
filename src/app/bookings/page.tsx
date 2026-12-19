@@ -22,6 +22,7 @@ const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "re
   DECLINED: { l: "اعتذر", tone: "red" },
   CANCELLED: { l: "ملغي", tone: "grey" },
   NO_SHOW: { l: "مجتش", tone: "red" },
+  UNRESOLVED: { l: "من غير تأكيد", tone: "grey" },
 };
 
 const CANCEL_WINDOW_MS = 2 * 60 * 60 * 1000;
@@ -88,12 +89,13 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                   <div className="truncate text-[13px] font-semibold text-muted">
                     {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name} · <span className="num">{b.durationMin}</span> <T ar="دقيقة" /> </div>
                   {/* the status sits on its own line, so it cannot crowd the time and the price */}
-                  <div className="mt-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
                     {b.startsAt < now && (b.status === "PENDING" || b.status === "CONFIRMED") ? (
                       <Pill tone="red"><T ar="فات ميعاده" /></Pill>
                     ) : (
                       <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
                     )}
+                    {b.source === "salon" ? <Pill tone="grey"><T ar="سجّله الصالون" /></Pill> : null}
                   </div>
                 </div>
               </div>
@@ -162,6 +164,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                 {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name}
               </div>
               <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · {b.staff.name}</> : null}</div>
+              {b.source === "salon" ? <div className="text-[13px] font-bold text-rosedeep"><T ar="سجّله الصالون" /></div> : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="num text-[13px] font-extrabold"><Price p={b.price} currency={(b.salon.currency ?? "EGP") as any} /></span>
