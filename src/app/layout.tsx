@@ -4,6 +4,10 @@ import "leaflet/dist/leaflet.css";
 import { dirOf } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { cookies } from "next/headers";
+import { getSession } from "@/lib/session";
+import { missingConsents } from "@/lib/consent";
+import { LEGAL_VERSION } from "@/lib/legal";
+import { ConsentBanner } from "@/components/consent-banner";
 import { LocaleProvider } from "@/components/t";
 import { Splash } from "@/components/splash";
 import { ButterflyCursor } from "@/components/butterfly-cursor";
@@ -34,6 +38,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const jar = await cookies();
   const theme = jar.get("touch_theme")?.value;
+  // the terms promise a prompt when the text changes, so a signed-in person with no row
+  // for the current version gets one: a line at the top of the app, never a wall. The
+  // platform's own operator is not asked — he writes the text.
+  const session = await getSession();
+  const needsConsent = session && session.role !== "SUPER_ADMIN" ? (await missingConsents(session.userId)).length > 0 : false;
   return (
     <html lang={locale} dir={dirOf(locale)} data-theme={theme === "dark" ? "dark" : theme === "light" ? "light" : undefined}
       data-brand={DEFAULT_BRAND} suppressHydrationWarning>
@@ -51,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LocaleProvider locale={locale}>
           <StaleChunkGuard />
           <Splash />
+          {needsConsent ? <ConsentBanner version={LEGAL_VERSION} /> : null}
           <ButterflyCursor />
       <DispatchTick />
           {children}
