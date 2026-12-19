@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { partsIn } from "./format";
-import { monthlyPrice, subState, type SubState } from "./subscription";
+import { subState, type SubState } from "./subscription";
+import { getMoney, monthlyPriceFor } from "./money-settings";
 
 /**
  * The subscription, counted once.
@@ -91,13 +92,14 @@ export async function platformMrr(now: Date = new Date()): Promise<PlatformMrr> 
     },
   });
 
+  const money = await getMoney();
   const currentPeriod = periodIn(now);
   const rows: SubscriptionRow[] = salons.map((s) => {
     const sub = s.subscription;
-    const state = subState(sub, now);
+    const state = subState(sub, money.trialDays, now);
     // a salon with no row is priced at what a month would cost her, so the list can say
     // what she would owe instead of leaving the amount blank
-    const price = sub ? sub.price : monthlyPrice(s.type);
+    const price = sub ? sub.price : monthlyPriceFor(money, s.type);
     const renewsAt = sub?.renewsAt ?? null;
     const late = state === "LATE" && renewsAt !== null;
     return {

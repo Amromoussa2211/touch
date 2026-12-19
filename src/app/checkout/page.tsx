@@ -6,8 +6,8 @@ import { CustomerNav, Shell } from "@/components/nav";
 import { customerPendingCount } from "@/lib/queries";
 import { T } from "@/components/t";
 import { CheckoutForm } from "./checkout-form";
-import { DELIVERY_FEE } from "@/lib/shop";
 import { CONFIG } from "@/lib/config";
+import { getMoney } from "@/lib/money-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,7 @@ export default async function Checkout() {
   const user = await currentUser();
   if (!user) redirect("/welcome");
   const pending = await customerPendingCount(user.id);
+  const money = await getMoney();
   const cart = await db.cart.findUnique({
     where: { userId: user.id },
     include: { items: { include: { product: true } } },
@@ -33,7 +34,7 @@ export default async function Checkout() {
       </div>
       <CheckoutForm
         subtotal={subtotal}
-        deliveryFee={DELIVERY_FEE}
+        deliveryFee={money.deliveryFee}
         district={user.district ?? ""}
         phone={user.phone}
         instapayUrl={CONFIG.shopInstapayUrl}

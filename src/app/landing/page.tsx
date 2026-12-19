@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { providerStats } from "@/lib/queries";
-import { CONFIG } from "@/lib/config";
+import { getMoney, pct } from "@/lib/money-settings";
 import { getLocale } from "@/lib/locale";
 import type { CardSalon } from "@/components/salon-card-faces";
 import { Landing } from "./landing";
@@ -55,6 +55,7 @@ const CARD_SELECT = {
 
 export default async function LandingPage() {
   const locale = await getLocale();
+  const money = await getMoney();
 
   let providers = 0;
   let countries = 0;
@@ -123,7 +124,9 @@ export default async function LandingPage() {
       providers={providers}
       countries={countries}
       rating={rating}
-      salonPrice={Math.round(CONFIG.salonSubscriptionPrice / 100)}
+      salonPrice={Math.round(money.subscriptionSalon / 100)}
+      commissionPct={pct(money.commissionSalon)}
+      trialDays={money.trialDays}
     />
   );
 }

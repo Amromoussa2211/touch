@@ -15,6 +15,7 @@ export function PayForm({
   serviceName,
   stampsAfter,
   total,
+  commissionPct,
   rewardReady,
 }: {
   bookingId: string;
@@ -22,6 +23,8 @@ export function PayForm({
   serviceName: string;
   stampsAfter: number;
   total: number;
+  /** the card commission rate as a number to print, from the money settings */
+  commissionPct: string;
   rewardReady?: boolean;
 }) {
   const [method, setMethod] = useState<"CASH" | "CARD">("CASH");
@@ -101,7 +104,7 @@ export function PayForm({
             <><T ar="الختم" /><span className="num">{stampsAfter}</span><T ar="من" /><span className="num">{total}</span><T ar="في كارت العميلة" /></>
           )}
         </div>
-        <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="عمولة Touch 5% بتتسجل كبند لوحدها في دفتر الحسابات على الدفع بالكارت بس — الكاش من غير عمولة، ومش بتتخصم من سعر الخدمة" /> </div>
+        <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="عمولة Touch {pct}% بتتسجل كبند لوحدها في دفتر الحسابات على الدفع بالكارت بس — الكاش من غير عمولة، ومش بتتخصم من سعر الخدمة" vars={{ pct: commissionPct }} /> </div>
       </div>
 
       <button

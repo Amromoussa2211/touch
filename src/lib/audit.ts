@@ -34,7 +34,8 @@ export type AuditAction =
   | "BOOKING_NO_SHOW"
   | "BOOKING_UNRESOLVED"
   | "BOOKING_MANUAL"
-  | "PAYMENT_RECORDED";
+  | "PAYMENT_RECORDED"
+  | "SETTINGS_CHANGED";
 
 export async function audit(entry: {
   action: AuditAction;

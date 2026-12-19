@@ -7,6 +7,7 @@ import { formatEGP } from "@/lib/money";
 import { clock, longDate, shortDate } from "@/lib/format";
 import { T } from "@/components/t";
 import { Clock, LongDate, ShortDate } from "@/components/l10n";
+import { getMoney, pct } from "@/lib/money-settings";
 
 export default async function PayPage({
   params,
@@ -16,6 +17,7 @@ export default async function PayPage({
   searchParams: Promise<{ booking?: string; error?: string; from?: string }>;
 }) {
   const user = (await currentUser())!;
+  const money = await getMoney();
   const salon = (await ownerSalon(user.id))!;
   const { id } = await params;
   const { booking: bookingId, error, from } = await searchParams;
@@ -90,6 +92,7 @@ export default async function PayPage({
         serviceName={target.service.name}
         stampsAfter={stampsAfter}
         total={total}
+        commissionPct={pct(money.commissionSalon)}
         rewardReady={rewardReady}
 
       />

@@ -9,6 +9,7 @@ import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { partsIn } from "@/lib/format";
 import { subState } from "@/lib/subscription";
+import { getMoney } from "@/lib/money-settings";
 
 export default async function SalonAdmin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
   const { id } = await params;
@@ -24,7 +25,8 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
   });
   if (!salon) notFound();
   const subscription = await db.salonSubscription.findUnique({ where: { salonId: salon.id } });
-  const state = subState(subscription);
+  const money = await getMoney();
+  const state = subState(subscription, money.trialDays);
   const subChip =
     state === "ACTIVE"
       ? { l: "نشط", c: "bg-okdeep/30 text-okon" }
@@ -86,11 +88,11 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
         <div className="mx-[22px] mt-3 rounded-2xl border border-[#7A5B2A]/40 bg-[#3A2A16]/60 p-3">
           <div className="text-[13px] font-bold text-warnon"><T ar="من غير اشتراك خالص" /></div>
           <div className="mt-1 text-[12px] font-semibold leading-relaxed text-white/55">
-            <T ar="الصالون معتمد ومفيش له صف اشتراك. ابدئي التجربة (١٤ يوم) وبعدها بيتحسب اشتراك شهر." />
+            <T ar="الصالون معتمد ومفيش له صف اشتراك. ابدئي التجربة ({days} يوم) وبعدها بيتحسب اشتراك شهر." vars={{ days: money.trialDays }} />
           </div>
           <form action={startSalonTrial} className="mt-2">
             <input type="hidden" name="salonId" value={salon.id} />
-            <button className="h-9 w-full rounded-xl bg-rose text-[12px] font-bold text-white"><T ar="ابدئي تجربة ١٤ يوم" /></button>
+            <button className="h-9 w-full rounded-xl bg-rose text-[12px] font-bold text-white"><T ar="ابدئي تجربة {days} يوم" vars={{ days: money.trialDays }} /></button>
           </form>
         </div>
       )}

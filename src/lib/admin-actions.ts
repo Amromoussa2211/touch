@@ -7,7 +7,7 @@ import { currentUser } from "./session";
 import { notifySalonOwner } from "./notifications";
 import { egp } from "./money";
 import { periodLabel, writeLedger } from "./money-ledger";
-import { monthlyPrice, trialPeriod } from "./subscription";
+import { getMoney, monthlyPriceFor, trialPeriodFor } from "./money-settings";
 import { utcFromZoned } from "./format";
 import { audit } from "./audit";
 import { nextMonthStartIn } from "./format";
@@ -76,11 +76,12 @@ export async function startSalonTrial(formData: FormData) {
 
   const existing = await db.salonSubscription.findUnique({ where: { salonId } });
   if (!existing) {
-    const trial = trialPeriod();
+    const money = await getMoney();
+    const trial = trialPeriodFor(money);
     await db.salonSubscription.create({
       data: {
         salonId,
-        price: monthlyPrice(salon.type),
+        price: monthlyPriceFor(money, salon.type),
         status: "ACTIVE",
         startedAt: trial.startedAt,
         renewsAt: trial.renewsAt,

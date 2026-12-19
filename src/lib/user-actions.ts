@@ -11,7 +11,7 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { asLocalPhone } from "./admin-validate";
-import { monthlyPrice, trialPeriod } from "./subscription";
+import { getMoney, monthlyPriceFor, trialPeriodFor } from "./money-settings";
 import type { FormState } from "./admin-crud";
 
 async function requireAdmin() {
@@ -92,9 +92,10 @@ export async function createPlatformUser(_prev: FormState, fd: FormData): Promis
     });
     // she is approved the moment she is created here, so her subscription row has to exist
     // from the same second: a salon approved without one is exactly the limbo this closes
-    const trial = trialPeriod();
+    const money = await getMoney();
+    const trial = trialPeriodFor(money);
     await db.salonSubscription.create({
-      data: { salonId: page.id, price: monthlyPrice("INDIVIDUAL"), status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
+      data: { salonId: page.id, price: monthlyPriceFor(money, "INDIVIDUAL"), status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
     });
   } else {
     await db.user.create({ data: { phone, name, role: role as "CUSTOMER" | "SALON_OWNER" } });

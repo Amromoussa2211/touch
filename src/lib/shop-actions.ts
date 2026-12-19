@@ -18,11 +18,11 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { notify, notifySalonOwner, notifyAdmins } from "./notifications";
 import { egp, formatEGP } from "./money";
+import { getMoney } from "./money-settings";
 import { isUploadedImage, queuePhotoReview } from "./photo-review";
 import { writeLedger } from "./money-ledger";
 import {
   CUSTOMER_CANCELABLE,
-  DELIVERY_FEE,
   MAX_QTY_PER_PRODUCT,
   PRODUCT_CATEGORIES,
   SELLER_NEXT,
@@ -218,7 +218,7 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
   if (phone.length < 10 || phone.length > 15) errors.phone = "اكتبي رقم موبايل صحيح — بيتكلم عليه اللي هيوصّل الطلب.";
 
   const subtotal = items.reduce((n, i) => n + i.product.price * i.qty, 0);
-  const deliveryFee = fulfillment === "DELIVERY" ? DELIVERY_FEE : 0;
+  const deliveryFee = fulfillment === "DELIVERY" ? (await getMoney()).deliveryFee : 0;
   if (subtotal > 0 && subtotal + deliveryFee > egp(20000)) errors.cart = "قيمة الطلب كبيرة أكتر من المسموح في الديمو.";
   if (Object.keys(errors).length) return { errors };
 

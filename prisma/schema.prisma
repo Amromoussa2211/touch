@@ -823,6 +823,17 @@ model AuditLog {
   @@index([action, at])
 }
 
+/// a money number the platform runs on, when it differs from the default in
+/// src/lib/money-settings.ts. The audit log holds who changed it and when.
+model Setting {
+  key           String   @id
+  /// the value as text: a rate is a fraction (0.05), an amount is piasters, a length is days
+  value         String
+  updatedAt     DateTime @updatedAt
+  updatedById   String?
+  updatedByName String?
+}
+
 /// an error the app caught, so it is visible instead of only in a log nobody reads
 model AppError {
   id        String   @id @default(cuid())

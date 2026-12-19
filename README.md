@@ -112,6 +112,14 @@ Any other number creates a new customer account. All numbers in the seed are fic
 
 ## Money model
 
+Every number in this section is a **setting**, not a constant: it lives in
+`src/lib/money-settings.ts` (defaults, ranges, labels) and can be changed at runtime from
+`/admin/settings` by a super admin, which writes a `Setting` row and an audit entry saying who
+changed it, when, and from what. The screens print the number they read, so a change cannot
+leave a screen behind. Money already recorded (a `LedgerEntry` line, a `Payment`) keeps the
+amount it was written with.
+
+
 - The customer pays the **full service price to the provider, on site**: cash, or card on the
   provider's own machine.
 - The provider pays the platform two separate things: a **flat monthly subscription** (499 EGP for a

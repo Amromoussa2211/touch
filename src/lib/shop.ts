@@ -1,8 +1,7 @@
 /** shop vocabulary shared by the server actions and the screens (no "use server" here) */
-import { egp } from "./money";
 
-/** charged once per order, and it is the platform's line: no seller is paid it */
-export const DELIVERY_FEE = egp(40);
+// the delivery fee is a money setting (src/lib/money-settings.ts): charged once per order,
+// and it is the platform's line, so no seller is paid it
 
 export const PRODUCT_CATEGORIES = ["WIGS", "NAILS", "SKINCARE", "LENSES"] as const;
 export type ProductCategoryName = (typeof PRODUCT_CATEGORIES)[number];

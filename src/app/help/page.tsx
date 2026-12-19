@@ -2,6 +2,7 @@ import Link from "next/link";
 import { T } from "@/components/t";
 import { supportLink } from "@/lib/whatsapp";
 import { reportProblem } from "@/lib/error-actions";
+import { getMoney, pct } from "@/lib/money-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +23,12 @@ const CUSTOMER: { q: string; a: string }[] = [
 const SALON: { q: string; a: string }[] = [
   { q: "أظبط مواعيد العمل؟", a: "من صفحة الصالون: أيام الأسبوع، بداية ونهاية اليوم، والاستراحات. أي يوم مقفول مش هيظهر للعميل كوقت متاح." },
   { q: "الحجز لسه معلّق؟", a: "الحجز بيتأكد لما تقبليه من شاشة الحجوزات. لو ما اتأكدش في المدة المحددة، بيرجع للعميل تلقائي." },
-  { q: "الاشتراك والفواتير؟", a: "فاتورة كل دورة بتظهر في صفحة الفواتير، ومعاها عمولة الحجوزات: 5% على الحجوزات المدفوعة بالكارت بس، والكاش من غير عمولة. وقف الاشتراك مش بيخفي الصالون من البحث أوتوماتيك؛ الإدارة هي اللي بتوقف الصفحة أو تخفيها، وبيوصلك إشعار بالسبب." },
+  { q: "الاشتراك والفواتير؟", a: "فاتورة كل دورة بتظهر في صفحة الفواتير، ومعاها عمولة الحجوزات: {pct}% على الحجوزات المدفوعة بالكارت بس، والكاش من غير عمولة. وقف الاشتراك مش بيخفي الصالون من البحث أوتوماتيك؛ الإدارة هي اللي بتوقف الصفحة أو تخفيها، وبيوصلك إشعار بالسبب." },
   { q: "إضافة صور للمنتجات؟", a: "من صفحة المتجر. الصورة بترفع عادي وبتشوفيها على شاشتك مكتوب عليها «قيد المراجعة»، لكنها مش بتظهر للعملاء غير لما الإدارة توافق عليها. لو اترفضت بيوصلك سبب الرفض مكتوب، وتقدري ترفعي صورة تانية. الصور اللي منشورة قبل كده مابتتأثرش." },
   { q: "تقييم وحش على الصالون؟", a: "التقييمات بتظهر زي ما العميل كتبها. لو فيها إساءة أو كلام خارج الموضوع، بلّغنا وهنراجعها — الإخفاء بيحتاج سبب مكتوب وبيوصل للعميل." },
 ];
 
-function Section({ title, sub, items }: { title: string; sub: string; items: { q: string; a: string }[] }) {
+function Section({ title, sub, items, vars }: { title: string; sub: string; items: { q: string; a: string }[]; vars?: Record<string, string | number> }) {
   return (
     <section className="mt-4">
       <h2 className="font-kufi text-[16px] font-bold"><T ar={title} /></h2>
@@ -36,7 +37,7 @@ function Section({ title, sub, items }: { title: string; sub: string; items: { q
         {items.map((it) => (
           <details key={it.q} className="rounded-2xl bg-card p-3 shadow-soft">
             <summary className="cursor-pointer text-[13px] font-bold text-ink"><T ar={it.q} /></summary>
-            <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink2"><T ar={it.a} /></p>
+            <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink2"><T ar={it.a} vars={vars} /></p>
           </details>
         ))}
       </div>
@@ -46,6 +47,7 @@ function Section({ title, sub, items }: { title: string; sub: string; items: { q
 
 export default async function HelpPage({ searchParams }: { searchParams: Promise<{ reported?: string }> }) {
   const sp = await searchParams;
+  const money = await getMoney();
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] px-[18px] pb-12 pt-4">
       <div className="flex items-center justify-between">
@@ -57,7 +59,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
       <p className="mt-1 text-[13px] font-semibold text-muted"><T ar="أقصر إجابات لأكتر الأسئلة اللي بتتكرر — للعميل وللصالون." /></p>
 
       <Section title="للعميل" sub="حجز، إلغاء، ولاء، وحساب" items={CUSTOMER} />
-      <Section title="للصالون" sub="مواعيد، حجوزات، اشتراك، وتقييمات" items={SALON} />
+      <Section title="للصالون" sub="مواعيد، حجوزات، اشتراك، وتقييمات" items={SALON} vars={{ pct: pct(money.commissionSalon) }} />
 
       <div className="mt-4 rounded-2xl bg-card p-3 shadow-soft">
         <div className="text-[13px] font-bold"><T ar="لو المشكلة مش هنا" /></div>

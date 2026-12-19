@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { approveStylist, rejectStylist, sendStylistToReview } from "@/lib/stylist-actions";
-import { SERVICE_PLACE_LABEL, CONFIG } from "@/lib/config";
+import { SERVICE_PLACE_LABEL } from "@/lib/config";
+import { getMoney } from "@/lib/money-settings";
 import { IconCheck, IconClose, IconStar } from "@/components/icons";
 import { T } from "@/components/t";
 
@@ -13,6 +14,7 @@ const LABEL: Record<string, string> = { PENDING: "قيد المراجعة", APPR
 
 export default async function AdminRequests({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
   const sp = await searchParams;
+  const money = await getMoney();
   const stylists = await db.salon.findMany({
     where: { type: { in: ["INDIVIDUAL", "SALON", "SPA"] } },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
@@ -161,10 +163,10 @@ export default async function AdminRequests({ searchParams }: { searchParams: Pr
 
       <div className="mx-5 mt-4 rounded-xl bg-white/[.05] p-2.5 text-[13px] leading-relaxed font-semibold text-white/45">
         <T ar="الاشتراك الشهري للكوافيرات:" />
-        {CONFIG.individualSubscriptionPrice === null ? (
+        {money.subscriptionIndividual === 0 ? (
           <T ar=" بيتحدد (لسه مش متقرر) — مش بيتحسب على أي كوافيرة حالياً" />
         ) : (
-          <span className="num"> {CONFIG.individualSubscriptionPrice / 100} ج</span>
+          <span className="num"> {money.subscriptionIndividual / 100} ج</span>
         )}
       </div>
     </div>

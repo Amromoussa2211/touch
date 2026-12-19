@@ -11,6 +11,7 @@ import { T } from "@/components/t";
 import { SignOut } from "@/components/sign-out";
 import { Price, ShortDate } from "@/components/l10n";
 import { subState } from "@/lib/subscription";
+import { getMoney, pct } from "@/lib/money-settings";
 
 export default async function SubscriptionPage() {
   const locale = await getLocale();
@@ -19,7 +20,8 @@ export default async function SubscriptionPage() {
   if (!salon) redirect("/welcome");
   const { sub, invoices, monthCommission } = await subscriptionFor(salon.id);
   const remaining = sub ? daysBetween(new Date(), sub.renewsAt) : 0;
-  const state = subState(sub);
+  const money = await getMoney();
+  const state = subState(sub, money.trialDays);
   const paid = invoices.filter((i) => i.status !== "PENDING");
 
   // an individual stylist pays no monthly subscription at all
@@ -37,7 +39,7 @@ export default async function SubscriptionPage() {
           <div className="text-[13px] font-bold opacity-80"><T ar="اشتراكك الشهري" /></div>
           <div className="mt-1 font-kufi text-[24px] font-bold leading-none"><T ar="من غير اشتراك" /></div>
           <div className="mt-1.5 text-[13px] font-semibold opacity-85">
-            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة 5% بس على حجوزات الكارت" />
+            <T ar="مفيش رسوم شهرية على الكوافيرات الأفراد — بتدفعي عمولة {pct}% بس على حجوزات الكارت" vars={{ pct: pct(money.commissionSalon) }} />
           </div>
         </div>
 
