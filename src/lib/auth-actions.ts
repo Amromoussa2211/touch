@@ -139,7 +139,7 @@ export async function completeSignup(formData: FormData) {
   // the type stays: the join screen is the next page and it is the only thing that knows
   // whether this account is a salon or a freelance stylist. It is cleared once the
   // application is saved, so it never outlives the signup it belongs to.
-  redirect(provider ? "/join/stylist" : "/");
+  redirect(picked === "salon" ? "/join/salon" : provider ? "/join/stylist" : "/");
 }
 
 export async function logout() {
