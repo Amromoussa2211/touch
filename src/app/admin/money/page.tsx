@@ -206,8 +206,12 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
         </div>
         <div className="col-span-2 rounded-2xl bg-white/[.07] p-3">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-bold text-white/45"><T ar="متجر ملغي (مش فلوس)" /></span>
-            <span className="num text-[14px] font-bold text-white/60"><Price p={money.shop.cancelled} /></span>
+            <span className="text-[12px] font-bold text-white/45"><T ar="طلبات متجر اتلغت — مش فلوس" /></span>
+            {/* a count of orders, not an amount: printing it through Price read five dead
+                orders as 0.05 ج.م on a screen whose every other figure is money */}
+            <span className="text-[14px] font-bold text-white/60">
+              <span className="num">{money.shop.cancelled}</span> <T ar="طلب" />
+            </span>
           </div>
         </div>
       </div>

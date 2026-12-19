@@ -1530,6 +1530,7 @@ export const EN: Record<string, string> = {
   "كاش متحصّل": "Cash collected",
   "مستني التحصيل": "Waiting to be collected",
   "متجر ملغي (مش فلوس)": "Shop cancelled (not money)",
+  "طلبات متجر اتلغت — مش فلوس": "Shop orders cancelled — not money",
   "تسوية الصالونات": "Settling with salons",
   "مستحق": "Due",
   "مفيش حركة فلوس الشهر ده.": "No money moved this month.",
