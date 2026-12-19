@@ -138,7 +138,7 @@ export function partState(p: ShopPart): PartState {
 export type OwnState = "HELD" | "COLLECTED" | "IN_TRANSIT" | "AWAITING_PAYMENT" | "DEAD";
 
 export type OwnShop = {
-  /** Touch-only orders that still stand */
+  /** orders that are Touch's alone and still stand: a mixed order is counted on the salon side */
   orders: number;
   /** the product lines on them, whatever the money is doing */
   sales: number;
@@ -150,7 +150,7 @@ export type OwnShop = {
   inTransit: number;
   /** an InstaPay transfer nobody has confirmed */
   awaitingPayment: number;
-  /** how many of these orders are still waiting for their money */
+  /** how many Touch parts are still waiting for their money */
   inTransitOrders: number;
   /** the delivery fee on Touch-only orders: a mixed order carries it once, on the salon side */
   delivery: number;
@@ -370,24 +370,26 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
   const delivery = { total: 0, withPlatform: 0, withSalon: 0 };
   const orderDelivery = new Map<string, { fee: number; state: PartState }>();
   const seenOrders = new Set<string>();
-  // one delivery fee per order, decided once every part of that order is known: a mixed
-  // order whose Touch part was cancelled still owes its delivery on the part that shipped
-  const orderFees = new Map<string, { fee: number; firstSalonId: string; states: PartState[] }>();
+  // one delivery fee per order, decided once every part of that order is known. Both
+  // directions of a mixed order lose the fee otherwise: Touch's part cancelled while the
+  // salon ships, and the salon declining while Touch still ships. So every part counts
+  // here, Touch's included, and only the money below is the salon's alone.
+  const orderFees = new Map<string, { fee: number; firstSalonId: string | null; states: { state: PartState; touch: boolean }[] }>();
 
   for (const part of parts as ShopPart[]) {
+    const state = partState(part);
+    const fee = orderFees.get(part.orderId);
+    if (fee) fee.states.push({ state, touch: !part.salonId });
+    else orderFees.set(part.orderId, { fee: part.order.deliveryFee, firstSalonId: part.salonId, states: [{ state, touch: !part.salonId }] });
     // Touch's own part is not a salon's: its money is read from the order's lines below, and
     // counting it here as well would put the same order in the shop twice
     if (!part.salonId) continue;
     const row = rowOf(part.salonId);
-    const state = partState(part);
     if (!seenOrders.has(part.orderId)) {
       seenOrders.add(part.orderId);
       if (state === "DEAD") shop.cancelled += 1;
       else shop.orders += 1;
     }
-    const fee = orderFees.get(part.orderId);
-    if (fee) fee.states.push(state);
-    else orderFees.set(part.orderId, { fee: part.order.deliveryFee, firstSalonId: part.salonId, states: [state] });
     if (!row) continue;
 
     if (state === "HELD") {
@@ -406,18 +408,25 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
   // the delivery fee is one line per order, never one per seller: a mixed order carries
   // it once, and it is the platform's money either way
   for (const [orderId, o] of orderFees) {
-    const dead = o.states.every((s) => s === "DEAD");
-    const held = o.states.includes("HELD");
-    const cash = o.states.includes("SALON_CASH");
-    orderDelivery.set(orderId, { fee: o.fee, state: dead ? "DEAD" : held ? "HELD" : cash ? "SALON_CASH" : o.states[0] });
+    const dead = o.states.every((s) => s.state === "DEAD");
+    // the platform received this fee, whether the customer paid it to Touch or Touch's own
+    // courier took it at the door
+    const withPlatform = o.states.some((s) => s.state === "HELD" || (s.touch && s.state === "SALON_CASH"));
+    // a salon only owes the fee it actually took in cash at its own door
+    const cash = o.states.some((s) => s.state === "SALON_CASH" && !s.touch);
+    const state = dead ? "DEAD" : withPlatform ? "HELD" : cash ? "SALON_CASH" : o.states[0].state;
+    orderDelivery.set(orderId, { fee: o.fee, state });
     if (dead) continue;
+    // an order with no salon in it is Touch's own: its fee is counted with its own sales
+    // below, and counting it here as well would put the same fee in twice
+    if (!o.states.some((s) => !s.touch)) continue;
     delivery.total += o.fee;
-    if (held) delivery.withPlatform += o.fee;
+    if (withPlatform) delivery.withPlatform += o.fee;
     if (cash) delivery.withSalon += o.fee;
-    const row = rowOf(o.firstSalonId);
+    const row = o.firstSalonId ? rowOf(o.firstSalonId) : undefined;
     if (!row) continue;
     row.delivery.fee += o.fee;
-    if (held) row.delivery.withPlatform += o.fee;
+    if (withPlatform) row.delivery.withPlatform += o.fee;
     if (cash) row.delivery.withSalon += o.fee;
   }
 
@@ -439,17 +448,22 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
   for (const o of ownOrders) {
     const subtotal = o.items.reduce((n, i) => n + i.price * i.qty, 0);
     const part = o.sellers.find((s) => !s.salonId) ?? null;
-    // a mixed order's delivery fee is already counted once, on the salon side above
+    // a mixed order is already counted once, on the salon side above, and its delivery fee
+    // is counted there too: only an order that is Touch's alone is a Touch order here
     const mixed = o.sellers.some((s) => !!s.salonId);
+    const touchOnly = !mixed;
     const state = ownStateOf({ status: o.status, paymentMethod: o.paymentMethod, paidAt: o.paidAt, part });
     if (state === "DEAD") {
-      own.cancelled += 1;
-      own.cancelledValue += subtotal + o.deliveryFee;
-      // the platform took this money and now owes it back to the customer
-      if (o.paidAt || part?.codCollectedAt) own.refundDue += subtotal + o.deliveryFee;
+      if (touchOnly) {
+        own.cancelled += 1;
+        own.cancelledValue += subtotal + o.deliveryFee;
+      }
+      // the platform took this money and now owes it back to the customer. On a mixed order
+      // it gives back its own lines only; the delivery fee was the order's, not its share.
+      if (o.paidAt || part?.codCollectedAt) own.refundDue += touchOnly ? subtotal + o.deliveryFee : subtotal;
       continue;
     }
-    own.orders += 1;
+    if (touchOnly) own.orders += 1;
     own.sales += subtotal;
     if (state === "HELD") own.held += subtotal;
     else if (state === "COLLECTED") own.collected += subtotal;
