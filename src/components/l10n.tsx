@@ -7,8 +7,10 @@ import { egpNumber, CURRENCIES, type Currency } from "@/lib/money";
 export function Price({ p, className = "", currency = "EGP" }: { p: number; className?: string; currency?: Currency }) {
   const locale = useLocale();
   const label = CURRENCIES[currency]?.[locale === "en" ? "en" : "ar"] ?? currency;
+  // the amount and its currency never split across two lines: a figure on one line and
+  // "EGP" on the next reads as two numbers
   return (
-    <span className={`num ${className}`} dir={locale === "en" ? "ltr" : "rtl"}>
+    <span className={`num whitespace-nowrap ${className}`} dir={locale === "en" ? "ltr" : "rtl"}>
       {egpNumber(p)} {label}
     </span>
   );
