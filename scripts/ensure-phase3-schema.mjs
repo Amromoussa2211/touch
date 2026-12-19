@@ -36,17 +36,24 @@ const statements = [
   // orders placed before the ledger existed still have to sit in it: one line per
   // seller for the sale, one for the platform's cut, one for the delivery fee.
   // The NOT EXISTS guards keep this a one-time backfill, safe to run on every build.
+  //
+  // A part with no salon is Touch's own, and it is skipped here on purpose. Its sale line
+  // is written when the order is placed, and this backfill could not see it anyway:
+  // `l."salonId" = s."salonId"` is never true when both are null, so the guard would pass
+  // and the id below, 'le_sale_' || orderId || '_' || salonId, would come out null.
   `INSERT INTO "LedgerEntry" ("id", "salonId", "kind", "amount", "orderId", "description", "occurredAt")
      SELECT 'le_sale_' || s."orderId" || '_' || s."salonId", s."salonId", 'SHOP_SALE', s."subtotal", s."orderId",
             'مبيعات متجر · طلب ' || o."number", o."createdAt"
      FROM "OrderSeller" s JOIN "Order" o ON o."id" = s."orderId"
      WHERE s."status" NOT IN ('CANCELLED','EXPIRED') AND s."subtotal" > 0
+       AND s."salonId" IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM "LedgerEntry" l WHERE l."orderId" = s."orderId" AND l."salonId" = s."salonId" AND l."kind" = 'SHOP_SALE')`,
   `INSERT INTO "LedgerEntry" ("id", "salonId", "kind", "amount", "orderId", "description", "occurredAt")
      SELECT 'le_shopcom_' || s."orderId" || '_' || s."salonId", s."salonId", 'SHOP_COMMISSION', s."commission", s."orderId",
             'عمولة متجر · طلب ' || o."number", o."createdAt"
      FROM "OrderSeller" s JOIN "Order" o ON o."id" = s."orderId"
      WHERE s."status" NOT IN ('CANCELLED','EXPIRED') AND s."commission" > 0
+       AND s."salonId" IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM "LedgerEntry" l WHERE l."orderId" = s."orderId" AND l."kind" = 'SHOP_COMMISSION')`,
   `INSERT INTO "LedgerEntry" ("id", "salonId", "kind", "amount", "orderId", "description", "occurredAt")
      SELECT 'le_del_' || o."id", NULL, 'SHOP_DELIVERY', o."deliveryFee", o."id",
