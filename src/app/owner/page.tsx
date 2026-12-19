@@ -10,6 +10,7 @@ import { clock, longDate, shortDate, daysBetween, ago, agoIn, clockIn, longDateI
 import { cancelBookingBySalon, confirmBooking, declineBooking, markAttended, markNoShow } from "@/lib/owner-actions";
 import { waLink } from "@/lib/whatsapp";
 import { T } from "@/components/t";
+import { getMoney, pct } from "@/lib/money-settings";
 import { Avatar } from "@/components/avatar";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { getLocale } from "@/lib/locale";
@@ -65,7 +66,8 @@ export default async function OwnerHome({
   const stillDue = today.filter((b) => b.status === "CONFIRMED" && !b.payment);
   const expected = stillDue.reduce((a, b) => a + b.price, 0);
   const renewDays = salon.subscription ? daysBetween(new Date(), salon.subscription.renewsAt) : 0;
-  const subStateNow = subState(salon.subscription);
+  const money = await getMoney();
+  const subStateNow = subState(salon.subscription, money.trialDays);
   const [unread, pushOn] = await Promise.all([unreadCount(user.id), hasPushSubscription(user.id)]);
 
   const tabs: { key: Tab; label: string; count: number }[] = [
@@ -483,7 +485,7 @@ export default async function OwnerHome({
             <T ar="مفيش رسوم شهرية عليك — العميلة بتدفعلك سعر الخدمة كامل في الآخر." />
           </div>
           <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
-            <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة Touch 5% على الدفع بالكارت بس، وبتتسجل كبند لوحدها في دفتر المنصة" />
+            <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة Touch {pct}% على الدفع بالكارت بس، وبتتسجل كبند لوحدها في دفتر المنصة" vars={{ pct: pct(money.commissionSalon) }} />
           </div>
         </div>
       ) : (
@@ -504,11 +506,11 @@ export default async function OwnerHome({
           ) : subStateNow === "TRIAL" ? (
             <>
               <T ar="تجربة مجانية · فاضل" /> {renewDays} <T ar="يوم" /> <T ar="· بعدها" />{" "}
-              <Price p={salon.subscription?.price ?? 49900} /> <T ar="/ شهرياً" />
+              <Price p={salon.subscription?.price ?? money.subscriptionSalon} /> <T ar="/ شهرياً" />
             </>
           ) : (
             <>
-              <Price p={salon.subscription?.price ?? 49900} /><T ar="/ شهرياً · التجديد" /> {salon.subscription ? <ShortDate at={salon.subscription.renewsAt} /> : "—"} <T ar="· فاضل" /> {renewDays} <T ar="يوم" />
+              <Price p={salon.subscription?.price ?? money.subscriptionSalon} /><T ar="/ شهرياً · التجديد" /> {salon.subscription ? <ShortDate at={salon.subscription.renewsAt} /> : "—"} <T ar="· فاضل" /> {renewDays} <T ar="يوم" />
             </>
           )}
         </div>

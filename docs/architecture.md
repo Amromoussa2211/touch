@@ -229,6 +229,9 @@ run by the deploy.
 
 ## 8. Money and ledger rules in code
 
+* Every money number (commission, subscription, trial, gateway fee, delivery, expedite) is a
+  setting in `src/lib/money-settings.ts`, overridable at runtime from `/admin/settings` and
+  audited on every change; nothing else in the app holds one.
 * Prices and amounts are integer piasters; `formatEGP`/`Price` render them.
 * A booking's price is the service price; the platform never adds anything to it.
 * `Payment` records `CASH` or `CARD`. On card, a `COMMISSION` ledger line of 5% is written; on cash, no

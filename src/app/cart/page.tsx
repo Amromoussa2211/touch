@@ -7,7 +7,7 @@ import { customerPendingCount } from "@/lib/queries";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { CartRow } from "@/components/cart-row";
-import { DELIVERY_FEE } from "@/lib/shop";
+import { getMoney } from "@/lib/money-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,7 @@ export default async function Cart() {
   const user = await currentUser();
   if (!user) redirect("/welcome");
   const pending = await customerPendingCount(user.id);
+  const money = await getMoney();
   const cart = await db.cart.findUnique({
     where: { userId: user.id },
     include: { items: { include: { product: true }, orderBy: { id: "asc" } } },
@@ -58,7 +59,7 @@ export default async function Cart() {
             </div>
             <div className="mt-1.5 flex items-center justify-between text-[13px] font-semibold text-ink2">
               <span><T ar="التوصيل (لو اخترتي توصيل)" /></span>
-              <span className="font-bold text-ink"><Price p={DELIVERY_FEE} /></span>
+              <span className="font-bold text-ink"><Price p={money.deliveryFee} /></span>
             </div>
             <p className="mt-2 text-[13px] font-semibold text-muted"><T ar="الدفع كاش عند الاستلام أو تحويل إنستا باي — بتختاري في آخر خطوة." /></p>
           </div>

@@ -13,7 +13,7 @@ import { currentUser } from "./session";
 import { egp } from "./money";
 import { asLocalPhone, CATEGORIES, validateSalon, validateService, validateStaff } from "./admin-validate";
 import { notifySalonOwner } from "./notifications";
-import { monthlyPrice, trialPeriod } from "./subscription";
+import { getMoney, monthlyPriceFor, trialPeriodFor } from "./money-settings";
 import { CONFIG } from "./config";
 import { canonicalDistrict } from "./districts";
 
@@ -121,9 +121,10 @@ export async function createSalon(_prev: FormState, fd: FormData): Promise<FormS
 
   // a salon created by the admin starts on the free trial, not overdue: the row is what the
   // owner's card and the admin list read, so it has to exist from the first second
-  const trial = trialPeriod();
+  const money = await getMoney();
+  const trial = trialPeriodFor(money);
   await db.salonSubscription.create({
-    data: { salonId: salon.id, price: monthlyPrice(v.type), status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
+    data: { salonId: salon.id, price: monthlyPriceFor(money, v.type), status: "ACTIVE", startedAt: trial.startedAt, renewsAt: trial.renewsAt },
   });
 
   // the first service, when it was typed: a salon with no service priced above zero stays

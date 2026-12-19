@@ -48,6 +48,9 @@ export default async function AdminHome() {
         <Link href="/admin/moderation" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
           <T ar="الإشراف" />
         </Link>
+        <Link href="/admin/settings" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
+          <T ar="إعدادات الفلوس" />
+        </Link>
         <Link href="/admin/audit" className="flex items-center justify-center rounded-xl bg-white/[.09] px-3 py-2 text-[12px] font-bold text-white/75">
           <T ar="السجل" />
         </Link>

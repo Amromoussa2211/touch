@@ -12,7 +12,7 @@ import { districtsForCountry } from "./districts";
 import { normalizePhone } from "./phone";
 import { translate } from "./i18n";
 import { notify, notifyAdmins } from "./notifications";
-import { monthlyPrice, trialPeriod } from "./subscription";
+import { getMoney, monthlyPriceFor, trialPeriodFor } from "./money-settings";
 import { CONFIG } from "./config";
 import { categoryFor } from "./specialties";
 
@@ -278,13 +278,14 @@ export async function approveStylist(formData: FormData) {
   // signed itself up lands on "no subscription" the first time its owner opens the dashboard
   const existingSub = await db.salonSubscription.findUnique({ where: { salonId: salon.id } });
   if (!existingSub) {
-    const trial = trialPeriod();
+    const money = await getMoney();
+    const trial = trialPeriodFor(money);
     await db.salonSubscription.create({
       data: {
         salonId: salon.id,
         // a free stylist has no monthly fee: her row is created at 0, so the revenue figures
         // and every screen that reads the price agree with the promise on her page
-        price: monthlyPrice(salon.type),
+        price: monthlyPriceFor(money, salon.type),
         status: "ACTIVE",
         startedAt: trial.startedAt,
         renewsAt: trial.renewsAt,

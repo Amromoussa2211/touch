@@ -7,6 +7,8 @@ import { LEGAL_ENTITY, LEGAL_VERSION, TERMS_SECTIONS } from "@/lib/legal";
 import { acceptLegal } from "@/lib/account-actions";
 import { longDate, clock } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
+import { getMoney, pct } from "@/lib/money-settings";
+import { egpNumber } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,14 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
   // at, so a visitor with no session must be able to open them
   const user = await currentUser();
   const locale = await getLocale();
+  const money = await getMoney();
   const sp = await searchParams;
+  const vars = {
+    commission: pct(money.commissionSalon),
+    subscription: egpNumber(money.subscriptionSalon),
+    trial: money.trialDays,
+    delivery: egpNumber(money.deliveryFee),
+  };
   const accepted = user
     ? await db.consent.findFirst({ where: { userId: user.id, kind: "TERMS", version: LEGAL_VERSION } })
     : null;
@@ -45,8 +54,8 @@ export default async function TermsPage({ searchParams }: { searchParams: Promis
       <div className="mt-3 space-y-2">
         {TERMS_SECTIONS.map((s) => (
           <div key={s.h} className="rounded-2xl bg-card p-3 shadow-soft">
-            <div className="text-[13px] font-bold"><T ar={s.h} /></div>
-            <p className="mt-1 text-[13px] font-semibold leading-relaxed text-ink2"><T ar={s.b} /></p>
+            <div className="text-[13px] font-bold"><T ar={s.h} vars={vars} /></div>
+            <p className="mt-1 text-[13px] font-semibold leading-relaxed text-ink2"><T ar={s.b} vars={vars} /></p>
           </div>
         ))}
       </div>

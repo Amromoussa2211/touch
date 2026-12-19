@@ -8,6 +8,7 @@ import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Price, ShortDate } from "@/components/l10n";
 import { subState } from "@/lib/subscription";
+import { getMoney } from "@/lib/money-settings";
 
 const SUB: Record<string, { l: string; c: string }> = {
   ACTIVE: { l: "نشط", c: "bg-okdeep/30 text-okon" },
@@ -25,7 +26,8 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
     include: { subscription: true, owner: true, _count: { select: { bookings: true, services: true } } },
     orderBy: [{ isSuspended: "desc" }, { hiddenFromSearch: "desc" }, { rating: "desc" }],
   });
-  const stateOf = (s: (typeof salons)[number]) => subState(s.subscription);
+  const money = await getMoney();
+  const stateOf = (s: (typeof salons)[number]) => subState(s.subscription, money.trialDays);
   const active = salons.filter((s) => stateOf(s) === "ACTIVE").length;
   const trial = salons.filter((s) => stateOf(s) === "TRIAL").length;
   const late = salons.filter((s) => stateOf(s) === "LATE").length;

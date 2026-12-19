@@ -24,6 +24,10 @@ type Props = {
   countries: number;
   rating: number;
   salonPrice: number;
+  /** the card commission as a number to print, e.g. "5" */
+  commissionPct: string;
+  /** how many free days a new salon starts with */
+  trialDays: number;
 };
 
 /** one observer for the whole page: every element that should fade up carries data-rv */
@@ -143,7 +147,7 @@ const SHEETS: Record<string, { title: string; lead: string; rows: [string, strin
   offers: { title: "العروض والخصومات", lead: "الصالون بتحط العرض من لوحة التحكم، وبيظهر على ظهر البطاقة وعلى شاشة الصالون، والعميلة بتشوفه قبل ما تحجز.", rows: [["بيظهر فين", "ظهر البطاقة + الصفحة + البحث"], ["مين بيكتبه", "صاحبة الصالون، وبتقدر تخفيه"], ["البادج", "نسبة أو كلمة: «-20%» أو «باقة»"]] },
   calendar: { title: "مفيش تعارض في المواعيد", lead: "المواعيد الفاضية بس هي اللي بتتعرض. الميعاد المحجوز بيتشال من القايمة في نفس اللحظة، فمستحيل يتحجز مرتين.", rows: [["الميعاد", "بيتقفل لحظة الحجز، وبيتفتح لو اتلغي"], ["المدة", "بتتحسب من الخدمة، فالمواعيد بعدها بتتزحزح"], ["الكوافيرة", "كل واحدة ليها مواعيدها"]] },
   whatsapp: { title: "التأكيد على واتساب", lead: "رسالة واحدة بتوصل للصالون فيها الخدمة والميعاد والكوافيرة، وردّ الصالون بيرجع للعميلة على نفس المحادثة.", rows: [["للصالون", "الاسم، الخدمة، الميعاد، الملاحظات"], ["للعميلة", "تأكيد أو اعتذار على نفس المحادثة"], ["بعد الزيارة", "شكر وتقييم، والأختام بتتحدّث"]] },
-  pay: { title: "الدفع في المكان", lead: "مفيش دفع أونلاين ومفيش رسوم حجز على العميلة: بتدفعي في الصالون كاش أو كارت، والصالون بيسجل الدفعة.", rows: [["كاش", "من غير أي عمولة"], ["كارت", "5% على الصالون بس"], ["الإيصال", "بيظهر في حساب العميلة بعد التسجيل"]] },
+  pay: { title: "الدفع في المكان", lead: "مفيش دفع أونلاين ومفيش رسوم حجز على العميلة: بتدفعي في الصالون كاش أو كارت، والصالون بيسجل الدفعة.", rows: [["كاش", "من غير أي عمولة"], ["كارت", "{pct}% على الصالون بس"], ["الإيصال", "بيظهر في حساب العميلة بعد التسجيل"]] },
   stamps: { title: "كارت الأختام والمكافآت", lead: "كل زيارة ختم. لما الكارت يكمل، العميلة بتاخد الخدمة ببلاش، والصالون بيشوف مين قربت تكمّل.", rows: [["عدد الأختام", "10 أختام للكارت"], ["المكافأة", "خدمة ببلاش عند الاكتمال"], ["العداد", "ظاهر للعميلة وللصالون"]] },
   wheel: { title: "عجلة الحظ", lead: "للعميلة اللي مش عارفة تختار: العجلة بتلف وبتوقف على خدمة أو عرض من خدمات الصالون نفسها.", rows: [["بتختار من إيه", "خدمات الصالون وعروضه"], ["بعد اللفة", "بتفتح الحجز على الخدمة"], ["الفايدة", "بتعرّفها خدمات مش بتطلبها"]] },
   catalogue: { title: "كتالوج الخدمات بأسعارها", lead: "كل خدمة ليها سعر ومدة ومكان. العميلة بتشوف السعر النهائي قبل الحجز، والصالون بيعدّل من لوحته.", rows: [["السعر", "بالعملة المحلية للبلد"], ["المدة", "بتحدد المواعيد بعدها"], ["المكان", "في الصالون أو عند العميلة"]] },
@@ -189,7 +193,7 @@ function Tick({ children }: { children: ReactNode }) {
   );
 }
 
-export function Landing({ salon, samples, pins, providers, countries, rating, salonPrice }: Props) {
+export function Landing({ salon, samples, pins, providers, countries, rating, salonPrice, commissionPct, trialDays }: Props) {
   const locale = useLocale();
   const root = useReveal();
   useParallax(root);
@@ -273,7 +277,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
               </a>
             </div>
             <div className="lp-trust" data-rv style={{ "--d": "240ms" } as CSSProperties}>
-              <span className="chip"><IconCheck size={12} /> 14 يوم تجربة</span>
+              <span className="chip"><IconCheck size={12} /> {trialDays} يوم تجربة</span>
               <span className="chip"><IconCheck size={12} /> الكوافيرة الحرة ببلاش</span>
               <span className="chip"><IconCheck size={12} /> الدفع في المكان</span>
             </div>
@@ -584,7 +588,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
 
           <div className="lp-price-grid">
             <div className="lp-price main" data-rv="right">
-              <span className="tag"><IconStar size={11} /> 14 يوم تجربة قبل الاشتراك</span>
+              <span className="tag"><IconStar size={11} /> {trialDays} يوم تجربة قبل الاشتراك</span>
               <div className="lp-amount">
                 <b className="num">{salonPrice}</b>
                 <span>ج.م / شهريًا</span>
@@ -596,7 +600,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
                 <li><IconCheck size={13} /> حجوزات اليوم، قبول واعتذار بضغطة</li>
                 <li><IconCheck size={13} /> عروض وخصومات على ظهر البطاقة</li>
                 <li><IconCheck size={13} /> فريق ومواعيد كل كوافيرة</li>
-                <li><IconCheck size={13} /> 5% على مدفوعات الكارت بس — الكاش من غير عمولة</li>
+                <li><IconCheck size={13} /> {commissionPct}% على مدفوعات الكارت بس — الكاش من غير عمولة</li>
               </ul>
             </div>
 
@@ -776,7 +780,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
                 <p>{SHEETS[sheet].lead}</p>
                 <div className="demo">
                   {SHEETS[sheet].rows.map((r) => (
-                    <div className="row" key={r[0]}><span>{r[0]}</span><span className="pill">{r[1]}</span></div>
+                    <div className="row" key={r[0]}><span>{r[0]}</span><span className="pill">{r[1].replace("{pct}", commissionPct)}</span></div>
                   ))}
                 </div>
                 {sheet === "wheel" ? (

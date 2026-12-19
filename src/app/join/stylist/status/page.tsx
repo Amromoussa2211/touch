@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { reviewStats } from "@/lib/queries";
 import { currentUser } from "@/lib/session";
 import { db } from "@/lib/db";
-import { CONFIG, SERVICE_PLACE_LABEL } from "@/lib/config";
+import { SERVICE_PLACE_LABEL } from "@/lib/config";
+import { getMoney } from "@/lib/money-settings";
 import { BtnLink, Pill, Rate } from "@/components/ui";
 import { IconBack, IconCheck } from "@/components/icons";
 import { T } from "@/components/t";
@@ -13,6 +14,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
   const user = await currentUser();
   if (!user) redirect("/login");
   const sp = await searchParams;
+  const money = await getMoney();
 
   const salon = await db.salon.findUnique({ where: { ownerId: user.id }, include: { services: { orderBy: { sortOrder: "asc" } } } });
   if (!salon) redirect("/join/stylist");
@@ -131,7 +133,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
         </div>
       ) : null}
 
-      {CONFIG.individualSubscriptionPrice === null ? (
+      {money.subscriptionIndividual === 0 ? (
         <div className="mx-[22px] mt-3 rounded-xl bg-ambersoft p-2.5 text-[13px] leading-relaxed font-bold text-warn">
           <T ar="سعر الاشتراك الشهري للكوافيرات لسه بيتحدد — مش هيتخصم منك حاجة قبل ما نتفق معاك." />
         </div>

@@ -3,10 +3,16 @@ import { formatEGP } from "@/lib/money";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { MrrLabel } from "@/components/mrr-label";
+import { getMoney, pct } from "@/lib/money-settings";
+import { egpNumber } from "@/lib/money";
 
 export default async function RevenuePage() {
   const stats = await platformStats();
+  const money = await getMoney();
   const mr = stats.mr;
+  // the example on the model card is computed, not written: it is the rate in force
+  const examplePrice = 35000;
+  const exampleFee = Math.round(examplePrice * money.commissionSalon);
   // commission is 5% of a card payment, so the average is over the salons that paid one this
   // month, not over every subscription row: stylists pay no subscription and a salon with no
   // card booking carries no commission, and dividing by them reported a number nobody earned
@@ -40,10 +46,10 @@ export default async function RevenuePage() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[13px] font-bold"><T ar="عمولة على الحجز" /></div>
-              <div className="text-[13px] font-semibold text-white/45"><T ar="5% على حجوزات الكارت — حجز 350 ج.م = 17.5 ج.م" /></div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="{pct}% على حجوزات الكارت — حجز {price} ج.م = {fee} ج.م" vars={{ pct: pct(money.commissionSalon), price: egpNumber(examplePrice), fee: egpNumber(exampleFee) }} /></div>
             </div>
             <div className="text-left">
-              <div className="num font-kufi text-[16px] font-bold">5%</div>
+              <div className="num font-kufi text-[16px] font-bold">{pct(money.commissionSalon)}%</div>
               <div className="text-[13px] font-semibold text-white/45"><T ar="من سعر الخدمة" /></div>
             </div>
           </div>

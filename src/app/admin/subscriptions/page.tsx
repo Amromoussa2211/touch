@@ -8,6 +8,7 @@ import { Price, ShortDate } from "@/components/l10n";
 import { MrrLabel } from "@/components/mrr-label";
 import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
+import { getMoney } from "@/lib/money-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ const TYPE: Record<string, string> = { SALON: "صالون", SPA: "سبا", INDIV
  */
 export default async function AdminSubscriptions({ searchParams }: { searchParams: Promise<{ done?: string; all?: string }> }) {
   const locale = await getLocale();
+  const money = await getMoney();
   const sp = await searchParams;
   const [mr, pendingInvoices] = await Promise.all([
     platformMrr(),
@@ -92,7 +94,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
             <form action={startSalonTrial} className="flex-1">
               <input type="hidden" name="salonId" value={r.salonId} />
               <button className="tap44 flex h-[38px] w-full items-center justify-center rounded-xl bg-white/15 text-[12px] font-bold text-white">
-                <T ar="ابدئي تجربة ١٤ يوم" />
+                <T ar="ابدئي تجربة {days} يوم" vars={{ days: money.trialDays }} />
               </button>
             </form>
           ) : null}
@@ -118,7 +120,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
 
       {sp.done === "trial" ? (
         <div className="mx-5 mt-2 rounded-xl bg-[#1F3A2A] p-2.5 text-[13px] font-bold text-[#7FD8A0]">
-          <T ar="ابدأت التجربة — ١٤ يوم وبعدها الاشتراك" /> <Price p={mr.price ?? 0} />
+          <T ar="ابدأت التجربة — {days} يوم وبعدها الاشتراك" vars={{ days: money.trialDays }} /> <Price p={mr.price ?? 0} />
         </div>
       ) : null}
       {sp.done === "paid" ? (
@@ -205,7 +207,7 @@ export default async function AdminSubscriptions({ searchParams }: { searchParam
       ) : null}
 
       <div className="mx-[22px] mt-3 rounded-xl bg-white/[.05] p-2.5 text-[12px] font-semibold leading-relaxed text-white/45">
-        <T ar="الصالون المتأخر لسه بياخد حجوزات في المرحلة دي — التأخير بيظهر هنا وبيتحسب في فلوس المنصة، ومش بيقفل الصالون. التجربة ١٤ يوم من الموافقة، وبعدها بيتحسب اشتراك شهر." />
+        <T ar="الصالون المتأخر لسه بياخد حجوزات في المرحلة دي — التأخير بيظهر هنا وبيتحسب في فلوس المنصة، ومش بيقفل الصالون. التجربة {days} يوم من الموافقة، وبعدها بيتحسب اشتراك شهر." vars={{ days: money.trialDays }} />
       </div>
     </div>
   );

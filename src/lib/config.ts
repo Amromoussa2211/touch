@@ -1,11 +1,10 @@
 /**
- * Business rules that Amr may still change. They live in config, not in code.
- * An individual stylist pays no monthly subscription; a salon pays 499/month.
- * Commission is 5% of a card booking for both (1% until 19 Dec 2026): it covers the payment
- * gateway's 2.5% + 2.5 EGP, and cash carries none. Each provider type has its own setting.
+ * Rules that are set in a deploy, not in the app: OTP limits, the demo banner, where photos
+ * are written, the shop's InstaPay link.
  *
- * The rate is also written out in words on the screens, in the terms and in the docs. Those
- * are copy, not code: changing the rate here means updating them too (search for "5%").
+ * Every money number lives in src/lib/money-settings.ts instead, because those are edited
+ * at runtime from /admin/settings and written to the database with an audit row. Nothing
+ * money-related belongs here.
  */
 /** an env number: a blank or non-numeric variable falls back instead of becoming 0 */
 function envNum(raw: string | undefined, fallback: number): number {
@@ -15,13 +14,6 @@ function envNum(raw: string | undefined, fallback: number): number {
 }
 
 export const CONFIG = {
-  /** piasters per month for a salon; 49900 = 499 ج.م */
-  salonSubscriptionPrice: envNum(process.env.SALON_SUB_PRICE, 49900),
-  /** piasters per month for an individual stylist; 0 = no monthly subscription at all */
-  individualSubscriptionPrice: envNum(process.env.INDIVIDUAL_SUB_PRICE, 0),
-  /** commission taken per card booking, per provider type (0.05 = 5%) */
-  salonCommissionRate: envNum(process.env.SALON_COMMISSION_RATE, 0.05),
-  individualCommissionRate: envNum(process.env.INDIVIDUAL_COMMISSION_RATE, 0.05),
   /** where an individual stylist delivers: HER_PLACE | CUSTOMER_PLACE | BOTH */
   individualServicePlace: (process.env.INDIVIDUAL_SERVICE_PLACE ?? "CUSTOMER_PLACE") as "HER_PLACE" | "CUSTOMER_PLACE" | "BOTH",
   /** how long an individual stylist needs to reach the customer, in minutes */
@@ -50,25 +42,6 @@ export const CONFIG = {
    */
   shopInstapayUrl: (process.env.SHOP_INSTAPAY_URL ?? "").trim() || "https://ipn.eg/S/amr_kaza/instapay/2eTug2",
 };
-
-  /** cash payments carry no commission unless this is turned on */
-export const COMMISSION_ON_CASH = process.env.COMMISSION_ON_CASH === "1";
-
-/** commission rate for a provider type */
-export function commissionRateFor(type: string): number {
-  return type === "INDIVIDUAL" ? CONFIG.individualCommissionRate : CONFIG.salonCommissionRate;
-}
-
-/**
- * Commission depends on how the customer paid, not on the booking:
- * card = rate, cash = zero (until Amr decides otherwise via COMMISSION_ON_CASH).
- */
-export function commissionForPayment(price: number, type: string, method: string | null): number {
-  const rate = commissionRateFor(type);
-  if (method === "CASH" && !COMMISSION_ON_CASH) return 0;
-  if (method !== "CARD" && method !== "CASH") return 0;
-  return Math.round(price * rate);
-}
 
 export const SERVICE_PLACE_LABEL: Record<string, string> = {
   HER_PLACE: "عندها في مكانها",

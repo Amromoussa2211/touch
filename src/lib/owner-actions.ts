@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "./revalidate";
 import { db } from "./db";
 import { currentUser } from "./session";
-import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
+import { CONFIG } from "./config";
+import { commissionForPayment, commissionRateFor, getMoney, pct } from "./money-settings";
 import { cancelBookingReminders, notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
 import { clockToMin, rulesFor, timeOffFor, weekFor, WEEKDAY_AR } from "./hours";
 import { utcFromZoned } from "./format";
@@ -127,8 +128,10 @@ async function settleVisit(
   // a full card stops at the limit and waits for the reward to be spent; it never counts past it
   const total = card?.total ?? CONFIG.loyaltyStampsRequired;
   const stamps = card ? Math.min(card.stamps + 1, total) : 1;
-  // commission is its own ledger line, and only card payments carry it
-  const commission = commissionForPayment(o.price, o.salonType, o.method);
+  // commission is its own ledger line, and only card payments carry it; the rate is a
+  // money setting, read here so a booking records the rate it was charged at
+  const money = await getMoney();
+  const commission = commissionForPayment(o.price, o.salonType, o.method, money);
 
   await tx.payment.create({ data: { bookingId: o.bookingId, amount: o.price, method: o.method, receiptSent: o.receiptSent } });
   await tx.booking.update({ where: { id: o.bookingId }, data: { status: "COMPLETED", paymentMethod: o.method, paidAt: o.now } });
@@ -146,7 +149,7 @@ async function settleVisit(
         kind: "COMMISSION",
         amount: commission,
         bookingId: o.bookingId,
-        description: `عمولة ${Math.round(commissionRateFor(o.salonType) * 100)}% (كارت) · حجز ${o.serviceName}`,
+        description: `عمولة ${pct(commissionRateFor(money, o.salonType))}% (كارت) · حجز ${o.serviceName}`,
         occurredAt: o.now,
       },
     });
