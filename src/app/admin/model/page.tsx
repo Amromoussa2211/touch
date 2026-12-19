@@ -17,7 +17,7 @@ export default function ModelPage() {
         <div className="mt-2 space-y-1 text-[13px] font-semibold text-white/55">
           <div className="flex items-center justify-between"><span><T ar="كاش في الصالون" /></span><span className="num"><T ar="550 ج.م" /></span></div>
           <div className="flex items-center justify-between"><span><T ar="كارت على ماكينة الصالون" /></span><span className="num"><T ar="550 ج.م" /></span></div>
-          <div className="flex items-center justify-between"><span><T ar="إيصال على واتساب" /></span><span><T ar="تلقائي" /></span></div>
+          <div className="flex items-center justify-between"><span><T ar="إيصال في حساب العميلة" /></span><span><T ar="تلقائي" /></span></div>
         </div>
       </div>
 

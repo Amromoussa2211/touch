@@ -9,7 +9,7 @@ import { revalidatePath as revalidate } from "./revalidate";
 import { cancelBookingReminders, notifySalonOwner, scheduleBookingReminders } from "./notifications";
 import { ipKey, take } from "./rate-limit";
 import { rulesFor, timeOffFor, weekFor } from "./hours";
-import { busyAround, checkSlot, type SlotCheck } from "./slots";
+import { busyAround, bookableLeadMin, checkSlot, type SlotCheck } from "./slots";
 
 /** the code the booking screen shows for a slot the engine refused */
 function slotError(reason: Extract<SlotCheck, { ok: false }>["reason"]): string {
@@ -73,6 +73,10 @@ async function placeBooking(formData: FormData): Promise<string> {
   // day, not a day off, and no stylist busy anywhere inside the interval, not just at its start
   const rules = rulesFor(salon);
   const window = { ttlMs: rules.pendingTtlMin * 60000, closeBeforeMs: rules.pendingCloseBeforeMin * 60000 };
+  // the screen never offers a start inside the pending-close window, and the action refuses
+  // one too: a form left open, a shared link or a stale tab must not create a request the
+  // dispatcher is about to cancel before the salon can answer it
+  const leadMin = bookableLeadMin(rules.pendingCloseBeforeMin);
   const week = await weekFor(salon);
   const timeOff = await timeOffFor(salonId);
   const verdict = checkSlot({
@@ -84,6 +88,7 @@ async function placeBooking(formData: FormData): Promise<string> {
     busy: await busyAround(salonId, startsAt, 12, window),
     start: startsAt,
     wanted: chosen?.id ?? null,
+    leadMin,
   });
   if (!verdict.ok) return `${back}?error=${slotError(verdict.reason)}`;
 
@@ -115,6 +120,7 @@ async function placeBooking(formData: FormData): Promise<string> {
         busy: fresh,
         start: startsAt,
         wanted: chosen?.id ?? null,
+        leadMin,
       });
       if (!again.ok) return null;
       const assigned = again.staffId ? team.find((s) => s.id === again.staffId) ?? null : null;
@@ -263,6 +269,7 @@ export async function rescheduleBooking(formData: FormData) {
     busy: await busyAround(booking.salonId, next, 12, { excludeBookingId: booking.id, ttlMs: rules.pendingTtlMin * 60000, closeBeforeMs: rules.pendingCloseBeforeMin * 60000 }),
     start: next,
     wanted: booking.staffId,
+    leadMin: bookableLeadMin(rules.pendingCloseBeforeMin),
   });
   if (!verdict.ok) redirect(`/booking/${id}/reschedule?error=${slotError(verdict.reason)}`);
 

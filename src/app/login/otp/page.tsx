@@ -28,7 +28,7 @@ export default async function OtpPage({ searchParams }: { searchParams: Promise<
   const num = `\u2066${prettyPhone(phone)}\u2069`;
   const sub = demo
     ? `كود ديمو لرقم ${num} · ظاهر تحت`
-    : `بعتناه على ${num} على الواتساب`;
+    : `كود لرقم ${num} · لسه مفيش رسايل واتساب بتتبعت`;
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
       <TopBar title="اكتبي الكود" sub={sub} back="/login" />

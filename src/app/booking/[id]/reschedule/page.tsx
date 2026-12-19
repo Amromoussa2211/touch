@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { rulesFor, timeOffFor, weekFor } from "@/lib/hours";
-import { buildSlots, busyForRange } from "@/lib/slots";
+import { buildSlots, bookableLeadMin, busyForRange } from "@/lib/slots";
 import { rescheduleBooking } from "@/lib/booking-actions";
 import { T } from "@/components/t";
 import { TopBar } from "@/components/ui";
@@ -45,7 +45,18 @@ export default async function ReschedulePage({
     ttlMs: rules.pendingTtlMin * 60000,
     closeBeforeMs: rules.pendingCloseBeforeMin * 60000,
   });
-  const slots = buildSlots({ tz, week, timeOff, durationMin: booking.durationMin, team: team.map((t) => t.id), busy, now, days: 6 });
+  const slots = buildSlots({
+    tz,
+    week,
+    timeOff,
+    durationMin: booking.durationMin,
+    team: team.map((t) => t.id),
+    busy,
+    now,
+    days: 6,
+    // same rule as the booking screen: no start inside the pending-close window
+    leadMin: bookableLeadMin(rules.pendingCloseBeforeMin),
+  });
 
   const byDay = new Map<number, typeof slots>();
   for (const s of slots) byDay.set(s.day, [...(byDay.get(s.day) ?? []), s]);

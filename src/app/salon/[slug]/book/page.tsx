@@ -6,7 +6,7 @@ import { BookingForm } from "./booking-form";
 import { TopBar } from "@/components/ui";
 import { dayNameIn, partsIn, tzCity } from "@/lib/format";
 import { dayShut, rulesFor, timeOffFor, weekFor } from "@/lib/hours";
-import { DAYS_AHEAD, buildSlots, busyForRange, dayReasons, type DayReason } from "@/lib/slots";
+import { DAYS_AHEAD, bookableLeadMin, buildSlots, busyForRange, dayReasons, type DayReason } from "@/lib/slots";
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
 import { CustomerNav } from "@/components/nav";
@@ -34,6 +34,9 @@ export default async function BookPage({
   const week = await weekFor(salon);
   const timeOff = await timeOffFor(salon.id);
   const rules = rulesFor(salon);
+  // the salon cannot answer a request that lands inside its own pending-close window, so
+  // that window is the lead time as well: nothing inside it is offered at all
+  const leadMin = bookableLeadMin(rules.pendingCloseBeforeMin);
   const team = salon.staff.map((st) => st.id);
   // one read of the salon's live bookings covers the whole window the picker shows
   const busy = await busyForRange(salon.id, new Date(now.getTime() - 3600000), new Date(now.getTime() + (DAYS_AHEAD + 1) * 86400000), {
@@ -46,7 +49,7 @@ export default async function BookPage({
   // why each day is empty, per service: a closed day reads differently from a full one
   const reasonsByService: Record<string, Record<number, DayReason>> = {};
   for (const s of salon.services) {
-    const engine = { tz, week, timeOff, durationMin: s.durationMin, team, busy, now, days: DAYS_AHEAD };
+    const engine = { tz, week, timeOff, durationMin: s.durationMin, team, busy, now, days: DAYS_AHEAD, leadMin };
     slotsByService[s.id] = buildSlots({ ...engine, locale });
     reasonsByService[s.id] = dayReasons(engine);
   }
@@ -88,7 +91,7 @@ export default async function BookPage({
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الصالون في إجازة اليوم ده — اختاري يوم تاني" /></div>
       ) : null}
       {error === "late" ? (
-        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الميعاد ده قرب خلاص — اختاري ميعاد بعده بنص ساعة على الأقل" /></div>
+        <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="الميعاد ده قرب خلاص — اختاري ميعاد تاني" /></div>
       ) : null}
       {error === "rate" ? (
         <div className="mx-5 mt-2 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger"><T ar="حاولتي تحجزي كتير في وقت قصير — استني شوية وجربي تاني" /></div>

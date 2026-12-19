@@ -69,7 +69,8 @@ export default async function ConfirmPage({
               : "حجزك لسه «بانتظار الرد» ومش مؤكد لحد ما يردوا";
 
   // while the request is pending nothing has gone anywhere yet, so the screen says
-  // what is true: it is saved, and sending it on WhatsApp is hers to do
+  // what is true: it is saved, and sending it on WhatsApp is hers to do. Once the salon
+  // answers, the answer reaches her as an in-app notification, not as a WhatsApp message.
   const heading = pending
     ? "الحجز اتحفظ"
     : closed
@@ -78,25 +79,23 @@ export default async function ConfirmPage({
         : booking.status === "DECLINED"
           ? "الصالون اعتذر"
           : "الحجز ماجتش"
-      : "بعتناه على واتساب";
-  const sub = closed ? "" : pending
-    ? booking.salon.type === "INDIVIDUAL"
-      ? "ابعتي الطلب على واتساب دلوقتي · الكوافيرة بترد عادة في 10 دقايق"
-      : "ابعتي الطلب على واتساب دلوقتي · الصالون بيرد عادة في 10 دقايق"
-    : booking.salon.type === "INDIVIDUAL"
-      ? "الكوافيرة بترد عادة في 10 دقايق"
-      : "الصالون بيرد عادة في 10 دقايق";
-  // the card label makes the same claim, so it follows the same rule
-  // one configured line takes every booking request; the salon's own number is the
-  // fallback only if that line is ever cleared, and a row with neither says so
+      : booking.status === "CONFIRMED"
+        ? "الحجز اتأكد"
+        : "الزيارة خلصت";
+  const sub = closed
+    ? ""
+    : pending
+      ? booking.salon.type === "INDIVIDUAL"
+        ? "ابعتي الطلب للكوافيرة على واتساب — وردّها بيوصلك إشعار في التطبيق"
+        : "ابعتي الطلب للصالون على واتساب — وردّه بيوصلك إشعار في التطبيق"
+      : booking.status === "CONFIRMED"
+        ? "أي تغيير في الميعاد بيوصلك إشعار في التطبيق"
+        : "";
+  // the request goes to the salon she picked, on the salon's own published number, and a
+  // row with no number at all says so instead of opening a chat that reaches nobody
   const waHref = bookingTarget(booking.whatsappText, booking.salon.whatsapp || booking.salon.phone);
-  const messageLabel = pending
-    ? booking.salon.type === "INDIVIDUAL"
-      ? "الرسالة اللي هتبعتيها للكوافيرة"
-      : "الرسالة اللي هتبعتيها للصالون"
-    : booking.salon.type === "INDIVIDUAL"
-      ? "الرسالة اللي اتبعتت للكوافيرة"
-      : "الرسالة اللي اتبعتت للصالون";
+  // the request is the customer's message to the salon: it is never described as sent
+  const messageLabel = booking.salon.type === "INDIVIDUAL" ? "رسالة الطلب للكوافيرة" : "رسالة الطلب للصالون";
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] px-[22px] pb-10">
@@ -211,9 +210,13 @@ export default async function ConfirmPage({
         <h3 className="text-[13px] font-bold"><T ar="إيه اللي بعد كده" /></h3>
         <div className="mt-2 space-y-1.5">
           {[
-            { n: 1, t: booking.salon.type === "INDIVIDUAL" ? "الكوافيرة ترد على واتساب" : "الصالون يرد على واتساب", s: "عادة في 10 دقايق" },
+            {
+              n: 1,
+              t: booking.salon.type === "INDIVIDUAL" ? "الكوافيرة ترد على طلبك" : "الصالون يرد على طلبك",
+              s: "من شاشة الحجوزات، والرد بيوصلك إشعار في التطبيق",
+            },
             { n: 2, t: "الحجز يتحول لـ«مؤكد»", s: "هيوصلك إشعار على الموبايل" },
-            { n: 3, t: "نفكرك قبل الميعاد بساعة", s: "على واتساب كمان" },
+            { n: 3, t: "نفكرك قبل الميعاد", s: "إشعار في التطبيق قبل ٢٤ ساعة وقبل ساعة" },
           ].map((s) => (
             <div key={s.n} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
               <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blush text-[13px] font-extrabold text-rosedeep">{s.n}</span>
@@ -234,11 +237,11 @@ export default async function ConfirmPage({
         {/* the request goes to the salon she picked. A row with no number is said out
             loud instead of opening a chat that reaches nobody. */}
         {closed ? null : waHref ? (
-          <WaButton href={waHref} label="ابعتي الطلب على واتساب Touch" />
+          <WaButton href={waHref} label={booking.salon.type === "INDIVIDUAL" ? "ابعتي الطلب للكوافيرة على واتساب" : "ابعتي الطلب للصالون على واتساب"} />
         ) : (
           <div className="rounded-2xl bg-card p-3 shadow-soft">
             <div className="text-[13px] font-bold text-ink">
-              <T ar="الصالون ده لسه مضافش رقم واتساب، فمفيش رسالة هتوصله." />
+              <T ar="الصالون ده لسه مضافش رقم، فمفيش رسالة هتوصله." />
             </div>
             <div className="mt-1 text-[13px] font-semibold leading-snug text-muted">
               <T ar="حجزك محفوظ وهتلاقيه في حجوزاتك. ولو حبيتي، كلّمينا واحنا نوصلهم التفاصيل." />

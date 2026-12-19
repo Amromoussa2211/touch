@@ -15,14 +15,15 @@ export default async function LoginPhone({ searchParams }: { searchParams: Promi
   const initialCountry = "EG";
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-5">
-      <TopBar title="رقم موبايلك" sub="هنبعتلك كود تفعيل على الواتساب عشان نتأكد إنه رقمك." back="/welcome" />
+      <TopBar title="رقم موبايلك" sub="الكود بيظهر على الشاشة بعد الخطوة دي — لسه مفيش رسايل واتساب بتتبعت." back="/welcome" />
       <form action={requestOtp} className="mt-1 flex flex-1 flex-col justify-between gap-[clamp(10px,1.6vh,16px)] pb-5">
           <div className="rounded-3xl bg-card/70 px-[clamp(14px,2vh,22px)] py-[clamp(12px,2.4vh,24px)] text-center shadow-soft">
             <span className="mx-auto flex h-[clamp(46px,6.4vh,66px)] w-[clamp(46px,6.4vh,66px)] items-center justify-center rounded-full bg-[#E6F6EC]">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="#25A65B"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-1.6-.1a11 11 0 0 1-5.6-4.6c-.5-.8-.7-1.5-.6-2 0-.5.6-1.5 1.1-1.7.2-.1.5-.1.7 0 .2 0 .3.1.4.4l.7 1.5c.1.2 0 .4-.1.6l-.4.5c-.1.1-.2.3-.1.5.4.8 1.6 2 2.5 2.4.2.1.4 0 .5-.1l.5-.5c.1-.2.3-.2.5-.1l1.5.7c.2.1.3.3.3.5 0 .2 0 .4-.1.6Z"/></svg>
+              {/* a padlock, not a WhatsApp mark: the code is shown on this screen, not sent on WhatsApp */}
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="#25A65B"><path d="M12 2a5 5 0 0 0-5 5v2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 7V7a3 3 0 1 1 6 0v2H9Zm3 4a1.75 1.75 0 0 1 1 3.19V18a1 1 0 0 1-2 0v-1.81A1.75 1.75 0 0 1 12 13Z"/></svg>
             </span>
-            <div className="mt-[clamp(8px,1.4vh,14px)] font-kufi text-[13px] font-bold text-ink"><T ar="كود التفعيل بيوصلك على واتساب" /></div>
-            <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="من غير رسايل SMS ومن غير كلمة سر" /></div>
+            <div className="mt-[clamp(8px,1.4vh,14px)] font-kufi text-[13px] font-bold text-ink"><T ar="كود التفعيل بيظهر على الشاشة" /></div>
+            <div className="mt-1 text-[13px] font-semibold text-muted"><T ar="من غير رسايل SMS ومن غير واتساب ومن غير كلمة سر" /></div>
           </div>
 
         {/* asked once, here: the type is fixed to the number, so the next screen only has to

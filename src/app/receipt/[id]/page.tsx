@@ -127,8 +127,8 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
       </div>
 
       <p className="mt-3 rounded-[14px] bg-[#EDE7FE] px-3 py-2 text-center text-[10px] font-semibold leading-relaxed text-[#6B5158]">
-        الإيصال ده بيوصل على واتساب بعد ما الصالون تسجّل الدفع.
-        <em className="mt-0.5 block text-[9px] not-italic text-[#5E4B52]" dir="ltr">Sent on WhatsApp once the salon records the payment.</em>
+        الإيصال ده بيظهر في حجزك في التطبيق بعد ما الصالون تسجّل الدفع.
+        <em className="mt-0.5 block text-[9px] not-italic text-[#5E4B52]" dir="ltr">This receipt appears in your booking in the app once the salon records the payment.</em>
       </p>
 
       <p className="mt-4 text-center text-[9px] font-semibold leading-relaxed text-[#5E4B52]">

@@ -334,7 +334,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
             <div className="num text-[14px] font-extrabold text-rosedeep"><T ar="من" /> <Price p={salon.priceFrom} currency={salon.currency as any} /></div>
             <div className="flex items-center gap-1 text-[13px] font-semibold text-muted">
               <span className="shrink-0"><IconClock size={10} /></span>
-              <span className="truncate">{next.slot ? `${t("أقرب ميعاد")} ${clockIn(next.slot, locale)}` : t("المواعيد بتتأكد على واتساب")}</span>
+              <span className="truncate">{next.slot ? `${t("أقرب ميعاد")} ${clockIn(next.slot, locale)}` : t("المواعيد بتتأكد بعد رد الصالون")}</span>
             </div>
           </div>
           <div className="min-w-0 flex-1">
