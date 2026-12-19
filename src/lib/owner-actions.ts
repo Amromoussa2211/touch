@@ -10,6 +10,7 @@ import { clockToMin, rulesFor, timeOffFor, weekFor, WEEKDAY_AR } from "./hours";
 import { utcFromZoned } from "./format";
 import { asLocalPhone, validateSalon } from "./admin-validate";
 import { isTeamPhoto } from "./photos";
+import { queuePhotoReview } from "./photo-review";
 import { normalizePhone, phoneHint, phonePlaceholder } from "./phone";
 import { busyAround, checkSlot } from "./slots";
 import { audit } from "./audit";
@@ -482,9 +483,15 @@ export async function addTeamMember(_prev: FormState, fd: FormData): Promise<For
   // link from somewhere else.
   const pickedPhoto = String(fd.get("photo") ?? "").trim();
   const photo = pickedPhoto && (storedImage(pickedPhoto) || isTeamPhoto(pickedPhoto)) ? pickedPhoto : null;
-  await db.staffMember.create({
+  const created = await db.staffMember.create({
     data: { salonId: salon.id, userId: user.id, name, title: "عضوة فريق", photo, sortOrder: count + 1 },
   });
+  // a new photo waits for a person before it is published; a stock portrait is the
+  // platform's own art and goes up as it is
+  if (photo && storedImage(photo)) {
+    await queuePhotoReview({ targetType: "STAFF_PHOTO", targetId: created.id, salonId: salon.id, image: photo, submittedBy: salon.ownerId });
+    revalidatePath("/admin/moderation");
+  }
   revalidatePath("/owner/card");
   revalidatePath(`/salon/${salon.slug}`);
   revalidatePath("/search");
@@ -526,6 +533,12 @@ export async function updateTeamMember(fd: FormData) {
     where: { id },
     data: { name, title: title || member.title, photo },
   });
+  // only a photo she just uploaded queues: keeping the old one, or picking a stock
+  // portrait, is not a new picture to look at
+  if (photo && photo !== member.photo && storedImage(photo)) {
+    await queuePhotoReview({ targetType: "STAFF_PHOTO", targetId: id, salonId: salon.id, image: photo, submittedBy: salon.ownerId });
+    revalidatePath("/admin/moderation");
+  }
   revalidatePath("/owner/card");
   revalidatePath(`/salon/${salon.slug}`);
   revalidatePath("/search");
@@ -715,6 +728,8 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
     return { errors, values: keep };
   }
 
+  // the cover this save leaves behind: what she picked, or the one already there
+  const nextCover = v.coverPhoto || salon.coverPhoto;
   const phone = v.phone ? asLocalPhone(v.phone) : null;
   // the WhatsApp number follows the phone unless she gave a different one
   const waLocal = whatsappInput ? asLocalPhone(whatsappInput) : phone;
@@ -732,7 +747,7 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
       addressEn: v.addressEn || null,
       phone,
       whatsapp: waLocal ? waLocal.replace(/^0/, "20") : salon.whatsapp,
-      coverPhoto: v.coverPhoto || salon.coverPhoto,
+      coverPhoto: nextCover,
       openUntil: v.openUntil || salon.openUntil,
       email: !email ? null : email === storedEmail ? salon.email : email,
       website: !website ? null : website === storedSite ? salon.website : website,
@@ -753,6 +768,13 @@ async function saveSalonProfile(fd: FormData): Promise<FormState> {
         : {}),
     },
   });
+
+  // a cover she just uploaded is not published until an admin approves it: it is on her
+  // record, and the queue is what keeps every public screen showing the old one
+  if (nextCover && nextCover !== salon.coverPhoto && storedImage(nextCover)) {
+    await queuePhotoReview({ targetType: "SALON_COVER", targetId: salon.id, salonId: salon.id, image: nextCover, submittedBy: salon.ownerId });
+    revalidatePath("/admin/moderation");
+  }
 
   revalidatePath("/owner/card");
   revalidatePath("/owner");

@@ -18,6 +18,7 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { notify, notifySalonOwner, notifyAdmins } from "./notifications";
 import { egp, formatEGP } from "./money";
+import { isUploadedImage, queuePhotoReview } from "./photo-review";
 import { writeLedger } from "./money-ledger";
 import {
   CUSTOMER_CANCELABLE,
@@ -726,13 +727,23 @@ export async function saveProduct(_prev: ShopState, fd: FormData): Promise<ShopS
     price: egp(price), stock, category: category as ProductCategoryName,
     image, isActive, salonId,
   };
+  let previousImage: string | null = null;
+  let productId = id;
   if (id) {
     const existing = await db.product.findUnique({ where: { id } });
     if (!existing) return { errors: { name: "المنتج مش موجود." } };
     if (!isAdmin && existing.salonId !== ownerSalon!.id) return { errors: { name: "المنتج ده مش بتاعك." } };
+    previousImage = existing.image;
     await db.product.update({ where: { id }, data });
   } else {
-    await db.product.create({ data });
+    const created = await db.product.create({ data });
+    productId = created.id;
+  }
+  // a product photo an owner uploads waits for approval before it is published. A stock
+  // preset, an unchanged photo, or the platform's own products are not queued.
+  if (!isAdmin && productId && data.image && data.image !== previousImage && isUploadedImage(data.image)) {
+    await queuePhotoReview({ targetType: "PRODUCT_IMAGE", targetId: productId, salonId: data.salonId, image: data.image, submittedBy: user.id });
+    revalidatePath("/admin/moderation");
   }
   // a product saved at or below the limit is called out once, the same as after an order
   if (data.salonId && stock <= (await db.salon.findUnique({ where: { id: data.salonId }, select: { lowStockAt: true } }))!.lowStockAt) {

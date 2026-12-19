@@ -928,3 +928,32 @@ model SalonTimeOff {
 
   @@index([salonId, startsAt])
 }
+
+/// A photo an owner uploaded that has not been published yet.
+///
+/// The photo is written on the record as usual, and this row is what keeps it off every
+/// public screen until an admin approves it: a PENDING or REJECTED URL is rendered as a
+/// plain block, exactly like an image the platform took down. Existing photos were never
+/// queued, so nothing that is already published changes.
+model PhotoReview {
+  id          String    @id @default(cuid())
+  /// SALON_COVER, STAFF_PHOTO, PRODUCT_IMAGE
+  targetType  String
+  targetId    String
+  /// the page the photo belongs to, so the owner hears about a rejection without a join
+  salonId     String?
+  image       String
+  /// PENDING | APPROVED | REJECTED
+  status      String    @default("PENDING")
+  /// the reason a rejection carries, word for word, to the owner
+  reason      String?
+  submittedBy String?
+  submittedAt DateTime  @default(now())
+  reviewedAt  DateTime?
+  reviewedBy  String?
+
+  @@unique([targetType, targetId, image])
+  @@index([status])
+  @@index([image])
+  @@index([salonId])
+}

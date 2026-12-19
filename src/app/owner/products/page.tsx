@@ -12,6 +12,8 @@ import { Price } from "@/components/l10n";
 import { CATEGORY_LABEL } from "@/lib/shop";
 import { DeleteProduct } from "@/components/delete-product";
 import { IconChevron, IconStore } from "@/components/icons";
+import { PhotoReviewChip, PhotoReviewNote } from "@/components/photo-review-note";
+import { photoReviewStates } from "@/lib/photo-review";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,9 @@ export default async function OwnerProducts() {
     db.product.findMany({ where: { salonId: salon.id }, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] }),
     db.order.count({ where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED", "READY"] } } }),
   ]);
+  // a product photo she just uploaded is on this screen, and this is where she reads
+  // whether it is waiting for review, published, or turned down and why
+  const photoStates = await photoReviewStates(products.map((p) => p.image));
   const live = products.filter((p) => p.isActive).length;
   const out = products.filter((p) => p.stock <= 0).length;
 
@@ -59,6 +64,10 @@ export default async function OwnerProducts() {
         </div>
       ) : (
         <div className="mt-3 space-y-1.5 px-[22px]">
+          <PhotoReviewNote
+            className=""
+            items={products.map((p) => ({ image: p.image, label: pick(locale, p.name, p.nameEn), state: photoStates.get(p.image) }))}
+          />
           {products.map((p) => (
             <div key={p.id} className="flex items-center gap-2.5 rounded-2xl bg-card p-2.5 shadow-soft">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -68,7 +77,8 @@ export default async function OwnerProducts() {
                 <div className="num mt-0.5 truncate text-[13px] font-semibold text-muted">
                   <Price p={p.price} /> · <T ar={CATEGORY_LABEL[p.category].ar} />
                 </div>
-                <div className="mt-1 flex items-center gap-1">
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <PhotoReviewChip state={photoStates.get(p.image)} />
                   {p.stock <= 0 ? (
                     <Pill tone="red"><T ar="غير متوفر" /></Pill>
                   ) : (

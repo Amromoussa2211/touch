@@ -17,6 +17,11 @@ export const dynamic = "force-dynamic";
  * only thing it can pay her. What she owes is deducted from that, not transferred. The
  * number at the end says which way it goes, and the delivery fee is the platform's own
  * line in both directions.
+ *
+ * One sign rule, here and on every money screen: every figure printed is a positive
+ * amount. A block or a line that takes money away says so in words (the chip on the
+ * block, the word on the line), never with a minus sign, because a minus on its own
+ * reads as an error as often as it reads as a deduction.
  */
 export default async function OwnerStatement({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const user = await requireOwner();
@@ -65,6 +70,8 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
               </div>
               {block.key === "collected" ? (
                 <span className="shrink-0 rounded-full bg-oksoft px-2 py-0.5 text-[11px] font-bold text-ok"><T ar="مش على المنصة" /></span>
+              ) : block.key === "owed" ? (
+                <span className="shrink-0 rounded-full bg-dangersoft px-2 py-0.5 text-[11px] font-bold text-danger"><T ar="خصم" /></span>
               ) : null}
             </div>
             <div className="mt-2">
@@ -72,7 +79,6 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
                 <div key={line.key} className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px] last:border-b-0">
                   <span className="min-w-0 font-semibold text-muted">{en ? line.en : line.ar}</span>
                   <span className={`num shrink-0 font-bold ${line.amount < 0 ? "text-danger" : "text-ink"}`}>
-                    {line.amount < 0 ? "−" : ""}
                     <Price p={Math.abs(line.amount)} />
                   </span>
                 </div>
@@ -105,7 +111,7 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
           </span>
         </div>
         <div className="num mt-1 text-[12px] font-semibold leading-relaxed text-muted">
-          <T ar="اللي المنصة شايلاه لك" /> <Price p={st.held.total} /> <span className="mx-1">−</span> <T ar="اللي عليك" />{" "}
+          <T ar="اللي المنصة شايلاه لك" /> <Price p={st.held.total} /> · <T ar="واللي عليك بيتخصم منه" />{" "}
           <Price p={st.owed.total} />
         </div>
 

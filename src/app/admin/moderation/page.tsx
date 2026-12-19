@@ -2,7 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
 import { Rate } from "@/components/ui";
-import { clearImageFlag, flagImage, hideReview, restoreReview } from "@/lib/moderation-actions";
+import { approvePhoto, clearImageFlag, flagImage, hideReview, rejectPhotoAction, restoreReview } from "@/lib/moderation-actions";
+import { pendingPhotoQueue, PHOTO_TARGET_LABEL } from "@/lib/photo-review";
+import { LongDate } from "@/components/l10n";
 import { ReasonInput } from "@/components/reason-input";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +25,7 @@ const TARGET_LABEL: Record<string, string> = {
  */
 export default async function Moderation({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
   const sp = await searchParams;
-  const [reviews, flags, products, salons] = await Promise.all([
+  const [reviews, flags, products, salons, photos] = await Promise.all([
     db.review.findMany({
       orderBy: { createdAt: "desc" },
       take: 40,
@@ -32,6 +34,7 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
     db.mediaFlag.findMany({ where: { clearedAt: null }, orderBy: { flaggedAt: "desc" }, take: 40 }),
     db.product.findMany({ orderBy: { createdAt: "desc" }, take: 20, select: { id: true, name: true, image: true, salon: { select: { name: true } } } }),
     db.salon.findMany({ orderBy: { rating: "desc" }, take: 12, select: { id: true, name: true, coverPhoto: true, avatarUrl: true } }),
+    pendingPhotoQueue(40),
   ]);
   const hidden = reviews.filter((r) => r.status === "HIDDEN").length;
 
@@ -40,18 +43,61 @@ export default async function Moderation({ searchParams }: { searchParams: Promi
       <div className="px-[22px] pt-5">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="المراجعة والإشراف" /></h1>
         <div className="num mt-1 text-[13px] font-semibold text-white/45">
-          {reviews.length} <T ar="تقييم معروض ·" /> {hidden} <T ar="متخفي ·" /> {flags.length} <T ar="صورة متخفية" />
+          {photos.length} <T ar="صورة مستنية موافقتك ·" /> {reviews.length} <T ar="تقييم معروض ·" /> {hidden} <T ar="متخفي ·" /> {flags.length} <T ar="صورة متخفية" />
         </div>
       </div>
 
       {sp.done ? (
         <div className="mx-5 mt-2 rounded-xl bg-white/[.08] px-2.5 py-2 text-[13px] font-bold text-white/80">
-          <T ar={sp.done === "hidden" ? "التقييم اتخفى والسبب اتبعت لصاحبته ✓" : sp.done === "restored" ? "التقييم رجع ظاهر ✓" : sp.done === "image" ? "الصورة اتخفت والسبب اتبعت لصاحب الصفحة ✓" : "الصورة رجعت ✓"} />
+          <T ar={sp.done === "hidden" ? "التقييم اتخفى والسبب اتبعت لصاحبته ✓" : sp.done === "restored" ? "التقييم رجع ظاهر ✓" : sp.done === "image" ? "الصورة اتخفت والسبب اتبعت لصاحب الصفحة ✓" : sp.done === "photo-ok" ? "الصورة اتنشرت وصاحبها اتبلغ ✓" : sp.done === "photo-no" ? "الصورة اترفضت والسبب اتبعت لصاحبها ✓" : "الصورة رجعت ✓"} />
         </div>
       ) : null}
       {sp.error === "reason" ? (
         <div className="mx-5 mt-2 rounded-xl bg-danger/25 px-2.5 py-2 text-[13px] font-bold text-white"><T ar="السبب مطلوب — 3 حروف على الأقل." /></div>
       ) : null}
+
+      <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
+        <div className="text-[13px] font-bold"><T ar="صور مستنية موافقتك" /></div>
+        <p className="mt-1 text-[12px] font-semibold text-white/40">
+          <T ar="الصور دي اترفعت من أصحاب الصفحات ومش ظاهرة للعملاء لحد ما توافق. الرفض لازم يكون بسبب، والسبب بيوصل لصاحب الصفحة زي ما هو." />
+        </p>
+        {photos.length === 0 ? (
+          <div className="mt-1.5 rounded-xl bg-black/20 px-2.5 py-2 text-[12px] font-semibold text-white/40"><T ar="مفيش صور مستنية — كل اللي اترفع اتشاور عليه." /></div>
+        ) : (
+          <div className="mt-2 space-y-1.5">
+            {photos.map((ph) => (
+              <div key={ph.id} className="rounded-xl bg-black/20 p-2">
+                <div className="flex items-center gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={ph.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[12px] font-bold text-white/80">
+                      <T ar={PHOTO_TARGET_LABEL[ph.targetType as keyof typeof PHOTO_TARGET_LABEL]?.ar ?? ph.targetType} />
+                      {ph.recordName ? <span className="font-semibold text-white/50"> · {ph.recordName}</span> : null}
+                    </div>
+                    <div className="truncate text-[11px] font-semibold text-white/45">
+                      {ph.salonName ?? "—"} · <LongDate at={ph.submittedAt} tz="Africa/Cairo" />
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <form action={approvePhoto}>
+                    <input type="hidden" name="id" value={ph.id} />
+                    <button className="h-8 rounded-lg bg-ok/20 px-2.5 text-[12px] font-bold text-okon"><T ar="موافقة — تنشر" /></button>
+                  </form>
+                  <form action={rejectPhotoAction} className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <input type="hidden" name="id" value={ph.id} />
+                    <span className="min-w-0 flex-1">
+                      <ReasonInput className="h-8 w-full rounded-lg bg-white/[.08] px-2 text-[11px] font-semibold text-white outline-none" placeholder="سبب الرفض" label="سبب الرفض" />
+                    </span>
+                    <button className="h-8 shrink-0 rounded-lg bg-rose px-2 text-[12px] font-bold text-white"><T ar="رفض" /></button>
+                  </form>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
         <div className="text-[13px] font-bold"><T ar="التقييمات" /></div>

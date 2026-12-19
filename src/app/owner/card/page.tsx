@@ -13,6 +13,8 @@ import { IconChevron, IconClose, IconStar } from "@/components/icons";
 import { T } from "@/components/t";
 import { getLocale } from "@/lib/locale";
 import { Price } from "@/components/l10n";
+import { PhotoReviewChip, PhotoReviewNote } from "@/components/photo-review-note";
+import { photoReviewStates } from "@/lib/photo-review";
 
 export default async function OwnerCardPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string; error?: string; done?: string; edit?: string }> }) {
   const sp = await searchParams;
@@ -29,6 +31,9 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
   // reviewed, because nobody publishes herself into customer search
   const canToggle = !freelance && approved && !salon.isSuspended;
   const canRequest = freelance && !salon.isSuspended && !visible && salon.status !== "PENDING";
+  // a cover or a portrait she just uploaded is on this screen, and this is where she reads
+  // whether it is waiting, published, or turned down and why
+  const photoStates = await photoReviewStates([salon.coverPhoto, ...salon.staff.map((st) => st.photo)]);
 
   return (
     <div className="pb-6">
@@ -186,6 +191,15 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
         ))}
       </div>
 
+      <PhotoReviewNote
+        items={[
+          ...(salon.coverPhoto ? [{ image: salon.coverPhoto, label: "صورة الغلاف", state: photoStates.get(salon.coverPhoto) }] : []),
+          ...salon.staff
+            .filter((st) => st.photo)
+            .map((st) => ({ image: st.photo as string, label: st.name, state: photoStates.get(st.photo as string) })),
+        ]}
+      />
+
       <div className="mt-4 flex items-baseline justify-between px-[22px]">
         <h3 className="text-[13px] font-bold"><T ar="الفريق" /></h3>
         <span className="num text-[13px] font-bold text-muted">
@@ -203,7 +217,10 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
                 <img src={st.photo ?? "/photos/team1.jpg"} alt={st.name} className="h-full w-full object-cover" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[13px] font-bold">{locale === "en" && st.nameEn ? st.nameEn : st.name}</div>
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-[13px] font-bold">{locale === "en" && st.nameEn ? st.nameEn : st.name}</span>
+                  <PhotoReviewChip state={st.photo ? photoStates.get(st.photo) : undefined} />
+                </div>
                 <div className="truncate text-[13px] font-semibold text-muted">{locale === "en" && st.titleEn ? st.titleEn : st.title}</div>
               </div>
               <span className="num flex items-center gap-0.5 text-[13px] font-extrabold">

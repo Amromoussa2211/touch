@@ -35,7 +35,15 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
   // the whole screen in two round-trips: the reader and the salon first, then
   // everything keyed on the salon, instead of seven waits in a row
   const { user, salon, saved, loyalty, next, products: salonProducts } = await salonPageData(slug, session.userId);
-  const hidden = await hiddenImageUrls([salon.coverPhoto, ...salon.photos]);
+  // every photo on this page in one ask: the cover, her gallery, the team's portraits and
+  // the products. Anything the platform took down, or that is still waiting for approval,
+  // renders as a plain tile instead.
+  const hidden = await hiddenImageUrls([
+    salon.coverPhoto,
+    ...salon.photos,
+    ...salon.staff.map((st) => st.photo),
+    ...salonProducts.map((p) => p.image),
+  ]);
   const coverPhoto = salon.coverPhoto && !hidden.has(salon.coverPhoto) ? salon.coverPhoto : null;
   const pending = user ? await customerPendingCount(user.id) : 0;
   if (!user) redirect("/welcome");
@@ -223,7 +231,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
               <Link key={p.id} href={`/shop/${p.id}`} className="w-[124px] shrink-0 overflow-hidden rounded-2xl bg-card shadow-soft">
                 <div className="relative h-[92px]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <Photo src={p.image} alt="" fill sizes="(max-width: 430px) 33vw, 140px" className="object-cover" />
+                  <Photo src={hidden.has(p.image) ? null : p.image} alt="" fill sizes="(max-width: 430px) 33vw, 140px" className="object-cover" />
                   {p.stock <= 0 ? (
                     <span className="absolute inset-x-1 bottom-1 rounded-full bg-card/95 py-0.5 text-center text-[13px] font-bold text-ink"><T ar="غير متوفر" /></span>
                   ) : null}
@@ -289,7 +297,7 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
         {salon.staff.map((st) => (
           <div key={st.id} className="w-[112px] shrink-0 rounded-2xl bg-card p-2 shadow-soft">
             <div className="h-[62px] w-full overflow-hidden rounded-xl bg-blush">
-              <Photo src={st.photo ?? "/photos/team1.jpg"} alt={st.name} width={62} height={62} sizes="62px" className="h-full w-full object-cover" />
+              <Photo src={st.photo && hidden.has(st.photo) ? null : st.photo ?? "/photos/team1.jpg"} alt={st.name} width={62} height={62} sizes="62px" className="h-full w-full object-cover" />
             </div>
             <div className="mt-1.5 truncate text-[13px] font-bold">{st.name}</div>
             <div className="truncate text-[13px] font-semibold text-muted"><T ar={st.title.split("·")[0].trim()} /></div>

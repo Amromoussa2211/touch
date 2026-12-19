@@ -13,6 +13,7 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { notify } from "./notifications";
 import { audit } from "./audit";
+import { publishPhoto, rejectPhoto } from "./photo-review";
 
 const txt = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -64,6 +65,76 @@ export async function restoreReview(fd: FormData) {
   revalidatePath("/admin/moderation");
   if (review.salon) revalidatePath(`/salon/${review.salon.slug}`);
   redirect("/admin/moderation?done=restored");
+}
+
+/**
+ * Approving a photo an owner uploaded. The photo was already on her record; approving it
+ * is what lets it show. She hears about it once, and the decision is in the audit log.
+ */
+export async function approvePhoto(fd: FormData) {
+  const who = await admin();
+  const id = txt(fd, "id");
+  const row = await db.photoReview.findUnique({ where: { id } });
+  if (!row) redirect("/admin/moderation");
+
+  await publishPhoto({ targetType: row.targetType, targetId: row.targetId, image: row.image, adminId: who.id });
+  await announcePhoto(row, "PHOTO_APPROVED");
+  await audit({ action: "PHOTO_APPROVED", targetType: row.targetType, targetId: row.targetId, actor: who });
+
+  await refreshAfterPhoto(row.targetType, row.salonId);
+  redirect("/admin/moderation?done=photo-ok");
+}
+
+/** Turning one down: the reason is required and travels to the owner word for word */
+export async function rejectPhotoAction(fd: FormData) {
+  const who = await admin();
+  const id = txt(fd, "id");
+  const reason = txt(fd, "reason");
+  if (reason.length < 3) redirect("/admin/moderation?error=reason");
+  const row = await db.photoReview.findUnique({ where: { id } });
+  if (!row) redirect("/admin/moderation");
+
+  await rejectPhoto({ targetType: row.targetType, targetId: row.targetId, image: row.image, reason, adminId: who.id });
+  await announcePhoto(row, "PHOTO_REJECTED", reason);
+  await audit({ action: "PHOTO_REJECTED", targetType: row.targetType, targetId: row.targetId, detail: reason, actor: who });
+
+  await refreshAfterPhoto(row.targetType, row.salonId);
+  redirect("/admin/moderation?done=photo-no");
+}
+
+/** the owner hears the decision, with the product's name when it is a product photo */
+async function announcePhoto(row: { targetType: string; targetId: string; salonId: string | null }, kind: "PHOTO_APPROVED" | "PHOTO_REJECTED", reason?: string) {
+  const salonId = row.salonId;
+  if (!salonId) return;
+  const salon = await db.salon.findUnique({ where: { id: salonId }, select: { ownerId: true, name: true, nameEn: true } });
+  if (!salon?.ownerId) return;
+  const product =
+    row.targetType === "PRODUCT_IMAGE"
+      ? await db.product.findUnique({ where: { id: row.targetId }, select: { name: true, nameEn: true } })
+      : null;
+  await notify(salon.ownerId, kind, {
+    salon: salon.name,
+    salonEn: salon.nameEn ?? salon.name,
+    product: product?.name ?? null,
+    productEn: product?.nameEn ?? null,
+    reason: reason ?? null,
+    dedupeKey: `${kind.toLowerCase()}:${row.targetId}:${Date.now()}`,
+  }).catch(() => null);
+}
+
+/** every screen that could show the photo, refreshed together */
+async function refreshAfterPhoto(targetType: string, salonId: string | null) {
+  revalidatePath("/admin/moderation");
+  revalidatePath("/shop");
+  revalidatePath("/search");
+  revalidatePath("/");
+  revalidatePath("/owner/card");
+  revalidatePath("/owner/products");
+  if (salonId) {
+    const salon = await db.salon.findUnique({ where: { id: salonId }, select: { slug: true } });
+    if (salon) revalidatePath(`/salon/${salon.slug}`);
+  }
+  if (targetType === "PRODUCT_IMAGE") revalidatePath("/shop");
 }
 
 /** an image the platform takes down: the page keeps its shape, the image stops showing */

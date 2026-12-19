@@ -2,7 +2,7 @@ import { Photo } from "@/components/photo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
-import { listSalons, nextFreeSlot, customerPendingCount } from "@/lib/queries";
+import { listSalons, nextFreeSlot, customerPendingCount, hiddenImageUrls } from "@/lib/queries";
 import { BigSalonCard, CompactSalonCard } from "@/components/salon-card";
 import { SectionHead, Empty } from "@/components/ui";
 import { IconPin, IconSearch, IconCalendar } from "@/components/icons";
@@ -39,6 +39,8 @@ export default async function Home() {
     wheelOptions(),
     unreadCount(user.id),
   ]);
+  // a product photo still waiting for approval is not shown on the home strip
+  const hiddenProducts = await hiddenImageUrls(shopStrip.map((p) => p.image));
   const first = salons[0];
   const next = first ? await nextFreeSlot(first.id) : { slot: null, service: null };
   const hour = new Date().getHours();
@@ -83,7 +85,7 @@ export default async function Home() {
           <Link key={p.id} href={`/shop/${p.id}`} className="w-[124px] shrink-0 overflow-hidden rounded-2xl bg-card shadow-soft">
             <div className="relative h-[92px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <Photo src={p.image} alt="" fill sizes="(max-width: 430px) 50vw, 215px" className="object-cover" />
+              <Photo src={hiddenProducts.has(p.image) ? null : p.image} alt="" fill sizes="(max-width: 430px) 50vw, 215px" className="object-cover" />
               {p.stock <= 0 ? (
                 <span className="absolute inset-x-1 bottom-1 rounded-full bg-card/95 py-0.5 text-center text-[13px] font-bold text-ink"><T ar="غير متوفر" /></span>
               ) : null}

@@ -99,7 +99,7 @@ export default async function OwnerOrders() {
                   ))}
                   {p.commission > 0 ? (
                     <div className="flex items-center justify-between gap-2 border-t border-line pt-1 text-[12px] font-semibold text-muted">
-                      <T ar="عمولة المنصة" /> <span className="num">− <Price p={p.commission} /></span>
+                      <T ar="عمولة المنصة (خصم)" /> <span className="num"><Price p={p.commission} /></span>
                     </div>
                   ) : null}
                 </div>
