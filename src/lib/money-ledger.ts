@@ -43,9 +43,13 @@ export function periodRange(period: string, tz = TZ): { start: Date; end: Date }
   };
 }
 
-export function periodLabel(period: string): string {
+const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "ديسمبر 2026" / "December 2026": a month label in the reader's own language */
+export function periodLabel(period: string, locale: "ar" | "en" = "ar"): string {
   const [y, m] = period.split("-").map(Number);
-  const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+  const months = locale === "en" ? MONTHS_EN : MONTHS_AR;
   return `${months[m - 1] ?? m} ${y}`;
 }
 

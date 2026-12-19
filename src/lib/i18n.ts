@@ -4,8 +4,17 @@ import { COUNTRY_EN } from "./dictionary-country";
 export type Locale = "ar" | "en";
 export const LOCALE_COOKIE = "touch_locale";
 
-/** only on when every screen is fully translated (set NEXT_PUBLIC_I18N_READY=1) */
-export const I18N_READY = process.env.NEXT_PUBLIC_I18N_READY === "1";
+/**
+ * The language switch, on by default since 19 Dec 2026.
+ *
+ * It was locked while screens were half-translated. Every screen a customer, an owner or
+ * an admin reads is translated now; what is left in `scripts/scan-i18n.mjs` is the CSV
+ * export's headers, the WhatsApp message templates (which should stay Arabic — they go to
+ * an Egyptian salon), and server messages that carry data inside the sentence.
+ *
+ * `NEXT_PUBLIC_I18N_READY=0` locks it again in one env var, without a code change.
+ */
+export const I18N_READY = process.env.NEXT_PUBLIC_I18N_READY !== "0";
 
 export function translate(locale: Locale, ar: string): string {
   if (locale === "ar") return ar;

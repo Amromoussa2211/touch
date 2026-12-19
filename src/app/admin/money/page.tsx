@@ -73,12 +73,12 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
       <div className="px-[22px] pt-5 md:px-0">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="فلوس المنصة" /></h1>
         <div className="mt-1 text-[13px] font-semibold text-white/45">
-          <T ar="شهر" /> <span className="num">{periodLabel(period)}</span> · <T ar="من الحجوزات والمتجر والاشتراكات" />
+          <T ar="شهر" /> <span className="num">{periodLabel(period, locale)}</span> · <T ar="من الحجوزات والمتجر والاشتراكات" />
         </div>
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {months.map((m) => (
             <Link key={m} href={`/admin/money?period=${m}`} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold ${m === period ? "bg-white/15 text-white" : "bg-white/[.06] text-white/50"}`}>
-              {periodLabel(m)}
+              {periodLabel(m, locale)}
             </Link>
           ))}
         </div>
