@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
-import { getMoney, moneyDefaults, MONEY_DEFS, pct, afterGateway } from "@/lib/money-settings";
+import { getMoney, moneyDefaults, MONEY_DEFS, pct, gatewayFeeOn } from "@/lib/money-settings";
 import { egpNumber } from "@/lib/money";
 import { longDate, clock } from "@/lib/format";
 import { saveMoneySetting, resetMoneySetting } from "@/lib/settings-actions";
@@ -33,10 +33,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const shown = (kind: string, value: number) => (kind === "rate" ? `${pct(value)}%` : kind === "piasters" ? `${egpNumber(value)} ج.م` : `${value}`);
   const typed = (kind: string, value: number) => (kind === "rate" ? pct(value) : kind === "piasters" ? egpNumber(value) : String(value));
 
-  // the one example that makes the gateway fee concrete: what a card booking leaves behind
+  // the one example that makes the gateway fee concrete: what a card booking leaves behind.
+  // The gateway charges on the booking it is paid for, not on the commission Touch earns
+  // from it, so both the fee line and the net are worked out from the booking amount.
   const example = 50000;
   const exampleFee = Math.round(example * money.commissionSalon);
-  const exampleGateway = Math.round(example * money.gatewayFeePct) + money.gatewayFeeFixed;
+  const exampleGateway = gatewayFeeOn(money, example);
+  const exampleNet = exampleFee - exampleGateway;
 
   return (
     <div className="pb-8">
@@ -67,7 +70,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <div className="mt-1.5 space-y-1 text-[13px] font-semibold text-white/55">
           <div className="flex items-center justify-between"><span><T ar="العمولة" /></span><span className="num">{egpNumber(exampleFee)} <T ar="ج.م" /></span></div>
           <div className="flex items-center justify-between"><span><T ar="بوابة الدفع" /></span><span className="num">{egpNumber(exampleGateway)} <T ar="ج.م" /></span></div>
-          <div className="flex items-center justify-between border-t border-white/10 pt-1 font-bold text-white/80"><span><T ar="الصافي لـ Touch" /></span><span className="num">{egpNumber(afterGateway(money, exampleFee))} <T ar="ج.م" /></span></div>
+          <div className="flex items-center justify-between border-t border-white/10 pt-1 font-bold text-white/80"><span><T ar="الصافي لـ Touch" /></span><span className="num">{egpNumber(exampleNet)} <T ar="ج.م" /></span></div>
         </div>
       </div>
 
