@@ -30,6 +30,7 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
   const months = recentPeriods(6);
   const lastTransfer = sp.done === "transfer" ? await db.salonTransfer.findFirst({ orderBy: { recordedAt: "desc" } }) : null;
   const owed = money.owedBySalons;
+  const own = money.ownShop;
 
   const pile = (title: ReactNode, sub: ReactNode, total: number, tone: string, rows: { k: string; l: ReactNode; v: number }[], foot?: { l: ReactNode; v: number }) => (
     <div className="mx-[22px] mt-2 rounded-2xl bg-white/[.07] p-3">
@@ -126,6 +127,31 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
         ],
         { l: <T ar="منها اتخصم من فلوس المنصة" />, v: owed.deducted }
       )}
+
+      {/* Touch's own products: the platform is the seller, so this money is its own and it
+          is never a salon payable. Same three places as everything else: held, collected,
+          or still on its way. */}
+      {own.orders || own.cancelled ? (
+        pile(
+          <T ar="مبيعات Touch لنفسها" />,
+          <T ar="منتجات متجر Touch: الفلوس دي للمنصة نفسها، ومش مستحق لأي صالون." />,
+          own.sales,
+          "text-okon",
+          [
+            { k: "ownHeld", l: <T ar="العميلة دفعت للمنصة" />, v: own.held },
+            { k: "ownCash", l: <T ar="كاش استلمته المنصة عند التسليم" />, v: own.collected },
+            { k: "ownTransit", l: <T ar="كاش لسه ما اتحصلش" />, v: own.inTransit },
+            { k: "ownAwait", l: <T ar="إنستا باي لسه ما اتأكدش" />, v: own.awaitingPayment },
+          ],
+          { l: <T ar="منها توصيل على طلبات Touch" />, v: own.delivery }
+        )
+      ) : null}
+
+      {own.refundDue > 0 ? (
+        <div className="mx-[22px] mt-2 rounded-xl bg-danger/20 px-3 py-2 text-[12px] font-bold text-white">
+          <T ar="مستحق ردّ للعميلات — طلبات اتلغت بعد ما اتدفعت" /> · <Price p={own.refundDue} />
+        </div>
+      ) : null}
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
         <div className="text-[13px] font-bold"><T ar="النتيجة" /></div>

@@ -4,8 +4,14 @@ import { T } from "@/components/t";
 import { pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { Price, ShortDate } from "@/components/l10n";
-import { ORDER_STATUSES, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
-import { cancelOrderByAdmin, confirmInstapayPayment } from "@/lib/shop-actions";
+import { ORDER_STATUSES, PAYMENT_METHOD_LABEL, SELLER_NEXT, isTouchOrder, shopStatusLabel } from "@/lib/shop";
+import {
+  advanceSellerOrder,
+  cancelOrderByAdmin,
+  collectSellerCash,
+  confirmInstapayPayment,
+  startPlatformOrder,
+} from "@/lib/shop-actions";
 import { prettyPhone } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -59,13 +65,26 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
         </Link>
         {ORDER_STATUSES.map((s) => (
           <Link key={s} href={`/admin/orders?status=${s}`} className={`shrink-0 rounded-full px-2.5 py-1 text-[13px] font-bold ${status === s ? "bg-white/15 text-white" : "bg-white/[.06] text-white/50"}`}>
-            <T ar={ORDER_STATUS_LABEL[s].ar} /> <span className="num">{countOf(s)}</span>
+            <T ar={shopStatusLabel(s, false).ar} /> <span className="num">{countOf(s)}</span>
           </Link>
         ))}
       </div>
 
       <div className="mt-2 grid grid-cols-1 gap-1.5 px-[22px] md:grid-cols-2 md:items-start md:gap-2 md:px-0">
-        {orders.map((o) => (
+        {orders.map((o) => {
+          const touchLines = o.items.filter((i) => !i.salonId);
+          const touchPart = o.sellers.find((s) => !s.salonId) ?? null;
+          const touch = isTouchOrder(o.sellers, touchLines.length > 0);
+          const statusLabel = shopStatusLabel(o.status, touch);
+          // Touch's own part is the platform's to run: it needs starting, then it walks the
+          // same ladder a seller walks, and it never waits for an acceptance nobody gives
+          const touchNext = touchPart ? SELLER_NEXT[touchPart.status] ?? [] : ["CONFIRMED"];
+          // an order still at the door needs someone to start it; one already moving does not
+          const touchWaiting = ["AWAITING_PAYMENT", "PENDING", "PAID"].includes(o.status);
+          const touchNeedsStart = touchLines.length > 0 && (!touchPart ? touchWaiting : touchNext.includes("CONFIRMED"));
+          // an order already being prepared is not started again, its missing part is recovered
+          const touchStarted = !touchWaiting;
+          return (
           <div key={o.id} className="rounded-2xl bg-white/[.07] p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -80,15 +99,17 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
                 </div>
               </div>
               <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[12px] font-bold text-white/80">
-                <T ar={ORDER_STATUS_LABEL[o.status].ar} />
+                <T ar={statusLabel.ar} />
               </span>
             </div>
 
             {/* each seller's own part, and where it stands */}
             {o.sellers.map((s) => (
               <div key={s.id} className="mt-1 flex items-center justify-between gap-2 text-[12px] font-semibold text-white/55">
-                <span className="truncate">{locale === "en" && s.salon.nameEn ? s.salon.nameEn : s.salon.name}</span>
-                <span className="num shrink-0"><T ar={ORDER_STATUS_LABEL[s.status].ar} /> · <Price p={s.subtotal - s.commission} /></span>
+                <span className="truncate">
+                  {s.salon ? (locale === "en" && s.salon.nameEn ? s.salon.nameEn : s.salon.name) : locale === "en" ? "Touch" : "Touch · المنصة"}
+                </span>
+                <span className="num shrink-0"><T ar={shopStatusLabel(s.status, !s.salonId).ar} /> · <Price p={s.subtotal - s.commission} /></span>
               </div>
             ))}
 
@@ -108,6 +129,52 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
               <span className="font-extrabold"><Price p={o.total} /></span>
             </div>
 
+            {/* Touch's own part, with the one button that moves it forward */}
+            {touchLines.length ? (
+              <div className={`mt-2 rounded-xl border p-2 ${touchNeedsStart ? "border-warnon/50 bg-warnon/10" : "border-white/10 bg-black/20"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-bold text-white/80">
+                    <T ar="تجهيز Touch" />
+                    {touchNeedsStart ? <span className="ms-1 rounded-full bg-warnon/20 px-1.5 py-0.5 text-[11px] font-bold text-warnon"><T ar="محتاج إجراء" /></span> : null}
+                  </span>
+                  <span className="num shrink-0 text-[12px] font-bold text-white/60">
+                    <T ar={shopStatusLabel(touchPart?.status ?? o.status, true).ar} /> · <Price p={touchLines.reduce((n, i) => n + i.price * i.qty, 0)} />
+                  </span>
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {touchNeedsStart || !touchPart ? (
+                    <form action={startPlatformOrder}>
+                      <input type="hidden" name="orderId" value={o.id} />
+                      <button className="h-[30px] rounded-xl bg-rose px-2.5 text-[12px] font-bold text-white">
+                        <T ar={touchStarted ? "كمّل التجهيز" : "ابدأ التجهيز"} />
+                      </button>
+                    </form>
+                  ) : null}
+                  {!touchNeedsStart && touchPart
+                    ? (["READY", "SHIPPED", "DELIVERED"] as const)
+                        .filter((step) => touchNext.includes(step))
+                        .map((step) => (
+                          <form key={step} action={advanceSellerOrder}>
+                            <input type="hidden" name="orderId" value={o.id} />
+                            <input type="hidden" name="salonId" value="" />
+                            <input type="hidden" name="to" value={step} />
+                            <button className="h-[30px] rounded-xl bg-rose px-2.5 text-[12px] font-bold text-white">
+                              <T ar={step === "READY" ? "جاهز" : step === "SHIPPED" ? "اتشحن" : "اتسلّم"} />
+                            </button>
+                          </form>
+                        ))
+                    : null}
+                  {touchPart && touchPart.status === "DELIVERED" && o.paymentMethod === "COD" && !touchPart.codCollectedAt ? (
+                    <form action={collectSellerCash}>
+                      <input type="hidden" name="orderId" value={o.id} />
+                      <input type="hidden" name="salonId" value="" />
+                      <button className="h-[30px] rounded-xl bg-white/10 px-2.5 text-[12px] font-bold text-white/70"><T ar="سجّل تحصيل الكاش" /></button>
+                    </form>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             <div className="mt-2 flex flex-wrap gap-1.5">
               {o.status === "AWAITING_PAYMENT" ? (
                 <form action={confirmInstapayPayment}>
@@ -124,7 +191,8 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
               ) : null}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

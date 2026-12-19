@@ -13,9 +13,10 @@ import {
   ACTOR_LABEL,
   CUSTOMER_CANCELABLE,
   EVENT_LABEL,
-  ORDER_STATUS_LABEL,
   PAYMENT_METHOD_LABEL,
   SELLER_NEXT,
+  isTouchOrder,
+  shopStatusLabel,
 } from "@/lib/shop";
 import {
   acceptSellerOrder,
@@ -24,6 +25,7 @@ import {
   collectSellerCash,
   confirmInstapayPayment,
   declineSellerOrder,
+  startPlatformOrder,
 } from "@/lib/shop-actions";
 
 export const dynamic = "force-dynamic";
@@ -68,13 +70,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   const isCustomer = order.customerId === user.id;
   const isAdmin = user.role === "SUPER_ADMIN";
-  const myParts = order.sellers.filter((s) => s.salon.ownerId === user.id);
+  const myParts = order.sellers.filter((s) => s.salon?.ownerId === user.id);
   const isSeller = user.role === "SALON_OWNER" && myParts.length > 0;
   if (!isCustomer && !isAdmin && !isSeller) notFound();
 
   const tz = "Africa/Cairo";
   const back = isSeller && !isCustomer && !isAdmin ? "/owner/orders" : isAdmin && !isCustomer ? "/admin/orders" : "/orders";
   const platformLines = order.items.filter((i) => !i.salonId);
+  const touchPart = order.sellers.find((s) => !s.salonId) ?? null;
+  // Touch's own order: no salon sells anything in it, so nobody is waiting to accept it
+  const touch = isTouchOrder(order.sellers, platformLines.length > 0);
   const commission = order.commissionTotal;
 
   return (
@@ -88,7 +93,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       <div className="px-[22px] pt-4">
         <div className="flex items-center justify-between">
           <span className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${TONE[order.status] ?? "bg-blush2 text-ink2"}`}>
-            {en ? ORDER_STATUS_LABEL[order.status].en : ORDER_STATUS_LABEL[order.status].ar}
+            {en ? shopStatusLabel(order.status, touch).en : shopStatusLabel(order.status, touch).ar}
           </span>
           <b className="num text-[15px] font-extrabold text-rosedeep"><Price p={order.total} /></b>
         </div>
@@ -122,15 +127,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         const mine = isSeller && myParts.some((p) => p.id === part.id);
         const showMoney = mine || isAdmin;
         const next = SELLER_NEXT[part.status] ?? [];
+        const isTouchPart = !part.salonId;
+        const partLabel = shopStatusLabel(part.status, isTouchPart);
         return (
           <div key={part.id} className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-bold">
-                {en && part.salon.nameEn ? part.salon.nameEn : part.salon.name}
+                {part.salon ? (en && part.salon.nameEn ? part.salon.nameEn : part.salon.name) : en ? "Touch" : "Touch · المنصة"}
                 {mine ? <span className="text-[11px] font-semibold text-muted"> · <T ar="جزءك" /></span> : null}
               </span>
               <span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${TONE[part.status] ?? "bg-blush2 text-ink2"}`}>
-                {en ? ORDER_STATUS_LABEL[part.status].en : ORDER_STATUS_LABEL[part.status].ar}
+                {en ? partLabel.en : partLabel.ar}
               </span>
             </div>
             <div className="mt-1.5 space-y-0.5 rounded-xl bg-neutralsoft px-2 py-1.5">
@@ -170,7 +177,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 {next.includes("CONFIRMED") ? (
                   <form action={acceptSellerOrder}>
                     <input type="hidden" name="orderId" value={order.id} />
-                    <input type="hidden" name="salonId" value={part.salonId} />
+                    <input type="hidden" name="salonId" value={part.salonId ?? ""} />
                     <button className="h-9 w-full rounded-xl bg-rose text-[13px] font-bold text-white"><T ar="أكدي قبول الطلب" /></button>
                   </form>
                 ) : null}
@@ -180,7 +187,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                       .map((s) => (
                         <form key={s} action={advanceSellerOrder}>
                           <input type="hidden" name="orderId" value={order.id} />
-                          <input type="hidden" name="salonId" value={part.salonId} />
+                          <input type="hidden" name="salonId" value={part.salonId ?? ""} />
                           <input type="hidden" name="to" value={s} />
                           <button className="h-9 w-full rounded-xl bg-rose text-[13px] font-bold text-white">
                             <T ar={s === "READY" ? "الطلب جاهز" : s === "SHIPPED" ? "اتشحن" : "اتسلّم"} />
@@ -191,16 +198,49 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 {order.paymentMethod === "COD" && part.status === "DELIVERED" && !part.codCollectedAt ? (
                   <form action={collectSellerCash}>
                     <input type="hidden" name="orderId" value={order.id} />
-                    <input type="hidden" name="salonId" value={part.salonId} />
+                    <input type="hidden" name="salonId" value={part.salonId ?? ""} />
                     <button className="h-9 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-ink"><T ar="سجّلي تحصيل الكاش" /></button>
                   </form>
                 ) : null}
                 {next.includes("CANCELLED") ? (
                   <form action={declineSellerOrder} className="flex gap-1.5">
                     <input type="hidden" name="orderId" value={order.id} />
-                    <input type="hidden" name="salonId" value={part.salonId} />
+                    <input type="hidden" name="salonId" value={part.salonId ?? ""} />
                     <input name="reason" required placeholder="سبب الاعتذار" className="h-9 min-w-0 flex-1 rounded-xl border border-line bg-card px-2 text-[13px] font-semibold outline-none focus:border-rose" />
                     <button className="h-9 shrink-0 rounded-xl border border-line bg-card px-2.5 text-[13px] font-bold text-muted"><T ar="اعتذري" /></button>
+                  </form>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Touch's own part: the admin runs it, and it walks the same ladder */}
+            {isAdmin && isTouchPart ? (
+              <div className="mt-2 space-y-1.5">
+                {next.includes("CONFIRMED") ? (
+                  <form action={startPlatformOrder}>
+                    <input type="hidden" name="orderId" value={order.id} />
+                    <button className="h-9 w-full rounded-xl bg-rose text-[13px] font-bold text-white">
+                      <T ar={["CONFIRMED", "READY", "SHIPPED", "DELIVERED"].includes(order.status) ? "كمّل التجهيز" : "ابدأ التجهيز"} />
+                    </button>
+                  </form>
+                ) : null}
+                {(["READY", "SHIPPED", "DELIVERED"] as const)
+                  .filter((step) => next.includes(step))
+                  .map((step) => (
+                    <form key={step} action={advanceSellerOrder}>
+                      <input type="hidden" name="orderId" value={order.id} />
+                      <input type="hidden" name="salonId" value="" />
+                      <input type="hidden" name="to" value={step} />
+                      <button className="h-9 w-full rounded-xl bg-rose text-[13px] font-bold text-white">
+                        <T ar={step === "READY" ? "الطلب جاهز" : step === "SHIPPED" ? "اتشحن" : "اتسلّم"} />
+                      </button>
+                    </form>
+                  ))}
+                {order.paymentMethod === "COD" && part.status === "DELIVERED" && !part.codCollectedAt ? (
+                  <form action={collectSellerCash}>
+                    <input type="hidden" name="orderId" value={order.id} />
+                    <input type="hidden" name="salonId" value="" />
+                    <button className="h-9 w-full rounded-xl border border-line bg-card text-[13px] font-bold text-ink"><T ar="سجّلي تحصيل الكاش" /></button>
                   </form>
                 ) : null}
               </div>
@@ -209,7 +249,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         );
       })}
 
-      {platformLines.length ? (
+      {/* an order placed before Touch had a fulfilment path has no part at all: it is
+          shown here, and the admin can start it from this screen */}
+      {platformLines.length && !touchPart ? (
         <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
           <div className="text-[13px] font-bold"><T ar="منتجات المنصة" /></div>
           <div className="mt-1.5 space-y-0.5 rounded-xl bg-neutralsoft px-2 py-1.5">
@@ -220,6 +262,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </div>
             ))}
           </div>
+          {isAdmin && order.status !== "CANCELLED" && order.status !== "EXPIRED" ? (
+            <form action={startPlatformOrder} className="mt-2">
+              <input type="hidden" name="orderId" value={order.id} />
+              <button className="h-9 w-full rounded-xl bg-rose text-[13px] font-bold text-white">
+                <T ar={["CONFIRMED", "READY", "SHIPPED", "DELIVERED"].includes(order.status) ? "كمّل التجهيز" : "ابدأ التجهيز"} />
+              </button>
+            </form>
+          ) : null}
         </div>
       ) : null}
 

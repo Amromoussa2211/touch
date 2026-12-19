@@ -6,7 +6,7 @@ import { CustomerNav, Shell } from "@/components/nav";
 import { customerPendingCount } from "@/lib/queries";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
-import { CUSTOMER_CANCELABLE, ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
+import { CUSTOMER_CANCELABLE, PAYMENT_METHOD_LABEL, isTouchOrder, shopStatusLabel } from "@/lib/shop";
 import { CONFIG } from "@/lib/config";
 import Image from "next/image";
 import { getLocale } from "@/lib/locale";
@@ -93,22 +93,32 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             // one order, every seller in it: her screen shows the whole thing at once
             const groups = o.sellers.map((s) => ({
               key: s.id,
-              name: locale === "en" && s.salon.nameEn ? s.salon.nameEn : s.salon.name,
+              // Touch is a seller too: its own products carry no salon name
+              name: s.salon ? (locale === "en" && s.salon.nameEn ? s.salon.nameEn : s.salon.name) : locale === "en" ? "Touch" : "Touch · المنصة",
               status: s.status,
+              touch: !s.salonId,
               items: o.items.filter((i) => i.salonId === s.salonId),
             }));
             const platformItems = o.items.filter((i) => !i.salonId);
+            // an order placed before Touch could fulfil its own products has no part for
+            // them: it still shows, under Touch, instead of vanishing from her list
+            if (platformItems.length && !o.sellers.some((s) => !s.salonId)) {
+              groups.push({ key: "touch", name: locale === "en" ? "Touch" : "Touch · المنصة", status: o.status, touch: true, items: platformItems });
+            }
+            const statusLabel = shopStatusLabel(o.status, isTouchOrder(o.sellers, platformItems.length > 0));
             return (
               <div key={o.id} className="rounded-2xl bg-card p-3 shadow-soft">
                 <div className="flex items-center justify-between">
                   <Link href={`/order/${o.id}`} className="num text-[13px] font-bold text-ink underline decoration-line">{o.number}</Link>
                   <span className={`rounded-full px-2.5 py-1 text-[13px] font-bold ${TONE[o.status] ?? "bg-blush2 text-ink2"}`}>
-                    {locale === "en" ? ORDER_STATUS_LABEL[o.status].en : ORDER_STATUS_LABEL[o.status].ar}
+                    {locale === "en" ? statusLabel.en : statusLabel.ar}
                   </span>
                 </div>
                 <div className="mt-1 text-[13px] font-semibold text-muted">
                   {o.fulfillment === "DELIVERY" ? <T ar="توصيل للعنوان" /> : <T ar="استلام من البائع" />}
-                  {groups.length > 1 ? <span> · <T ar="من" /> {groups.length} <T ar="صالونات" /></span> : null}
+                  {groups.length > 1 ? (
+                    <span> · <T ar="من" /> {groups.length} {groups.every((g) => !g.touch) ? <T ar="صالونات" /> : <T ar="بائعين" />}</span>
+                  ) : null}
                   <> · {locale === "en" ? PAYMENT_METHOD_LABEL[o.paymentMethod].en : PAYMENT_METHOD_LABEL[o.paymentMethod].ar}</>
                 </div>
                 {o.status === "AWAITING_PAYMENT" ? (
@@ -138,7 +148,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                     <div className="flex items-center justify-between text-[12px] font-bold text-muted">
                       <span className="truncate">{g.name}</span>
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[g.status] ?? "bg-blush2 text-ink2"}`}>
-                        {locale === "en" ? ORDER_STATUS_LABEL[g.status].en : ORDER_STATUS_LABEL[g.status].ar}
+                        {locale === "en" ? shopStatusLabel(g.status, g.touch).en : shopStatusLabel(g.status, g.touch).ar}
                       </span>
                     </div>
                     <div className="mt-1 space-y-1">
@@ -151,17 +161,6 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                     </div>
                   </div>
                 ))}
-                {platformItems.length ? (
-                  <div className="mt-2 space-y-1">
-                    {platformItems.map((i) => (
-                      <div key={i.id} className="flex items-center justify-between text-[13px] font-semibold text-ink2">
-                        <span className="truncate">{locale === "en" && i.product?.nameEn ? i.product.nameEn : i.name} × {i.qty}</span>
-                        <span className="font-bold text-ink"><Price p={i.price * i.qty} /></span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-
                 <div className="mt-2 flex items-center justify-between border-t border-line pt-2 text-[13px] font-bold text-ink">
                   <span>
                     <T ar="الإجمالي" />
