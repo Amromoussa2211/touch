@@ -8,6 +8,7 @@ import { LocationPicker } from "@/components/location-picker";
 import { CURRENCIES, type Currency } from "@/lib/money";
 import { PHONE_RULES } from "@/lib/phone";
 import { T, useLocale } from "@/components/t";
+import { translate } from "@/lib/i18n";
 import { AreaPicker } from "@/components/area-picker";
 
 const SPECIALTIES = ["شعر", "مكياج", "رموش", "أظافر", "حواجب", "عروس", "صبغة", "استشوار", "كيراتين"];
@@ -269,11 +270,11 @@ export function StylistForm({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold text-muted">
-              صورة واضحة ليكي وحدك، مربعة أفضل. لو مكتبتيش صورة، هيظهر أول حرف من اسمك.
+              {translate(locale, "صورة واضحة ليكي وحدك، مربعة أفضل. لو مكتبتيش صورة، هيظهر أول حرف من اسمك.")}
             </div>
             {avatar ? (
               <button type="button" onClick={() => avatarRef.current?.click()} className="mt-2 h-[32px] rounded-xl border border-line bg-card px-3 text-[13px] font-extrabold text-rosedeep">
-                {avatarBusy ? "بنرفع…" : "تغيير الصورة"}
+                {avatarBusy ? translate(locale, "بنرفع…") : translate(locale, "تغيير الصورة")}
               </button>
             ) : null}
           </div>
@@ -283,21 +284,21 @@ export function StylistForm({
 
       <Card title="بياناتك" hint="الاسم اللي العميلات هيشوفوه" required>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">الاسم (مطلوب)</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, "الاسم (مطلوب)")}</span>
           <input
             name="name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="مثال: نور الهدى"
+            placeholder={translate(locale, "مثال: نور الهدى")}
             className="h-[40px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة (مطلوب)</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, "المنطقة (مطلوب)")}</span>
           <AreaPicker areas={areas} initial={district} onChange={setDistrict} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">رقم واتساب (مطلوب)</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, "رقم واتساب (مطلوب)")}</span>
           <input
             name="whatsapp"
             value={whatsapp}
@@ -310,13 +311,13 @@ export function StylistForm({
           <span className="mt-1 block text-[13px] font-semibold text-muted"><T ar={rule.hint} /></span>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">نبذة عنك (مطلوب)</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, "نبذة عنك (مطلوب)")}</span>
           <textarea
             name="bio"
             rows={4}
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            placeholder="اكتبي خبرتك، شغلك بيتميز بإيه، والمنطقة اللي بتخدمي فيها…"
+            placeholder={translate(locale, "اكتبي خبرتك، شغلك بيتميز بإيه، والمنطقة اللي بتخدمي فيها…")}
             className="w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[13px] font-semibold outline-none focus:border-rose"
           />
         </label>
@@ -403,7 +404,7 @@ export function StylistForm({
                 <input
                   value={r.name}
                   onChange={(e) => setRow(i, { name: e.target.value })}
-                  placeholder="مثال: مكياج عروس"
+                  placeholder={translate(locale, "مثال: مكياج عروس")}
                   className="h-[38px] w-full rounded-xl border border-line bg-card px-2.5 text-[13px] font-semibold outline-none focus:border-rose"
                 />
               </label>
@@ -432,7 +433,7 @@ export function StylistForm({
                   type="button"
                   onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
                   className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutralsoft text-soft"
-                  aria-label="حذف الخدمة"
+                  aria-label={translate(locale, "حذف الخدمة")}
                 >
                   <IconClose size={10} />
                 </button>
@@ -446,7 +447,7 @@ export function StylistForm({
             onClick={() => setRows((prev) => [...prev, { name: "", price: "", min: "" }])}
             className="mt-2 h-[34px] w-full rounded-xl border border-line bg-card text-[13px] font-extrabold text-rosedeep"
           >
-            + خدمة تانية
+            {translate(locale, "+ خدمة تانية")}
           </button>
         ) : null}
       </Card>
@@ -479,7 +480,7 @@ export function StylistForm({
                 place === p.key ? "bg-sel text-selfg" : "border border-line bg-card text-soft"
               }`}
             >
-              {p.label}
+              {translate(locale, p.label)}
             </button>
           ))}
         </div>
@@ -510,25 +511,28 @@ export function StylistForm({
       ) : null}
 
       <div className="rounded-xl bg-ambersoft p-2.5 text-[13px] leading-relaxed font-bold text-warn">
-        بعد الإرسال بنراجع طلبك وبنرد عليك في أقرب وقت. صفحتك مش بتظهر للعميلات غير بعد الموافقة.
+        {translate(locale, "بعد الإرسال بنراجع طلبك وبنرد عليك في أقرب وقت. صفحتك مش بتظهر للعميلات غير بعد الموافقة.")}
       </div>
 
-      <Btn type="submit">إرسال الطلب للمراجعة</Btn>
+      <Btn type="submit">{translate(locale, "إرسال الطلب للمراجعة")}</Btn>
     </form>
   );
 }
 
 function Card({ title, hint, required, children }: { title: string; hint?: React.ReactNode; required?: boolean; children: React.ReactNode }) {
+  const locale = useLocale();
   return (
     <div className="rounded-[20px] bg-card p-3.5 shadow-soft">
       <div className="mb-2.5">
         <h3 className="flex items-center gap-1.5 text-[13px] font-bold">
-          {title}
+          {translate(locale, title)}
           {required ? (
             <span className="rounded bg-rosesoft px-1.5 py-0.5 text-[11px] font-extrabold text-rosedeep"><T ar="مطلوب" /></span>
           ) : null}
         </h3>
-        {hint ? <p className="mt-0.5 text-[13px] font-semibold text-muted">{hint}</p> : null}
+        {hint ? (
+          <p className="mt-0.5 text-[13px] font-semibold text-muted">{typeof hint === "string" ? translate(locale, hint) : hint}</p>
+        ) : null}
       </div>
       <div className="space-y-2.5">{children}</div>
     </div>
