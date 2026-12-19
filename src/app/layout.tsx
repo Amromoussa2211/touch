@@ -3,10 +3,11 @@ import "./globals.css";
 import "leaflet/dist/leaflet.css";
 import { dirOf } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
-import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getSession } from "@/lib/session";
-import { consentExempt, missingConsents } from "@/lib/consent";
+import { missingConsents } from "@/lib/consent";
+import { LEGAL_VERSION } from "@/lib/legal";
+import { ConsentBanner } from "@/components/consent-banner";
 import { LocaleProvider } from "@/components/t";
 import { Splash } from "@/components/splash";
 import { ButterflyCursor } from "@/components/butterfly-cursor";
@@ -38,15 +39,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const jar = await cookies();
   const theme = jar.get("touch_theme")?.value;
   // the terms promise a prompt when the text changes, so a signed-in person with no row
-  // for the current version is sent to one screen that asks. Narrow on purpose: it fires
-  // only for somebody who is signed in, only off the legal pages themselves, and never
-  // for an admin (the platform's own operator reads the text as the author of it).
-  const path = (await headers()).get("x-touch-path") ?? "";
+  // for the current version gets one: a line at the top of the app, never a wall. The
+  // platform's own operator is not asked — he writes the text.
   const session = await getSession();
-  if (session && session.role !== "SUPER_ADMIN" && path && !consentExempt(path)) {
-    const missing = await missingConsents(session.userId);
-    if (missing.length) redirect(`/consent?next=${encodeURIComponent(path)}`);
-  }
+  const needsConsent = session && session.role !== "SUPER_ADMIN" ? (await missingConsents(session.userId)).length > 0 : false;
   return (
     <html lang={locale} dir={dirOf(locale)} data-theme={theme === "dark" ? "dark" : theme === "light" ? "light" : undefined}
       data-brand={DEFAULT_BRAND} suppressHydrationWarning>
@@ -64,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LocaleProvider locale={locale}>
           <StaleChunkGuard />
           <Splash />
+          {needsConsent ? <ConsentBanner version={LEGAL_VERSION} /> : null}
           <ButterflyCursor />
       <DispatchTick />
           {children}

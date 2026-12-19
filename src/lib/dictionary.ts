@@ -2185,4 +2185,20 @@ export const EN: Record<string, string> = {
   "صالونات وسبا قريبة منك، احجزي موعدك في ثواني وادفعي في الصالون.": "Salons and spas near you: book in seconds and pay at the salon.",
   "اتطلب رقم جديد": "A new number was requested",
   "اختاري يوم وميعاد الأول — الزرار شغال بعدها": "Pick a day and a time first — the button works after that",
+
+  // --- the consent prompt: the banner and the screen behind it (19 Dec 2026) ---
+  "نأكد موافقتك على الشروط": "Confirm your agreement to the terms",
+  "الشروط اتحدثت": "The terms have changed",
+  "حسابك اتعمل من غير ما تسجلي موافقتك بنفسك، فبنسألك هنا مرة واحدة: دي شروط الاستخدام وسياسة الخصوصية اللي بنشتغل بيها، وفيها إن الصور بتراجع قبل ما تظهر، والتذكير قبل الميعاد بيوصلك كإشعار، وتأخر الاشتراك بيتسجل مديونية ومش بيخفي صفحتك من البحث.": "Your account was created without you recording your own agreement, so we are asking once here: these are the terms of use and the privacy policy we work by. They say photos are reviewed before they show, that the reminder before an appointment reaches you as a notification, and that a late subscription is recorded as money owed rather than hiding your page from search.",
+  "نشرنا نسخة جديدة من شروط الاستخدام وسياسة الخصوصية: الصور بقت بتراجع قبل ما تظهر، والتذكير قبل الميعاد بيوصلك كإشعار في التطبيق وعلى الموبايل لو مفعّلة، وتأخر الاشتراك بيتسجل مديونية ومش بيخفي صفحتك من البحث. النسخة اللي وافقت عليها قبل كده محفوظة على حسابك زي ما هي.": "We have published a new version of the terms of use and the privacy policy: photos are now reviewed before they show, the reminder before an appointment reaches you as a notification in the app and on your phone when those are on, and a late subscription is recorded as money owed rather than hiding your page from search. The version you accepted before stays on your account exactly as it was.",
+  "اللي بيتغير عليك": "What changes for you",
+  "مفيش تغيير في حجوزاتك ولا في فلوسك ولا في حسابك.": "Nothing changes about your bookings, your money or your account.",
+  "لو كنت صاحبة صفحة، صورك اللي منشورة قبل كده مابتتأثرش — اللي بيتغير إن أي صورة جديدة بتستنى موافقة الإدارة.": "If you own a page, the photos already published are not affected — what changes is that any new photo waits for the team's approval.",
+  "تقدري تقراي النص كامل قبل ما توافقي.": "You can read the full text before you agree.",
+  "الموافقة ماتسجلتش. جرّبي تاني، ولو فضلت زي ما هي كلمي الدعم.": "Your agreement was not recorded. Try again, and if it stays the same contact support.",
+  "أوافق على النسخة الجديدة": "I agree to the new version",
+  "لو مش عايزة توافقي، حسابك بيفضل زي ما هو — بس الشاشات اللي فيها حجز أو دفع هتفضل مستنية موافقتك.": "If you would rather not agree, your account stays as it is — the banner simply stays until you do.",
+  "الشروط اتحدثت — راجعي اللي اتغير وقولي رأيك.": "The terms have changed — see what is different and tell us what you think.",
+  "شوفي الشروط": "See the terms",
+  "شيلها للزيارة دي": "Put it away for this visit",
 };
