@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { db } from "./db";
 import { CONFIG } from "./config";
-import { subState } from "./subscription";
+import { platformMrr } from "./mrr";
 import { cairoParts, monthStartIn, partsIn, utcFromZoned } from "./format";
 import { commissionFor } from "./money";
 import { getLocale } from "./locale";
@@ -501,8 +501,10 @@ export async function platformStats() {
   // UTC+2: Egypt moves to UTC+3 in summer, so a fixed offset moves the boundary by an hour
   const monthStart = monthStartIn("Africa/Cairo");
 
-  const [subs, invoices, commissions, commissionRows, monthBookings, salons, paidByMethod, commissionSalons] = await Promise.all([
-    db.salonSubscription.findMany({ include: { salon: { select: { name: true, nameEn: true, type: true } } } }),
+  // the subscription is read by the one module that owns it, so this screen and every
+  // other one print the same number for the same month
+  const [mr, invoices, commissions, commissionRows, monthBookings, salons, paidByMethod, commissionSalons, subscriptionCollected] = await Promise.all([
+    platformMrr(),
     db.invoice.findMany({
       select: { id: true, status: true, dueDate: true, amount: true, salon: { select: { name: true, nameEn: true } } },
       orderBy: { dueDate: "desc" },
@@ -519,26 +521,17 @@ export async function platformStats() {
     // the salons that actually carried commission this month: the only honest denominator
     // for "average commission per salon", since a salon with no card booking has no commission
     db.ledgerEntry.groupBy({ by: ["salonId"], where: { kind: "COMMISSION", occurredAt: { gte: monthStart } } }),
+    // what the subscription actually collected this month, which is the other half of the
+    // MRR story: contracted (MRR) and received (this) are two numbers, not one
+    db.ledgerEntry.aggregate({ where: { kind: "SUBSCRIPTION", occurredAt: { gte: monthStart } }, _sum: { amount: true } }),
   ]);
 
-  // salon subscriptions are one number; individual stylists pay no subscription; commissions are their own lines
-  const salonSubs = subs.filter((s) => s.salon.type !== "INDIVIDUAL");
-  const individualSubs = subs.filter((s) => s.salon.type === "INDIVIDUAL");
-  // a trial salon has not been billed yet, so it is not revenue: the list and the money
-  // read the same state or they disagree the moment a new salon is created
-  const mrr = salonSubs.filter((s) => subState(s) !== "TRIAL").reduce((a, s) => a + s.price, 0);
-  // the card's amount and its subtitle must come from the same rows: a billed salon count
-  // next to an amount that skips the trials is the arithmetic that did not add up
-  const billed = salonSubs.filter((s) => subState(s) !== "TRIAL");
-  const trialSalons = salonSubs.length - billed.length;
-  // the subtitle may only multiply when every billed row carries the same price; otherwise
-  // the card prints the count and the amount, and the arithmetic is left out
-  const billedPrices = [...new Set(billed.map((s) => s.price))];
-  const planPrice = billedPrices.length === 1 ? billedPrices[0] : null;
-  const individualMrr = individualSubs.reduce((a, s) => a + s.price, 0);
+  // MRR, the active count, the price and the trials all come from platformMrr: one read,
+  // one rule, so a label and the amount beside it can never be counted differently
+  const mrr = mr.amount;
+  const individualMrr = mr.rows.filter((r) => r.type === "INDIVIDUAL" && r.state === "ACTIVE").reduce((a, r) => a + r.price, 0);
   const commissionTotal = commissions._sum.amount ?? 0;
   const stylists = salons.filter((s) => s.type === "INDIVIDUAL");
-  const late = subs.filter((s) => subState(s) === "LATE");
   const counts = new Map(monthBookings.map((b) => [b.salonId, { count: b._count._all, revenue: b._sum.price ?? 0 }]));
   const top = [...counts.entries()]
     .map(([id, v]) => ({ salon: salons.find((s) => s.id === id)!, ...v }))
@@ -552,28 +545,30 @@ export async function platformStats() {
   const platformRevenue = mrr + individualMrr + commissionTotal;
 
   return {
+    /** the canonical subscription reading: MRR, its count, trials, late and missing rows */
+    mr,
     mrr,
     /** how many salon subscriptions were actually billed, and at what price */
-    billedSalons: billed.length,
-    trialSalons,
-    planPrice,
+    billedSalons: mr.activePaying,
+    trialSalons: mr.trial,
+    planPrice: mr.price,
     /** true when the billed rows sit on more than one price, so the card must not multiply */
-    mixedPrices: billedPrices.length > 1,
+    mixedPrices: mr.mixedPrices,
     individualMrr,
     commissionTotal,
     /** how many salons had at least one commission line this month */
     commissionSalons: commissionSalons.length,
+    /** subscription money actually recorded this month, against the MRR above */
+    subscriptionCollected: subscriptionCollected._sum.amount ?? 0,
     collectedCard,
     collectedCash,
     collectedTotal: collectedCard + collectedCash,
     platformRevenue,
     total: platformRevenue,
-    subs: salonSubs,
     stylists,
     pendingStylists: stylists.filter((s) => s.status === "PENDING").length,
     invoices,
     salons,
-    late,
     top,
     commissionRows,
   };

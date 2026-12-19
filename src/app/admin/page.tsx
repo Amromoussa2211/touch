@@ -2,13 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { monthlyRevenue, platformStats } from "@/lib/queries";
-import { formatEGP, egpNumber } from "@/lib/money";
 import { monthNameIn } from "@/lib/format";
 import { IconChevron, IconStore } from "@/components/icons";
 import { T } from "@/components/t";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { getLocale } from "@/lib/locale";
 import { Price } from "@/components/l10n";
+import { MrrLabel } from "@/components/mrr-label";
 import { db } from "@/lib/db";
 
 export default async function AdminHome() {
@@ -24,7 +24,6 @@ export default async function AdminHome() {
     ]).then(([products, orders]) => ({ products, orders })),
   ]);
   const max = Math.max(...months.map((m) => m.total), 1);
-  const newThisMonth = stats.subs.filter((s) => s.startedAt.getUTCMonth() === 11).length;
 
   return (
     <div className="pb-4">
@@ -69,15 +68,19 @@ export default async function AdminHome() {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 px-[22px]">
-        <div className="rounded-2xl bg-white/[.07] p-3">
-          <div className="text-[13px] font-bold text-white/50"><T ar="اشتراكات الصالونات" /></div>
+        {/* the subscription is a door, not a poster: this card opens the list of who is late */}
+        <Link href="/admin/subscriptions" className="rounded-2xl bg-white/[.07] p-3">
+          <div className="text-[13px] font-bold text-white/50"><T ar="اشتراك شهري متكرر (MRR)" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.mrr} /></div>
-          <div className="num mt-1 text-[13px] font-bold text-white/40">
-            {stats.billedSalons} <T ar="صالون مشترك" />
-            {stats.planPrice != null ? <> <T ar="×" /> {egpNumber(stats.planPrice)} <T ar="ج.م" /></> : null}
-            {stats.trialSalons ? <> <T ar="·" /> {stats.trialSalons} <T ar="في التجربة" /></> : null}
+          <div className="num mt-1 text-[12px] font-bold text-white/40">
+            <MrrLabel mr={stats.mr} />
           </div>
-        </div>
+          <div className="num mt-0.5 text-[12px] font-bold text-white/40">
+            {stats.mr.trial ? <>{stats.mr.trial} <T ar="تجربة ·" /> </> : null}
+            {stats.mr.late ? <>{stats.mr.late} <T ar="متأخر ·" /> </> : null}
+            {stats.mr.none ? <>{stats.mr.none} <T ar="من غير اشتراك" /></> : null}
+          </div>
+        </Link>
         <div className="rounded-2xl bg-white/[.07] p-3">
           <div className="text-[13px] font-bold text-white/50"><T ar="عمولة المنصة (كارت)" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.commissionTotal} /></div>
@@ -168,11 +171,11 @@ export default async function AdminHome() {
         ))}
       </div>
 
-      {stats.late.length ? (
+      {stats.mr.late ? (
         <div className="mx-[22px] mt-3 rounded-xl border border-[#7A5B2A]/40 bg-[#3A2A16]/60 p-2.5">
           <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-warnon">
-            <span className="num">{stats.late.length}</span> <T ar="صالونات اشتراكهم متأخر — بطاقاتهم مخفية من نتايج البحث لحد التجديد." /> </div>
-          <Link href="/admin/invoices" className="mt-1.5 flex items-center gap-1 text-[13px] font-bold text-white/70"> <T ar="الفواتير" /> <IconChevron size={10} />
+            <span className="num">{stats.mr.late}</span> <T ar="اشتراك متأخر · عليهم" /> <Price p={stats.mr.overdueAmount} /> </div>
+          <Link href="/admin/subscriptions" className="mt-1.5 flex items-center gap-1 text-[13px] font-bold text-white/70"> <T ar="شوفي مين متأخر" /> <IconChevron size={10} />
           </Link>
         </div>
       ) : null}

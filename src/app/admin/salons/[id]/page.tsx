@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { setSalonState, setServiceActive, setStaffActive } from "@/lib/admin-crud";
-import { setSubscriptionRenewal } from "@/lib/admin-actions";
+import { setSubscriptionRenewal, startSalonTrial } from "@/lib/admin-actions";
 import { SalonForm } from "../salon-form";
 import { ServiceForm, StaffForm } from "./forms";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { partsIn } from "@/lib/format";
+import { subState } from "@/lib/subscription";
 
 export default async function SalonAdmin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
   const { id } = await params;
@@ -23,6 +24,17 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
   });
   if (!salon) notFound();
   const subscription = await db.salonSubscription.findUnique({ where: { salonId: salon.id } });
+  const state = subState(subscription);
+  const subChip =
+    state === "ACTIVE"
+      ? { l: "نشط", c: "bg-okdeep/30 text-okon" }
+      : state === "TRIAL"
+        ? { l: "تجربة", c: "bg-okdeep/20 text-okon" }
+        : state === "LATE"
+          ? { l: "متأخر", c: "bg-[#7A5B2A]/40 text-warnon" }
+          : state === "SUSPENDED"
+            ? { l: "موقوف", c: "bg-dangerdeep/40 text-dangeron" }
+            : { l: "ملغي", c: "bg-white/10 text-white/50" };
 
   return (
     <div className="pb-6">
@@ -42,6 +54,9 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
         <form action={setSubscriptionRenewal} className="mx-[22px] mt-3 rounded-2xl bg-white/[.06] p-3">
           <input type="hidden" name="salonId" value={salon.id} />
           <div className="text-[13px] font-bold"><T ar="الاشتراك" /></div>
+          <div className="mt-0.5">
+            <span className={`rounded px-1.5 py-0.5 text-[12px] font-extrabold ${subChip.c}`}><T ar={subChip.l} /></span>
+          </div>
           <div className="num mt-1 text-[12px] font-semibold text-white/45">
             <T ar="بيتجدد في" />{" "}
             {(() => {
@@ -67,7 +82,18 @@ export default async function SalonAdmin({ params, searchParams }: { params: Pro
             <button className="h-9 flex-1 rounded-xl bg-rose text-[12px] font-bold text-white"><T ar="تحديث الاشتراك" /></button>
           </div>
         </form>
-      ) : null}
+      ) : (
+        <div className="mx-[22px] mt-3 rounded-2xl border border-[#7A5B2A]/40 bg-[#3A2A16]/60 p-3">
+          <div className="text-[13px] font-bold text-warnon"><T ar="من غير اشتراك خالص" /></div>
+          <div className="mt-1 text-[12px] font-semibold leading-relaxed text-white/55">
+            <T ar="الصالون معتمد ومفيش له صف اشتراك. ابدئي التجربة (١٤ يوم) وبعدها بيتحسب اشتراك شهر." />
+          </div>
+          <form action={startSalonTrial} className="mt-2">
+            <input type="hidden" name="salonId" value={salon.id} />
+            <button className="h-9 w-full rounded-xl bg-rose text-[12px] font-bold text-white"><T ar="ابدئي تجربة ١٤ يوم" /></button>
+          </form>
+        </div>
+      )}
 
       {!salon.nameEn || !salon.phone ? (
         <div className="mx-[22px] mt-3 rounded-xl bg-[#3A2A16]/70 p-2.5 text-[13px] font-bold text-warnon">

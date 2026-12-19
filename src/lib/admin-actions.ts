@@ -7,6 +7,7 @@ import { currentUser } from "./session";
 import { notifySalonOwner } from "./notifications";
 import { egp } from "./money";
 import { periodLabel, writeLedger } from "./money-ledger";
+import { monthlyPrice, trialPeriod } from "./subscription";
 import { utcFromZoned } from "./format";
 import { audit } from "./audit";
 import { nextMonthStartIn } from "./format";
@@ -22,8 +23,11 @@ export async function markInvoicePaid(formData: FormData) {
   const admin = await requireAdmin();
   const id = String(formData.get("id"));
   const method = String(formData.get("method") ?? "فودافون كاش");
+  // the same action is used from the invoice list and from the subscription list, so it
+  // returns the reader to the screen she pressed it on
+  const back = String(formData.get("next") ?? "") === "subscriptions" ? "/admin/subscriptions?done=paid" : "/admin/invoices?done=paid";
   const inv = await db.invoice.findUnique({ where: { id } });
-  if (!inv || inv.status !== "PENDING") redirect("/admin/invoices");
+  if (!inv || inv.status !== "PENDING") redirect(back);
 
   const late = inv.dueDate.getTime() < Date.now() - 7 * 86400000;
   await db.invoice.update({
@@ -53,7 +57,41 @@ export async function markInvoicePaid(formData: FormData) {
 
   revalidatePath("/admin");
   revalidatePath("/admin/invoices");
-  redirect("/admin/invoices?done=paid");
+  revalidatePath("/admin/subscriptions");
+  redirect(back);
+}
+
+/**
+ * admin: an approved salon with no subscription row starts its trial here.
+ *
+ * Approval is supposed to create the row, and every path that approves does. This is the
+ * door for the ones that got in before that rule: a salon imported with the directory, or
+ * created by a script. It only ever adds a missing row, so pressing it twice changes nothing.
+ */
+export async function startSalonTrial(formData: FormData) {
+  await requireAdmin();
+  const salonId = String(formData.get("salonId") ?? "");
+  const salon = await db.salon.findUnique({ where: { id: salonId }, select: { id: true, name: true, type: true, status: true } });
+  if (!salon || salon.status !== "APPROVED") redirect("/admin/subscriptions");
+
+  const existing = await db.salonSubscription.findUnique({ where: { salonId } });
+  if (!existing) {
+    const trial = trialPeriod();
+    await db.salonSubscription.create({
+      data: {
+        salonId,
+        price: monthlyPrice(salon.type),
+        status: "ACTIVE",
+        startedAt: trial.startedAt,
+        renewsAt: trial.renewsAt,
+      },
+    });
+    await audit({ action: "SUBSCRIPTION_TRIAL_STARTED", targetType: "Salon", targetId: salonId, detail: salon.name });
+  }
+  revalidatePath("/admin/subscriptions");
+  revalidatePath("/admin/salons");
+  revalidatePath("/admin");
+  redirect("/admin/subscriptions?done=trial");
 }
 
 /**
