@@ -258,10 +258,10 @@ export function LocationPicker({
   return (
     <div className="rounded-2xl bg-card p-3 shadow-soft">
       <div className="flex items-center justify-between">
-        <h3 className="text-[13px] font-bold">{label}</h3>
+        <h3 className="text-[13px] font-bold">{t(label)}</h3>
         <span className="rounded-full bg-blush px-2 py-0.5 text-[13px] font-extrabold capitalize text-rosedeep"><T ar="على الخريطة" /></span>
       </div>
-      {hint ? <p className="mt-1 text-[13px] font-semibold text-muted">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-[13px] font-semibold text-muted">{t(hint)}</p> : null}
 
       <div className="mt-2 flex items-center gap-1.5">
         <input

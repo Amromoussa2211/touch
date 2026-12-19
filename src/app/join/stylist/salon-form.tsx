@@ -272,7 +272,7 @@ export function SalonForm({
           {cover ? (
             <div className="relative h-[76px] w-[76px] overflow-hidden rounded-xl bg-blush">
               <img src={cover} alt="" className="h-full w-full object-cover" />
-              <button type="button" onClick={() => setCover("")} className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white" aria-label="حذف الغلاف">
+              <button type="button" onClick={() => setCover("")} className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white" aria-label={translate(locale, "حذف الغلاف")}>
                 <IconClose size={9} />
               </button>
               <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[13px] font-bold text-white">{translate(locale, "غلاف")}</span>
@@ -289,7 +289,7 @@ export function SalonForm({
           {photos.map((p) => (
             <div key={p} className="relative h-[76px] w-[76px] overflow-hidden rounded-xl bg-blush">
               <img src={p} alt="" className="h-full w-full object-cover" />
-              <button type="button" onClick={() => setPhotos((prev) => prev.filter((x) => x !== p))} className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white" aria-label="حذف الصورة">
+              <button type="button" onClick={() => setPhotos((prev) => prev.filter((x) => x !== p))} className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white" aria-label={translate(locale, "حذف الصورة")}>
                 <IconClose size={9} />
               </button>
             </div>
@@ -306,7 +306,7 @@ export function SalonForm({
         </div>
         <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files, "cover")} />
         <input ref={photosRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => upload(e.target.files, "photos")} />
-        {uploadError ? <div className="mt-1 text-[13px] font-bold text-danger">{uploadError}</div> : null}
+        {uploadError ? <div className="mt-1 text-[13px] font-bold text-danger">{translate(locale, uploadError)}</div> : null}
       </Card>
 
       <Card title="مكانك على الخريطة" hint="الدبوس ده مكان الصالون اللي بيظهر للعميلات">
@@ -367,7 +367,7 @@ export function SalonForm({
                 />
               </label>
               {rows.length > 1 ? (
-                <button type="button" onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))} className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutralsoft text-soft" aria-label="حذف الخدمة">
+                <button type="button" onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))} className="mb-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutralsoft text-soft" aria-label={translate(locale, "حذف الخدمة")}>
                   <IconClose size={10} />
                 </button>
               ) : null}
