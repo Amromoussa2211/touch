@@ -42,6 +42,9 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
         </div>
         <div className="num mt-1 text-[13px] font-semibold text-white/45">
           {salons.length} <T ar="على المنصة ·" /> {active} <T ar="نشط ·" /> {trial} <T ar="تجربة ·" /> {late} <T ar="متأخر ·" /> {suspended} <T ar="موقوف" /></div>
+        <Link href="/admin/subscriptions" className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-bold text-white/60">
+          <T ar="الاشتراكات ومين متأخر" /> <span aria-hidden>›</span>
+        </Link>
       </div>
 
       {sp.done === "suspended" ? (
@@ -78,8 +81,16 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
                   <div className="num text-[13px] font-extrabold">
                     {s.type === "INDIVIDUAL" || !s.subscription ? <T ar="من غير اشتراك" /> : <Price p={s.subscription.price} />}
                   </div>
-                  <div className="text-[13px] font-semibold text-white/40">
+                  <div className="num text-[13px] font-semibold text-white/40">
                     {s.subscription ? <ShortDate at={s.subscription.renewsAt} /> : "—"}
+                    {status === "LATE" && s.subscription ? (
+                      <>
+                        {" · "}
+                        <span className="text-warnon">
+                          {Math.max(1, Math.ceil((Date.now() - s.subscription.renewsAt.getTime()) / 86400000))} <T ar="يوم متأخر" />
+                        </span>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               </div>
