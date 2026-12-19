@@ -41,7 +41,7 @@ export function daysLeft(sub: { renewsAt: Date }, now: Date = new Date()): numbe
 
 /**
  * What a month of subscription costs for this kind of page. An individual stylist pays none:
- * she keeps a 1% commission and no monthly fee, so her row is created at 0 rather than at the
+ * she keeps a 5% commission and no monthly fee, so her row is created at 0 rather than at the
  * salon price. Every screen and the platform revenue read the row's own price, so 0 here is
  * what keeps her out of the subscription revenue without a special case anywhere else.
  */

@@ -2,7 +2,7 @@
  * The legal text, and the version of it.
  *
  * Written from what the product actually does (19 Dec 2026), not from intentions: the
- * numbers here are the platform's own settings (1% commission on card, 499 EGP salon
+ * numbers here are the platform's own settings (5% commission on card, 499 EGP salon
  * subscription, 40 EGP delivery, 12h/2h pending expiry, 2h reschedule window, 24h late
  * cancellation, photos reviewed before they are published). Anything only the owner can
  * supply stays in [brackets] on the screen, so it cannot be mistaken for settled.
@@ -12,9 +12,13 @@
  * move an appointment (it is 2 hours), and a salon dropping out of search when its
  * subscription is late (it does not — only the platform hides a page, and it says why).
  *
+ * Version 1.2, same day: the card commission moved from 1% to 5%, because 1% did not cover
+ * the payment gateway's 2.5% + 2.5 EGP. Section 5 also says which rate applies to a payment
+ * recorded after the change: the one published when the payment is recorded.
+ *
  * Replacing the text is a new version: every consent record keeps the version it accepted.
  */
-export const LEGAL_VERSION = "1.1 · 19 ديسمبر 2026";
+export const LEGAL_VERSION = "1.2 · 19 ديسمبر 2026";
 
 export type LegalKind = "TERMS" | "PRIVACY";
 
@@ -56,7 +60,7 @@ export const TERMS_SECTIONS: { h: string; b: string }[] = [
   },
   {
     h: "٥. الأسعار والدفع والعمولة والاشتراك",
-    b: "الأسعار المعروضة هي أسعار الخدمة من الصالون. المنصة مش بتضيف رسوم على العميلة. العميلة بتدفع في المكان: كاش أو كارت على ماكينة الصالون، وفي الحجز المنزلي الدفع في الآخر للكوافيرة. لو الصالون مفعّل إنستا باي بيظهرلك لينك الدفع الخاص بيه، والتحويل بيتم بره التطبيق، والحجز بيتسجل الدفع في المكان لحد ما الصالون يأكد وصول المبلغ. المنصة مش وسيط دفع ومش بتقبض من العميلة ومش مسؤولة عن أي مبلغ بيتدفع بينك وبين الصالون. عمولة المنصة على الصالون: ١٪ على الحجوزات المدفوعة بالكارت فقط، والكاش من غير عمولة، والنسبة معلنة وممكن تتغير بإخطار مسبق. اشتراك الصالون الشهري ٤٩٩ ج.م والكوافيرة المستقلة بدون اشتراك شهري، والاشتراك بيبدأ بفترة تجربة ١٤ يوم. تأخر الاشتراك بيتسجل عليك كمديونية بتتخصم من فلوس المتجر اللي عند المنصة، وبطاقة الصالون مابتختفيش من البحث بسبب الاشتراك لوحده — الإدارة بس هي اللي بتوقف صفحة أو تخفيها، وبيوصلك سبب الإيقاف في إشعار. أي استرداد للعميلة بيتم من الصالون نفسه لأن الفلوس بتتقلّه مباشرة، والمنصة مش بتعمل استرداد.",
+    b: "الأسعار المعروضة هي أسعار الخدمة من الصالون. المنصة مش بتضيف رسوم على العميلة. العميلة بتدفع في المكان: كاش أو كارت على ماكينة الصالون، وفي الحجز المنزلي الدفع في الآخر للكوافيرة. لو الصالون مفعّل إنستا باي بيظهرلك لينك الدفع الخاص بيه، والتحويل بيتم بره التطبيق، والحجز بيتسجل الدفع في المكان لحد ما الصالون يأكد وصول المبلغ. المنصة مش وسيط دفع ومش بتقبض من العميلة ومش مسؤولة عن أي مبلغ بيتدفع بينك وبين الصالون. عمولة المنصة على الصالون: ٥٪ على الحجوزات المدفوعة بالكارت فقط، والكاش من غير عمولة، والنسبة معلنة وممكن تتغير بإخطار مسبق، والنسبة اللي بتتطبق هي المنشورة وقت تسجيل الدفع. اشتراك الصالون الشهري ٤٩٩ ج.م والكوافيرة المستقلة بدون اشتراك شهري، والاشتراك بيبدأ بفترة تجربة ١٤ يوم. تأخر الاشتراك بيتسجل عليك كمديونية بتتخصم من فلوس المتجر اللي عند المنصة، وبطاقة الصالون مابتختفيش من البحث بسبب الاشتراك لوحده — الإدارة بس هي اللي بتوقف صفحة أو تخفيها، وبيوصلك سبب الإيقاف في إشعار. أي استرداد للعميلة بيتم من الصالون نفسه لأن الفلوس بتتقلّه مباشرة، والمنصة مش بتعمل استرداد.",
   },
   {
     h: "٦. طلبات المتجر",

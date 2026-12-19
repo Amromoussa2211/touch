@@ -1,7 +1,11 @@
 /**
  * Business rules that Amr may still change. They live in config, not in code.
  * An individual stylist pays no monthly subscription; a salon pays 499/month.
- * Commission is 1% per booking for both for now, and each provider type has its own setting.
+ * Commission is 5% of a card booking for both (1% until 19 Dec 2026): it covers the payment
+ * gateway's 2.5% + 2.5 EGP, and cash carries none. Each provider type has its own setting.
+ *
+ * The rate is also written out in words on the screens, in the terms and in the docs. Those
+ * are copy, not code: changing the rate here means updating them too (search for "5%").
  */
 /** an env number: a blank or non-numeric variable falls back instead of becoming 0 */
 function envNum(raw: string | undefined, fallback: number): number {
@@ -15,9 +19,9 @@ export const CONFIG = {
   salonSubscriptionPrice: envNum(process.env.SALON_SUB_PRICE, 49900),
   /** piasters per month for an individual stylist; 0 = no monthly subscription at all */
   individualSubscriptionPrice: envNum(process.env.INDIVIDUAL_SUB_PRICE, 0),
-  /** commission taken per booking, per provider type (0.01 = 1%) */
-  salonCommissionRate: envNum(process.env.SALON_COMMISSION_RATE, 0.01),
-  individualCommissionRate: envNum(process.env.INDIVIDUAL_COMMISSION_RATE, 0.01),
+  /** commission taken per card booking, per provider type (0.05 = 5%) */
+  salonCommissionRate: envNum(process.env.SALON_COMMISSION_RATE, 0.05),
+  individualCommissionRate: envNum(process.env.INDIVIDUAL_COMMISSION_RATE, 0.05),
   /** where an individual stylist delivers: HER_PLACE | CUSTOMER_PLACE | BOTH */
   individualServicePlace: (process.env.INDIVIDUAL_SERVICE_PLACE ?? "CUSTOMER_PLACE") as "HER_PLACE" | "CUSTOMER_PLACE" | "BOTH",
   /** how long an individual stylist needs to reach the customer, in minutes */

@@ -354,8 +354,8 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
     if (!l.salonId) continue;
     const row = rowOf(l.salonId);
     if (!row) continue;
-    // the ledger is the record of what was charged: the month's subscription and the 1%
-    // commission on card bookings. Shop money is read from the orders themselves below.
+    // the ledger is the record of what was charged: the month's subscription and the
+    // commission on card bookings, each line at the rate it was charged at. Shop money is read from the orders themselves below.
     if (l.kind === "SUBSCRIPTION") row.owed.subscription += l.amount;
     else if (l.kind === "COMMISSION") row.owed.commission += l.amount;
   }
@@ -539,7 +539,7 @@ function blocksOf(row: SalonMoney): StatementBlock[] {
       hintEn: "This is deducted from the shop money the platform holds — you send nothing.",
       lines: [
         { key: "subscription", ar: "اشتراكك الشهري", en: "Your monthly subscription", amount: -row.owed.subscription },
-        { key: "commission", ar: "عمولة 1% على الحجوزات بالكارت", en: "1% commission on card bookings", amount: -row.owed.commission },
+        { key: "commission", ar: "عمولة الحجوزات بالكارت", en: "Commission on card bookings", amount: -row.owed.commission },
         { key: "shopCommissionOwed", ar: "عمولة المتجر", en: "Shop commission", amount: -row.owed.shopCommission },
         // only when she actually took one in cash: a fee she never touched is not her debt
         ...(row.owed.delivery
