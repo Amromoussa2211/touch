@@ -539,7 +539,7 @@ function blocksOf(row: SalonMoney): StatementBlock[] {
       hintEn: "This is deducted from the shop money the platform holds — you send nothing.",
       lines: [
         { key: "subscription", ar: "اشتراكك الشهري", en: "Your monthly subscription", amount: -row.owed.subscription },
-        { key: "commission", ar: "عمولة 4% على الحجوزات بالكارت", en: "4% commission on card bookings", amount: -row.owed.commission },
+        { key: "commission", ar: "عمولة الحجوزات بالكارت", en: "Commission on card bookings", amount: -row.owed.commission },
         { key: "shopCommissionOwed", ar: "عمولة المتجر", en: "Shop commission", amount: -row.owed.shopCommission },
         // only when she actually took one in cash: a fee she never touched is not her debt
         ...(row.owed.delivery

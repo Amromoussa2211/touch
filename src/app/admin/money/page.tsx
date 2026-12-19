@@ -126,7 +126,7 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
         "text-white",
         [
           { k: "os", l: <T ar="اشتراكات الشهر" />, v: owed.subscription },
-          { k: "oc", l: <T ar="عمولة 4% على حجوزات الكارت" />, v: owed.commission },
+          { k: "oc", l: <T ar="عمولة حجوزات الكارت" />, v: owed.commission },
           { k: "osc", l: <T ar="عمولة المتجر" />, v: owed.shopCommission },
           ...(owed.delivery ? [{ k: "od", l: <T ar="توصيل استلموه كاش عند التسليم" />, v: owed.delivery }] : []),
         ],

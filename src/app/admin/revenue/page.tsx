@@ -66,7 +66,7 @@ export default async function RevenuePage() {
         <div className="text-[13px] font-bold"><T ar="الشهر الحالي من الداتا" /></div>
         {[
           { k: "subs", l: <><T ar="اشتراك شهري متكرر (MRR)" /> · <MrrLabel mr={mr} /></>, v: <Price p={stats.mrr} /> },
-          { k: "comm", l: <T ar="عمولات (4% من الحجوزات)" />, v: <Price p={stats.commissionTotal} /> },
+          { k: "comm", l: <T ar="عمولات الحجوزات بالكارت" />, v: <Price p={stats.commissionTotal} /> },
         ].map((r) => (
           <div key={r.k} className="mt-1.5 flex items-center justify-between gap-2 text-[13px]">
             <span className="min-w-0 font-semibold text-white/55">{r.l}</span>

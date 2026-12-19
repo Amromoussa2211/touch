@@ -513,7 +513,7 @@ export default async function OwnerHome({
           )}
         </div>
         <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-blush px-2.5 py-1.5 text-[13px] font-semibold text-soft">
-          <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة الشهر 4% على الدفع بالكارت بس — بند لوحده، مش على سعر الخدمة" /> </div>
+          <IconCalendar size={11} className="text-rosedeep" /> <T ar="عمولة الشهر على الدفع بالكارت بس — بند لوحده، مش على سعر الخدمة" /> </div>
       </div>
       )}
     </>

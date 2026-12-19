@@ -76,7 +76,7 @@ export default async function SubscriptionPage() {
 
         <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
           <div className="flex items-center justify-between">
-            <span className="text-[13px] font-bold"><T ar="عمولات الشهر (4%)" /></span>
+            <span className="text-[13px] font-bold"><T ar="عمولات الشهر" /></span>
             <span className="num text-[13px] font-extrabold text-rosedeep"><Price p={monthCommission} /></span>
           </div>
           <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="بتتسجل بند لوحدها لكل حجز في دفتر الحسابات — مش بتتجمع على سعر الخدمة ومش بتتخصم من العميلة" /> </div>
@@ -137,7 +137,7 @@ export default async function SubscriptionPage() {
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center justify-between">
-          <span className="text-[13px] font-bold"><T ar="عمولات الشهر (4%)" /></span>
+          <span className="text-[13px] font-bold"><T ar="عمولات الشهر" /></span>
           <span className="num text-[13px] font-extrabold text-rosedeep"><Price p={monthCommission} /></span>
         </div>
         <div className="mt-1 text-[13px] font-semibold text-muted"> <T ar="بتتسجل بند لوحدها لكل حجز في دفتر الحسابات — مش بتتجمع على سعر الخدمة ومش بتتخصم من العميلة" /> </div>
