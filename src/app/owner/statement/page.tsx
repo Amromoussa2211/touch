@@ -44,7 +44,8 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
       <div className="px-[22px] pt-5">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="كشف الحساب" /></h1>
         <div className="mt-1 text-[13px] font-semibold text-muted">
-          <T ar="شهر" /> <span className="num">{periodLabel(period, locale)}</span> · {salon.name}
+          {en ? null : <><T ar="شهر" /> </>}
+          <span className="num">{periodLabel(period, locale)}</span> · {salon.name}
         </div>
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {months.map((m) => (

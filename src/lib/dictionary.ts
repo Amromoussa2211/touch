@@ -1747,7 +1747,7 @@ export const EN: Record<string, string> = {
   "لسه مفيش منتجات": "No products yet",
   "خصم": "Deducted",
   "واللي عليك بيتخصم منه": "and what you owe comes off it",
-  "اتحوّل أكتر من مستحق الشهر": "More was transferred than the month was owed",
+  "اتحوّل أكتر من مستحق الشهر": "Transferred beyond this month's due",
   "مستني قبولك ·": "waiting for your approval ·",
   "مستني قبولك": "waiting for your approval",
   "صافي مبيعاتك": "Your net sales",
