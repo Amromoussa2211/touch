@@ -1,15 +1,27 @@
 import { db } from "./db";
 import { partsIn, utcFromZoned } from "./format";
-import type { LedgerKind } from "@prisma/client";
+import type { LedgerKind, OrderPaymentMethod, OrderStatus } from "@prisma/client";
 
 /**
- * The money, in one place.
+ * The money, in one place, and in one direction.
  *
- * Every pound on the platform is one line in the ledger: a subscription the salon
- * paid, a commission on a booking, a shop sale, the platform's delivery line, the
- * cash a seller collected, a transfer to a salon. Lines are never merged, and a
- * cancelled sale is a reversing line rather than a deletion, so the ledger stays a
- * record of what happened instead of a snapshot that can be quietly rewritten.
+ * A pound on this platform moves one of three ways, and they are never added together:
+ *
+ *   1. the salon collected it itself — a booking paid in the salon, in cash or on its own
+ *      card terminal, and a shop order the customer paid in cash at the door. The platform
+ *      never held it, so the platform can never owe it. Recording it proves the state and
+ *      the ledger line, not a transfer.
+ *   2. the platform holds it — a shop order the customer paid to Touch. That money sits in
+ *      the platform's account until it is paid out or offset.
+ *   3. the salon owes it — its subscription and its commission. It pays them by deduction
+ *      from what the platform holds, not by sending money.
+ *
+ * So a salon's month ends in one number: held minus owed. Positive, the platform pays her.
+ * Negative, she owes Touch, and the screen says so instead of showing a payable.
+ *
+ * The delivery fee is the platform's own line: the customer pays it at checkout, the salon
+ * never keeps it, and it is never part of a salon's payable. Who physically collected it
+ * depends on how the order was paid, and the readers below say which.
  *
  * Amounts are piasters, positive for money earned or collected, negative only for a
  * reversal. Which direction a line pushes is decided by its kind, in the readers below.
@@ -73,211 +85,431 @@ export async function writeLedger(tx: Tx, lines: LedgerInput[]) {
   }
 }
 
-export type StatementLine = { key: string; ar: string; en: string; amount: number; note?: string };
+/** an order whose money never became money: cancelled by someone, or closed for non-payment */
+const DEAD: OrderStatus[] = ["CANCELLED", "EXPIRED"];
 
-export type SalonStatement = {
-  period: string;
+/** one seller's slice of one shop order, with the order facts that decide who holds the cash */
+export type ShopPart = {
   salonId: string;
-  salonName: string;
-  bookingRevenue: number;
-  bookingCount: number;
-  bookingCommission: number;
-  subscription: number;
-  shopSales: number;
-  shopCommission: number;
-  shopDelivery: number;
-  codCollected: number;
-  netToSalon: number;
-  transferred: number;
-  stillDue: number;
-  transfers: { id: string; amount: number; method: string; reference: string | null; recordedAt: Date }[];
-  lines: StatementLine[];
+  orderId: string;
+  subtotal: number;
+  commission: number;
+  codCollectedAt: Date | null;
+  order: {
+    number: string;
+    status: OrderStatus;
+    paymentMethod: OrderPaymentMethod;
+    paidAt: Date | null;
+    deliveryFee: number;
+  };
 };
 
 /**
- * One salon's month, read as separate lines: what customers paid it, what the platform
- * kept, what it paid for its subscription, what it sold in the shop, and what is left.
- * The delivery fee is shown as a platform line and is never part of the salon's net.
+ * Where a shop line's money is, today. This is the one decision the whole screen turns on:
+ * the customer either paid Touch (the platform holds it) or paid at the door (the salon
+ * holds it), and a line that is still in transit is not money yet.
  */
-export async function salonStatement(salonId: string, period: string): Promise<SalonStatement | null> {
-  const { start, end } = periodRange(period);
-  const salon = await db.salon.findUnique({ where: { id: salonId }, select: { id: true, name: true } });
-  if (!salon) return null;
+export type PartState = "HELD" | "SALON_CASH" | "IN_TRANSIT" | "AWAITING_PAYMENT" | "DEAD";
 
-  const [payments, ledger, transfers] = await Promise.all([
-    db.payment.findMany({
-      where: { createdAt: { gte: start, lt: end }, booking: { salonId } },
-      select: { amount: true },
-    }),
-    db.ledgerEntry.findMany({
-      where: { salonId, occurredAt: { gte: start, lt: end } },
-      select: { kind: true, amount: true, occurredAt: true },
-    }),
-    db.salonTransfer.findMany({
-      where: { salonId, period },
-      orderBy: { recordedAt: "desc" },
-      select: { id: true, amount: true, method: true, reference: true, recordedAt: true },
-    }),
-  ]);
-
-  const sum = (kind: LedgerKind) => ledger.filter((l) => l.kind === kind).reduce((a, l) => a + l.amount, 0);
-  const bookingRevenue = payments.reduce((a, p) => a + p.amount, 0);
-  const bookingCommission = sum("COMMISSION");
-  const subscription = sum("SUBSCRIPTION");
-  const shopSales = sum("SHOP_SALE");
-  const shopCommission = sum("SHOP_COMMISSION");
-  const shopDelivery = sum("SHOP_DELIVERY");
-  const codCollected = sum("COD_COLLECTED");
-  const transferred = transfers.reduce((a, t) => a + t.amount, 0);
-  const netToSalon = bookingRevenue - bookingCommission + shopSales - shopCommission - subscription;
-
-  const lines: StatementLine[] = [
-    { key: "bookingRevenue", ar: "إيراد الحجوزات (دفعه العملاء في الصالون)", en: "Booking revenue", amount: bookingRevenue },
-    { key: "bookingCommission", ar: "عمولة المنصة على الحجوزات", en: "Booking commission", amount: -bookingCommission },
-    { key: "shopSales", ar: "مبيعات منتجاتك في المتجر", en: "Shop sales", amount: shopSales },
-    { key: "shopCommission", ar: "عمولة المنصة على المتجر", en: "Shop commission", amount: -shopCommission },
-    { key: "subscription", ar: "اشتراكك الشهري", en: "Subscription", amount: -subscription },
-    { key: "net", ar: "الصافي المستحق لك", en: "Net to the salon", amount: netToSalon },
-    { key: "shopDelivery", ar: "التوصيل — خط المنصة (مش من حقك ولا عليكي)", en: "Delivery — platform line", amount: shopDelivery },
-    { key: "codCollected", ar: "كاش متحصّل على منتجاتك (مسجّل)", en: "Cash collected (recorded)", amount: codCollected },
-  ];
-
-  return {
-    period,
-    salonId: salon.id,
-    salonName: salon.name,
-    bookingRevenue,
-    bookingCount: payments.length,
-    bookingCommission,
-    subscription,
-    shopSales,
-    shopCommission,
-    shopDelivery,
-    codCollected,
-    netToSalon,
-    transferred,
-    stillDue: netToSalon - transferred,
-    transfers,
-    lines,
-  };
+export function partState(p: ShopPart): PartState {
+  if (DEAD.includes(p.order.status)) return "DEAD";
+  if (p.order.paymentMethod === "INSTAPAY") {
+    // the admin saw the transfer land: from here the platform is holding this money
+    return p.order.paidAt ? "HELD" : "AWAITING_PAYMENT";
+  }
+  // cash on delivery: the seller took it at the door, so the platform never held a pound
+  return p.codCollectedAt ? "SALON_CASH" : "IN_TRANSIT";
 }
 
-export type SalonMoneyRow = {
+export type StatementLine = { key: string; ar: string; en: string; amount: number; note?: string };
+
+/** one labelled group of lines: what she collected, what is held for her, what she owes */
+export type StatementBlock = {
+  key: "collected" | "held" | "owed";
+  ar: string;
+  en: string;
+  hintAr: string;
+  hintEn: string;
+  lines: StatementLine[];
+  total: number;
+  totalAr: string;
+  totalEn: string;
+};
+
+export type SalonMoney = {
   salonId: string;
   name: string;
   type: string;
-  bookingRevenue: number;
-  bookingCommission: number;
-  shopSales: number;
-  shopCommission: number;
-  subscription: number;
-  netToSalon: number;
+  /** money the customer handed the salon itself: never the platform's to owe */
+  collected: {
+    bookingsCash: number;
+    bookingsCard: number;
+    bookingCount: number;
+    shopCod: number;
+    total: number;
+  };
+  /** shop money the platform received from the customer and is holding for her */
+  held: {
+    shopSales: number;
+    shopOrders: number;
+    shopCommission: number;
+    total: number;
+  };
+  /** what the platform is owed by the salon, and pays itself by deduction */
+  owed: {
+    subscription: number;
+    commission: number;
+    shopCommission: number;
+    total: number;
+  };
+  /** the platform's own line: never her money, whichever way it was collected */
+  delivery: { fee: number; withPlatform: number; withSalon: number };
+  /** orders that are not money yet: cash not collected, a transfer not confirmed */
+  inTransit: { cod: number; awaitingPayment: number; orders: number };
+  /** this period's invoice when it has not been settled yet: shown, not subtracted twice */
+  pendingSubscription: number;
+  /** held.total − owed.total: positive = the platform owes her, negative = she owes Touch */
+  net: number;
+  /** transfers recorded for this period, money already moved by hand */
   transferred: number;
-  stillDue: number;
+  /** net − transferred, the number the two screens must agree on */
+  balance: number;
 };
 
-export type PlatformMoney = {
+export type SalonStatement = SalonMoney & {
   period: string;
-  /** what the platform itself earned, with its source kept apart */
-  subscription: number;
-  bookingCommission: number;
-  shopCommission: number;
-  shopDelivery: number;
-  earnedTotal: number;
-  /** the shop, as orders: collected cash, still to collect, cancelled */
-  shop: { sales: number; collected: number; awaiting: number; cancelled: number; orders: number };
-  bookings: { revenue: number; count: number };
-  salons: SalonMoneyRow[];
-  totals: { netToSalons: number; transferred: number; stillDue: number };
+  salonName: string;
+  blocks: StatementBlock[];
+  transfers: { id: string; amount: number; method: string; reference: string | null; recordedAt: Date }[];
 };
 
-/** the platform's month: what it earned, from where, and what it still owes each salon */
-export async function platformMoney(period: string): Promise<PlatformMoney> {
+type PeriodMoney = {
+  period: string;
+  rows: Map<string, SalonMoney>;
+  /** one delivery line per order, so a mixed order never carries its fee twice */
+  orderDelivery: Map<string, { fee: number; state: PartState }>;
+  shop: { orders: number; cancelled: number };
+  delivery: { total: number; withPlatform: number; withSalon: number };
+};
+
+/**
+ * One month, read once, then handed to whichever screen asked: the salon's own statement
+ * and the admin's money model must agree on the same numbers, and the only way to be sure
+ * is for both to come from this one pass.
+ */
+async function periodMoney(period: string, onlySalonId?: string): Promise<PeriodMoney> {
   const { start, end } = periodRange(period);
-  const [payments, ledger, transfers, salons, shopParts] = await Promise.all([
-    db.payment.findMany({ where: { createdAt: { gte: start, lt: end } }, select: { amount: true, booking: { select: { salonId: true } } } }),
+  const salonFilter = onlySalonId ? { salonId: onlySalonId } : {};
+
+  const [payments, ledger, transfers, parts, invoices, salons] = await Promise.all([
+    // the booking money: a payment row exists only because the salon recorded it, in her hand
+    db.payment.findMany({
+      where: { createdAt: { gte: start, lt: end }, booking: salonFilter },
+      select: { amount: true, method: true, booking: { select: { salonId: true } } },
+    }),
     db.ledgerEntry.findMany({
-      where: { occurredAt: { gte: start, lt: end } },
+      where: { occurredAt: { gte: start, lt: end }, ...(onlySalonId ? { salonId: onlySalonId } : {}) },
       select: { kind: true, amount: true, salonId: true },
     }),
-    db.salonTransfer.findMany({ where: { period }, select: { salonId: true, amount: true } }),
-    db.salon.findMany({ select: { id: true, name: true, type: true } }),
-    // the shop's own state: an order that was cancelled is not money, it is a reversal
+    db.salonTransfer.findMany({
+      where: { period, ...(onlySalonId ? { salonId: onlySalonId } : {}) },
+      orderBy: { recordedAt: "desc" },
+      select: { id: true, salonId: true, amount: true, method: true, reference: true, recordedAt: true },
+    }),
+    // the shop, as orders: who paid Touch and who paid at the door is a property of the order
     db.orderSeller.findMany({
-      where: { createdAt: { gte: start, lt: end } },
-      select: { salonId: true, status: true, subtotal: true, commission: true, codCollectedAt: true },
+      where: { createdAt: { gte: start, lt: end }, ...(onlySalonId ? { salonId: onlySalonId } : {}) },
+      select: {
+        salonId: true,
+        orderId: true,
+        subtotal: true,
+        commission: true,
+        codCollectedAt: true,
+        order: { select: { number: true, status: true, paymentMethod: true, paidAt: true, deliveryFee: true } },
+      },
+    }),
+    // an invoice for this period that nobody has settled yet is still owed, and is shown
+    // as its own line so it can never be subtracted twice
+    db.invoice.findMany({
+      where: { period, status: "PENDING", ...(onlySalonId ? { salonId: onlySalonId } : {}) },
+      select: { salonId: true, amount: true },
+    }),
+    db.salon.findMany({
+      where: onlySalonId ? { id: onlySalonId } : {},
+      select: { id: true, name: true, type: true },
     }),
   ]);
 
-  const sumKind = (kind: LedgerKind, salonId?: string) =>
-    ledger.filter((l) => l.kind === kind && (salonId ? l.salonId === salonId : true)).reduce((a, l) => a + l.amount, 0);
-
-  const rows = new Map<string, SalonMoneyRow>();
+  const rows = new Map<string, SalonMoney>();
   for (const s of salons) {
     rows.set(s.id, {
-      salonId: s.id, name: s.name, type: s.type,
-      bookingRevenue: 0, bookingCommission: 0, shopSales: 0, shopCommission: 0, subscription: 0,
-      netToSalon: 0, transferred: 0, stillDue: 0,
+      salonId: s.id,
+      name: s.name,
+      type: s.type,
+      collected: { bookingsCash: 0, bookingsCard: 0, bookingCount: 0, shopCod: 0, total: 0 },
+      held: { shopSales: 0, shopOrders: 0, shopCommission: 0, total: 0 },
+      owed: { subscription: 0, commission: 0, shopCommission: 0, total: 0 },
+      delivery: { fee: 0, withPlatform: 0, withSalon: 0 },
+      inTransit: { cod: 0, awaitingPayment: 0, orders: 0 },
+      pendingSubscription: 0,
+      net: 0,
+      transferred: 0,
+      balance: 0,
     });
   }
+  const rowOf = (salonId: string) => rows.get(salonId);
+
   for (const p of payments) {
-    const row = p.booking?.salonId ? rows.get(p.booking.salonId) : undefined;
-    if (row) row.bookingRevenue += p.amount;
+    const row = p.booking?.salonId ? rowOf(p.booking.salonId) : undefined;
+    if (!row) continue;
+    // cash and card both land in the salon's hand: the card is taken on her own terminal,
+    // so the platform is not in the middle of either payment
+    if (p.method === "CASH") row.collected.bookingsCash += p.amount;
+    else row.collected.bookingsCard += p.amount;
+    row.collected.bookingCount += 1;
   }
+
   for (const l of ledger) {
     if (!l.salonId) continue;
-    const row = rows.get(l.salonId);
+    const row = rowOf(l.salonId);
     if (!row) continue;
-    if (l.kind === "COMMISSION") row.bookingCommission += l.amount;
-    else if (l.kind === "SHOP_SALE") row.shopSales += l.amount;
-    else if (l.kind === "SHOP_COMMISSION") row.shopCommission += l.amount;
-    else if (l.kind === "SUBSCRIPTION") row.subscription += l.amount;
+    // the ledger is the record of what was charged: the month's subscription and the 1%
+    // commission on card bookings. Shop money is read from the orders themselves below.
+    if (l.kind === "SUBSCRIPTION") row.owed.subscription += l.amount;
+    else if (l.kind === "COMMISSION") row.owed.commission += l.amount;
   }
+
+  for (const i of invoices) {
+    const row = rowOf(i.salonId);
+    if (row) row.pendingSubscription += i.amount;
+  }
+
   for (const t of transfers) {
-    const row = rows.get(t.salonId);
+    const row = rowOf(t.salonId);
     if (row) row.transferred += t.amount;
   }
-  for (const row of rows.values()) {
-    row.netToSalon = row.bookingRevenue - row.bookingCommission + row.shopSales - row.shopCommission - row.subscription;
-    row.stillDue = row.netToSalon - row.transferred;
+
+  const shop = { orders: 0, cancelled: 0 };
+  const delivery = { total: 0, withPlatform: 0, withSalon: 0 };
+  const orderDelivery = new Map<string, { fee: number; state: PartState }>();
+  const seenOrders = new Set<string>();
+
+  for (const part of parts as ShopPart[]) {
+    const row = rowOf(part.salonId);
+    const state = partState(part);
+    if (!seenOrders.has(part.orderId)) {
+      seenOrders.add(part.orderId);
+      if (state === "DEAD") shop.cancelled += 1;
+      else shop.orders += 1;
+    }
+    if (!row) continue;
+
+    if (state === "HELD") {
+      row.held.shopSales += part.subtotal;
+      row.held.shopCommission += part.commission;
+      row.held.shopOrders += 1;
+    } else if (state === "SALON_CASH") {
+      // she took the cash at the door: her money, and the platform never held it
+      row.collected.shopCod += part.subtotal;
+    } else if (state === "IN_TRANSIT" || state === "AWAITING_PAYMENT") {
+      row.inTransit[state === "IN_TRANSIT" ? "cod" : "awaitingPayment"] += part.subtotal;
+      row.inTransit.orders += 1;
+    }
+
+    // the delivery fee is one line per order, never one per seller: a mixed order carries
+    // it once, and it is the platform's money either way
+    if (!orderDelivery.has(part.orderId)) {
+      const fee = part.order.deliveryFee;
+      orderDelivery.set(part.orderId, { fee, state });
+      if (state !== "DEAD") {
+        delivery.total += fee;
+        if (state === "HELD") delivery.withPlatform += fee;
+        if (state === "SALON_CASH") delivery.withSalon += fee;
+      }
+      row.delivery.fee += fee;
+      if (state === "HELD") row.delivery.withPlatform += fee;
+      if (state === "SALON_CASH") row.delivery.withSalon += fee;
+    }
   }
 
-  const shop = { sales: 0, collected: 0, awaiting: 0, cancelled: 0, orders: 0 };
-  for (const p of shopParts) {
-    if (p.status === "CANCELLED" || p.status === "EXPIRED") {
-      shop.cancelled += p.subtotal;
-      continue;
-    }
-    shop.orders += 1;
-    shop.sales += p.subtotal;
-    if (p.codCollectedAt) shop.collected += p.subtotal;
-    else shop.awaiting += p.subtotal;
+  for (const row of rows.values()) {
+    row.collected.total = row.collected.bookingsCash + row.collected.bookingsCard + row.collected.shopCod;
+    row.held.total = row.held.shopSales - row.held.shopCommission;
+    row.owed.shopCommission = row.held.shopCommission;
+    row.owed.total = row.owed.subscription + row.owed.commission + row.owed.shopCommission;
+    // the whole point: only money the platform holds can be owed to her, and only what she
+    // owes can be taken off it
+    row.net = row.held.total - row.owed.total;
+    row.balance = row.net - row.transferred;
   }
+
+  return { period, rows, orderDelivery, shop, delivery };
+}
+
+/** the three blocks one salon reads, in the order money actually moves */
+function blocksOf(row: SalonMoney): StatementBlock[] {
+  return [
+    {
+      key: "collected",
+      ar: "حصّلته بنفسك",
+      en: "You collected it yourself",
+      hintAr: "الفلوس دي وصلت لك إنتي، مش للمنصة — فمفيش حد مدين لك بيها.",
+      hintEn: "This money reached you, not the platform, so nobody owes it to you.",
+      lines: [
+        { key: "bookingsCash", ar: "حجوزات اتدفعت كاش في الصالون", en: "Bookings paid in cash in the salon", amount: row.collected.bookingsCash },
+        { key: "bookingsCard", ar: "حجوزات اتدفعت كارت على ماكينتك", en: "Bookings paid by card on your own terminal", amount: row.collected.bookingsCard },
+        { key: "shopCod", ar: "طلبات متجر استلمتي كاشها عند التسليم", en: "Shop orders you collected in cash at the door", amount: row.collected.shopCod },
+      ],
+      total: row.collected.total,
+      totalAr: "الإجمالي اللي في إيدك",
+      totalEn: "Total in your hand",
+    },
+    {
+      key: "held",
+      ar: "فلوس المنصة بتحتفظ بها لك",
+      en: "Money the platform holds for you",
+      hintAr: "العميلة دفعت للمنصة، والمنصة هتدفعهم لك أو تخصم منهم اللي عليك.",
+      hintEn: "The customer paid the platform, and it pays this out to you or offsets what you owe.",
+      lines: [
+        { key: "shopSales", ar: "طلبات متجر مدفوعة للمنصة", en: "Shop orders the customer paid to Touch", amount: row.held.shopSales },
+        { key: "shopCommission", ar: "عمولة المنصة على المتجر", en: "The platform's cut on the shop", amount: -row.held.shopCommission },
+      ],
+      total: row.held.total,
+      totalAr: "اللي المنصة شايلاه لك",
+      totalEn: "What the platform holds for you",
+    },
+    {
+      key: "owed",
+      ar: "مستحق عليك للمنصة",
+      en: "Owed by you to Touch",
+      hintAr: "بيتخصم من فلوس المتجر اللي عند المنصة — مش بتحوّلي حاجة.",
+      hintEn: "This is deducted from the shop money the platform holds — you send nothing.",
+      lines: [
+        { key: "subscription", ar: "اشتراكك الشهري", en: "Your monthly subscription", amount: -row.owed.subscription },
+        { key: "commission", ar: "عمولة 1% على الحجوزات بالكارت", en: "1% commission on card bookings", amount: -row.owed.commission },
+        { key: "shopCommissionOwed", ar: "عمولة المتجر", en: "Shop commission", amount: -row.owed.shopCommission },
+      ],
+      total: row.owed.total,
+      totalAr: "الإجمالي اللي عليك",
+      totalEn: "Total you owe",
+    },
+  ];
+}
+
+/**
+ * One salon's month. Every pound is in exactly one of three places, and the number at the
+ * end says which way the money goes: "the platform owes you" or "you owe Touch".
+ */
+export async function salonStatement(salonId: string, period: string): Promise<SalonStatement | null> {
+  const { rows } = await periodMoney(period, salonId);
+  const row = rows.get(salonId);
+  if (!row) return null;
+  const transfers = await db.salonTransfer.findMany({
+    where: { salonId, period },
+    orderBy: { recordedAt: "desc" },
+    select: { id: true, amount: true, method: true, reference: true, recordedAt: true },
+  });
+  return { ...row, period, salonName: row.name, blocks: blocksOf(row), transfers };
+}
+
+export type PlatformMoney = {
+  period: string;
+  /** what the platform earned this month, from where: the income statement, not a payable */
+  earned: { subscription: number; bookingCommission: number; shopCommission: number; delivery: number; total: number };
+  /** cash in the salons' own hands: theirs, and never a platform payable */
+  cashInSalonsHands: { bookings: number; shopCod: number; total: number; deliveryWithThem: number };
+  /** shop money the platform is holding for salons */
+  heldForSalons: { shopSales: number; shopCommission: number; total: number; deliveryWithPlatform: number };
+  /** what the salons owe the platform, and how much of it is already deducted */
+  owedBySalons: { subscription: number; commission: number; shopCommission: number; total: number; deducted: number; stillOwed: number; salonsOwing: number };
+  /** what is still in transit: not money yet, on either side */
+  inTransit: { cod: number; awaitingPayment: number; orders: number };
+  shop: { sales: number; orders: number; cancelled: number };
+  bookings: { revenue: number; count: number };
+  salons: SalonMoney[];
+  totals: { payable: number; owed: number; transferred: number; balance: number; cashInSalonsHands: number };
+};
+
+/**
+ * The platform's month: three separate questions answered separately, because the one
+ * number that used to be here — everything a salon touched, minus what it owed — was a
+ * payable the platform never actually held.
+ */
+export async function platformMoney(period: string): Promise<PlatformMoney> {
+  const { period: p, rows, shop, delivery } = await periodMoney(period);
 
   const list = [...rows.values()].filter(
-    (r) => r.bookingRevenue || r.shopSales || r.subscription || r.transferred || r.bookingCommission || r.shopCommission
+    (r) =>
+      r.collected.total ||
+      r.held.total ||
+      r.owed.total ||
+      r.transferred ||
+      r.inTransit.orders ||
+      r.delivery.fee ||
+      r.pendingSubscription
   );
-  list.sort((a, b) => b.netToSalon - a.netToSalon);
+  // the biggest movement first: a payable or a debt, whichever it is
+  list.sort((a, b) => b.balance - a.balance);
 
-  const subscription = sumKind("SUBSCRIPTION");
-  const bookingCommission = sumKind("COMMISSION");
-  const shopCommission = sumKind("SHOP_COMMISSION");
-  const shopDelivery = sumKind("SHOP_DELIVERY");
+  const sum = (pick: (r: SalonMoney) => number) => list.reduce((a, r) => a + pick(r), 0);
+
+  const subscription = sum((r) => r.owed.subscription);
+  const commission = sum((r) => r.owed.commission);
+  const shopCommission = sum((r) => r.owed.shopCommission);
+  const owedTotal = subscription + commission + shopCommission;
+  const payable = sum((r) => Math.max(0, r.net));
+  const stillOwed = sum((r) => Math.max(0, -r.net));
+  // how much of the debt the platform already took off the money it holds
+  const deducted = Math.min(owedTotal, sum((r) => Math.min(r.owed.total, r.held.total)));
 
   return {
-    period,
-    subscription,
-    bookingCommission,
-    shopCommission,
-    shopDelivery,
-    earnedTotal: subscription + bookingCommission + shopCommission + shopDelivery,
-    shop,
-    bookings: { revenue: payments.reduce((a, p) => a + p.amount, 0), count: payments.length },
+    period: p,
+    earned: {
+      subscription,
+      bookingCommission: commission,
+      shopCommission,
+      delivery: delivery.total,
+      total: subscription + commission + shopCommission + delivery.total,
+    },
+    cashInSalonsHands: {
+      bookings: sum((r) => r.collected.bookingsCash + r.collected.bookingsCard),
+      shopCod: sum((r) => r.collected.shopCod),
+      total: sum((r) => r.collected.total),
+      deliveryWithThem: delivery.withSalon,
+    },
+    heldForSalons: {
+      shopSales: sum((r) => r.held.shopSales),
+      shopCommission: sum((r) => r.held.shopCommission),
+      total: sum((r) => r.held.total),
+      deliveryWithPlatform: delivery.withPlatform,
+    },
+    owedBySalons: {
+      subscription,
+      commission,
+      shopCommission,
+      total: owedTotal,
+      deducted,
+      stillOwed,
+      salonsOwing: list.filter((r) => r.net < 0).length,
+    },
+    inTransit: {
+      cod: sum((r) => r.inTransit.cod),
+      awaitingPayment: sum((r) => r.inTransit.awaitingPayment),
+      orders: sum((r) => r.inTransit.orders),
+    },
+    shop: {
+      sales: sum((r) => r.held.shopSales + r.collected.shopCod + r.inTransit.cod + r.inTransit.awaitingPayment),
+      orders: shop.orders,
+      cancelled: shop.cancelled,
+    },
+    bookings: { revenue: sum((r) => r.collected.bookingsCash + r.collected.bookingsCard), count: sum((r) => r.collected.bookingCount) },
     salons: list,
     totals: {
-      netToSalons: list.reduce((a, r) => a + r.netToSalon, 0),
-      transferred: list.reduce((a, r) => a + r.transferred, 0),
-      stillDue: list.reduce((a, r) => a + r.stillDue, 0),
+      payable,
+      owed: stillOwed,
+      transferred: sum((r) => r.transferred),
+      balance: sum((r) => r.balance),
+      cashInSalonsHands: sum((r) => r.collected.total),
     },
   };
 }

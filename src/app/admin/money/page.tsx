@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { db } from "@/lib/db";
 import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
@@ -9,12 +10,16 @@ import { recordSalonTransfer } from "@/lib/admin-actions";
 export const dynamic = "force-dynamic";
 
 /**
- * The platform's money for one month, with the source of every pound kept apart.
+ * The platform's money for one month, in three separate piles.
  *
- * Shop sales are here, not in a separate screen: what was collected, what is still
- * with the courier, and what was cancelled are three different numbers, and the
- * settlement below says what each salon is owed and what has been transferred.
- * Nothing on this page moves money: recording a transfer only records it.
+ * Cash in the salons' hands is theirs: the platform never held it, so it can never be a
+ * payable. Money the platform holds is the only money it can pay out. What the salons owe
+ * comes off that money by deduction. The delivery fee is the platform's own line, and the
+ * screen says which side of the door it was collected on.
+ *
+ * Every figure here comes from the same pass the salon's own statement reads, so the two
+ * screens cannot disagree about the same salon in the same month. Nothing on this page
+ * moves money: recording a transfer only records it.
  */
 export default async function AdminMoney({ searchParams }: { searchParams: Promise<{ period?: string; done?: string; error?: string }> }) {
   const locale = await getLocale();
@@ -24,6 +29,39 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
   const money = await platformMoney(period);
   const months = recentPeriods(6);
   const lastTransfer = sp.done === "transfer" ? await db.salonTransfer.findFirst({ orderBy: { recordedAt: "desc" } }) : null;
+  const owed = money.owedBySalons;
+
+  const pile = (title: ReactNode, sub: ReactNode, total: number, tone: string, rows: { k: string; l: ReactNode; v: number }[], foot?: { l: ReactNode; v: number }) => (
+    <div className="mx-[22px] mt-2 rounded-2xl bg-white/[.07] p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-[13px] font-bold">{title}</div>
+          <div className="mt-0.5 text-[12px] font-semibold leading-relaxed text-white/40">{sub}</div>
+        </div>
+      </div>
+      <div className={`num mt-1.5 font-kufi text-[20px] font-extrabold ${tone}`}>
+        <Price p={total} />
+      </div>
+      <div className="mt-1.5 space-y-0.5">
+        {rows.map((r) => (
+          <div key={r.k} className="flex items-center justify-between text-[12px]">
+            <span className="font-semibold text-white/50">{r.l}</span>
+            <span className="num font-bold text-white/85">
+              <Price p={r.v} />
+            </span>
+          </div>
+        ))}
+        {foot ? (
+          <div className="flex items-center justify-between border-t border-white/10 pt-1 text-[12px]">
+            <span className="font-semibold text-white/50">{foot.l}</span>
+            <span className="num font-bold text-white/85">
+              <Price p={foot.v} />
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 
   return (
     <div className="pb-4">
@@ -52,21 +90,66 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
         </div>
       ) : null}
 
+      {pile(
+        <T ar="كاش في إيد الصالونات" />,
+        <T ar="فلوسهم هما، وصلت لهم في الصالون — المنصة مامسكتهاش ولا مرة." />,
+        money.cashInSalonsHands.total,
+        "text-okon",
+        [
+          { k: "bc", l: <T ar="حجوزات كاش في الصالون" />, v: money.cashInSalonsHands.bookings },
+          { k: "cod", l: <T ar="كاش متجر اتحصّل عند التسليم" />, v: money.cashInSalonsHands.shopCod },
+        ],
+        { l: <T ar="منها توصيل للمنصة اتلمّ عندهم" />, v: money.cashInSalonsHands.deliveryWithThem }
+      )}
+
+      {pile(
+        <T ar="المنصة بتحتفظ بفلوس للصالونات" />,
+        <T ar="دي الفلوس اللي المنصة مسكتها فعلًا، وهي اللي بتدفع منها أو بتخصم." />,
+        money.heldForSalons.total,
+        "text-warnon",
+        [
+          { k: "hs", l: <T ar="طلبات متجر مدفوعة للمنصة" />, v: money.heldForSalons.shopSales },
+          { k: "hc", l: <T ar="عمولة متجر" />, v: -money.heldForSalons.shopCommission },
+        ],
+        { l: <T ar="توصيل للمنصة (مش للصالون)" />, v: money.heldForSalons.deliveryWithPlatform }
+      )}
+
+      {pile(
+        <T ar="الصالونات مدينة للمنصة" />,
+        <T ar="اشتراكات وعمولات الشهر — بتتخصم من فلوس المنصة، والباقي عليها." />,
+        owed.total,
+        "text-white",
+        [
+          { k: "os", l: <T ar="اشتراكات الشهر" />, v: owed.subscription },
+          { k: "oc", l: <T ar="عمولة 1% على حجوزات الكارت" />, v: owed.commission },
+          { k: "osc", l: <T ar="عمولة المتجر" />, v: owed.shopCommission },
+        ],
+        { l: <T ar="منها اتخصم من فلوس المنصة" />, v: owed.deducted }
+      )}
+
       <div className="mx-[22px] mt-3 rounded-2xl bg-white/[.07] p-3">
-        <div className="text-[13px] font-bold"><T ar="المنصة كسبت الشهر ده" /></div>
-        <div className="num mt-1 font-kufi text-[22px] font-extrabold text-warnon"><Price p={money.earnedTotal} /></div>
-        <div className="mt-2 space-y-1">
-          {[
-            { k: "sub", l: "اشتراكات محصّلة", v: money.subscription },
-            { k: "comm", l: "عمولة الحجوزات (1% كارت)", v: money.bookingCommission },
-            { k: "shopc", l: "عمولة المتجر (صفر دلوقتي)", v: money.shopCommission },
-            { k: "del", l: "التوصيل — خط المنصة", v: money.shopDelivery },
-          ].map((r) => (
-            <div key={r.k} className="flex items-center justify-between text-[13px]">
-              <span className="font-semibold text-white/55"><T ar={r.l} /></span>
-              <span className="num font-bold"><Price p={r.v} /></span>
-            </div>
-          ))}
+        <div className="text-[13px] font-bold"><T ar="النتيجة" /></div>
+        <div className="mt-1.5 space-y-1 text-[12px]">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-white/50"><T ar="مستحق للصالونات بعد الخصم" /></span>
+            <span className="num font-extrabold text-okon"><Price p={money.totals.payable} /></span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-white/50"><T ar="لسه على الصالونات" /></span>
+            <span className="num font-extrabold text-warnon"><Price p={owed.stillOwed} /></span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-white/50"><T ar="اتحوّل بالفعل" /></span>
+            <span className="num font-bold text-white/80"><Price p={money.totals.transferred} /></span>
+          </div>
+          <div className="flex items-center justify-between border-t border-white/10 pt-1">
+            <span className="font-bold"><T ar="الباقي للصالونات" /></span>
+            <span className="num font-extrabold"><Price p={money.totals.payable - money.totals.transferred} /></span>
+          </div>
+        </div>
+        <div className="mt-2 rounded-xl bg-black/20 px-2.5 py-2 text-[12px] font-semibold leading-relaxed text-white/45">
+          <T ar="المنصة شايلة" /> <Price p={money.heldForSalons.total} /> <T ar="+ توصيل" /> <Price p={money.heldForSalons.deliveryWithPlatform} /> ·{" "}
+          <T ar="بتخصم منها" /> <Price p={owed.deducted} /> · <T ar="وبتدفع للصالونات" /> <Price p={money.totals.payable} />
         </div>
       </div>
 
@@ -82,12 +165,12 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
           <div className="text-[11px] font-semibold text-white/35"><span className="num">{money.bookings.count}</span> <T ar="دفعة" /></div>
         </div>
         <div className="rounded-2xl bg-white/[.07] p-3">
-          <div className="text-[12px] font-bold text-white/45"><T ar="كاش متحصّل" /></div>
-          <div className="num mt-1 text-[15px] font-bold text-okon"><Price p={money.shop.collected} /></div>
+          <div className="text-[12px] font-bold text-white/45"><T ar="لسه في الطريق (كاش)" /></div>
+          <div className="num mt-1 text-[15px] font-bold text-warnon"><Price p={money.inTransit.cod} /></div>
         </div>
         <div className="rounded-2xl bg-white/[.07] p-3">
-          <div className="text-[12px] font-bold text-white/45"><T ar="مستني التحصيل" /></div>
-          <div className="num mt-1 text-[15px] font-bold text-warnon"><Price p={money.shop.awaiting} /></div>
+          <div className="text-[12px] font-bold text-white/45"><T ar="إنستاباي لسه ما اتأكدش" /></div>
+          <div className="num mt-1 text-[15px] font-bold text-warnon"><Price p={money.inTransit.awaitingPayment} /></div>
         </div>
         <div className="col-span-2 rounded-2xl bg-white/[.07] p-3">
           <div className="flex items-center justify-between">
@@ -101,49 +184,81 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
         <div className="flex items-center justify-between">
           <div className="text-[13px] font-bold"><T ar="تسوية الصالونات" /></div>
           <div className="num text-[12px] font-semibold text-white/45">
-            <T ar="مستحق" /> <Price p={money.totals.stillDue} />
+            <T ar="مستحق" /> <Price p={money.totals.payable} />
           </div>
         </div>
         <div className="mt-2 space-y-2">
           {money.salons.length === 0 ? (
             <div className="rounded-xl bg-black/20 px-2.5 py-2 text-[12px] font-semibold text-white/40"><T ar="مفيش حركة فلوس الشهر ده." /></div>
           ) : null}
-          {money.salons.map((r) => (
-            <div key={r.salonId} className="rounded-xl bg-black/20 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-[13px] font-bold">{r.name}</span>
-                <span className="num shrink-0 text-[13px] font-extrabold"><Price p={r.netToSalon} /></span>
+          {money.salons.map((r) => {
+            const owes = r.net < 0;
+            return (
+              <div key={r.salonId} className="rounded-xl bg-black/20 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-[13px] font-bold">{r.name}</span>
+                  <span className={`num shrink-0 text-[13px] font-extrabold ${owes ? "text-warnon" : "text-okon"}`}>
+                    {owes ? "−" : ""}
+                    <Price p={Math.abs(r.net)} />
+                  </span>
+                </div>
+                <div className="num mt-1 grid grid-cols-3 gap-1 text-[11px] font-semibold text-white/45">
+                  <div>
+                    <div><T ar="حصّلت بنفسها" /></div>
+                    <div className="text-white/70"><Price p={r.collected.total} /></div>
+                  </div>
+                  <div>
+                    <div><T ar="عند المنصة" /></div>
+                    <div className="text-white/70"><Price p={r.held.total} /></div>
+                  </div>
+                  <div>
+                    <div><T ar="عليها للمنصة" /></div>
+                    <div className="text-white/70"><Price p={r.owed.total} /></div>
+                  </div>
+                </div>
+                <div className="num mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-semibold text-white/45">
+                  <span><T ar="اتحوّل" /> <Price p={r.transferred} /></span>
+                  <span className={owes ? "text-warnon" : "text-okon"}>
+                    {owes ? <T ar="الباقي عليها" /> : <T ar="الباقي ليها" />} <Price p={Math.abs(r.balance)} />
+                  </span>
+                  {r.delivery.fee ? (
+                    <span>
+                      <T ar="توصيل" /> <Price p={r.delivery.fee} /> ·{" "}
+                      {r.delivery.withSalon ? <T ar="معاها كاش" /> : <T ar="مع المنصة" />}
+                    </span>
+                  ) : null}
+                  {r.inTransit.orders ? (
+                    <span><T ar="في الطريق" /> <Price p={r.inTransit.cod + r.inTransit.awaitingPayment} /></span>
+                  ) : null}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <a href={`/api/export?what=money&salon=${r.salonId}&period=${period}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="كشف (CSV)" /></a>
+                  <a href={`/api/export?what=bookings&salon=${r.salonId}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="الحجوزات" /></a>
+                  <a href={`/api/export?what=customers&salon=${r.salonId}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="العملاء" /></a>
+                </div>
+                {r.balance > 0 ? (
+                  <form action={recordSalonTransfer} className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <input type="hidden" name="salonId" value={r.salonId} />
+                    <input type="hidden" name="period" value={period} />
+                    <input
+                      name="amount"
+                      inputMode="decimal"
+                      defaultValue={Math.round(r.balance / 100)}
+                      className="num h-8 w-[74px] rounded-lg bg-white/[.08] px-2 text-[12px] font-bold text-white outline-none"
+                      aria-label="amount"
+                    />
+                    <input name="method" placeholder="فودافون كاش" className="h-8 w-[92px] rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
+                    <input name="reference" placeholder="رقم العملية" className="h-8 min-w-0 flex-1 rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
+                    <button className="h-8 shrink-0 rounded-lg bg-rose px-2.5 text-[12px] font-bold text-white"><T ar="سجّلي التحويل" /></button>
+                  </form>
+                ) : r.balance < 0 ? (
+                  <div className="mt-1.5 rounded-lg bg-warn/15 px-2 py-1.5 text-[11px] font-bold text-warnon">
+                    <T ar="مفيش تحويل — الصالون مدين للمنصة، والتخصم من مبيعات المتجر الجاية." />
+                  </div>
+                ) : null}
               </div>
-              <div className="num mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] font-semibold text-white/45">
-                <span><T ar="حجوزات" /> <Price p={r.bookingRevenue} /></span>
-                <span><T ar="عمولة" /> −<Price p={r.bookingCommission} /></span>
-                <span><T ar="متجر" /> <Price p={r.shopSales} /></span>
-                {r.shopCommission ? <span><T ar="عمولة متجر" /> −<Price p={r.shopCommission} /></span> : null}
-                <span><T ar="اشتراك" /> −<Price p={r.subscription} /></span>
-                <span><T ar="اتحوّل" /> <Price p={r.transferred} /></span>
-                <span className={r.stillDue > 0 ? "text-warnon" : "text-okon"}><T ar="باقي" /> <Price p={r.stillDue} /></span>
-              </div>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <a href={`/api/export?what=money&salon=${r.salonId}&period=${period}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="كشف (CSV)" /></a>
-                <a href={`/api/export?what=bookings&salon=${r.salonId}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="الحجوزات" /></a>
-                <a href={`/api/export?what=customers&salon=${r.salonId}`} className="rounded-lg bg-white/[.08] px-2 py-1 text-[11px] font-bold text-white/70"><T ar="العملاء" /></a>
-              </div>
-              <form action={recordSalonTransfer} className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <input type="hidden" name="salonId" value={r.salonId} />
-                <input type="hidden" name="period" value={period} />
-                <input
-                  name="amount"
-                  inputMode="decimal"
-                  defaultValue={Math.max(0, Math.round(r.stillDue / 100))}
-                  className="num h-8 w-[74px] rounded-lg bg-white/[.08] px-2 text-[12px] font-bold text-white outline-none"
-                  aria-label="amount"
-                />
-                <input name="method" placeholder="فودافون كاش" className="h-8 w-[92px] rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
-                <input name="reference" placeholder="رقم العملية" className="h-8 min-w-0 flex-1 rounded-lg bg-white/[.08] px-2 text-[12px] font-semibold text-white outline-none" />
-                <button className="h-8 shrink-0 rounded-lg bg-rose px-2.5 text-[12px] font-bold text-white"><T ar="سجّلي التحويل" /></button>
-              </form>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -157,7 +272,7 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
       </div>
 
       <div className="mx-[22px] mt-3 rounded-xl bg-white/[.05] p-2.5 text-[12px] font-semibold leading-relaxed text-white/45">
-        <T ar="تسجيل التحويل بيسجل إن التحويل حصل ووقته وطريقته — المنصة مش بتحوّل فلوس من هنا." />
+        <T ar="تسجيل التحويل بيسجل إن التحويل حصل ووقته وطريقته — المنصة مش بتحوّل فلوس من هنا. والاشتراك والعمولة بيتخصموا من فلوس المتجر اللي عند المنصة." />
       </div>
     </div>
   );
