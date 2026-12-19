@@ -6,10 +6,14 @@ import { db } from "./db";
 import { currentUser } from "./session";
 import { commissionForPayment, commissionRateFor, CONFIG } from "./config";
 import { cancelBookingReminders, notify, notifyAdmins, scheduleBookingReminders } from "./notifications";
-import { clockToMin, rulesFor, WEEKDAY_AR } from "./hours";
+import { clockToMin, rulesFor, timeOffFor, weekFor, WEEKDAY_AR } from "./hours";
 import { utcFromZoned } from "./format";
 import { asLocalPhone, validateSalon } from "./admin-validate";
 import { isTeamPhoto } from "./photos";
+import { normalizePhone, phoneHint, phonePlaceholder } from "./phone";
+import { busyAround, checkSlot } from "./slots";
+import { audit } from "./audit";
+import type { Prisma } from "@prisma/client";
 import type { FormState } from "./admin-crud";
 
 const EG_PHONE = /^01[0125]\d{8}$/;
@@ -89,25 +93,112 @@ export async function declineBooking(formData: FormData) {
   redirect("/owner?done=declined");
 }
 
+/**
+ * The visit happened and the money came in.
+ *
+ * The payment row, the booking's own state, the stamp and the commission line land in
+ * the caller's transaction together, or none of them does. Both the pay screen and a
+ * manual booking recorded as already paid come through here, so a stamp and a commission
+ * are counted the same way whichever screen wrote them, and the commission stays its own
+ * ledger line — never merged onto the booking price.
+ */
+async function settleVisit(
+  tx: Prisma.TransactionClient,
+  o: {
+    bookingId: string;
+    customerId: string;
+    salonId: string;
+    salonType: string;
+    price: number;
+    serviceName: string;
+    method: "CASH" | "CARD";
+    receiptSent: boolean;
+    now: Date;
+  }
+): Promise<{ stamps: number; total: number; commission: number } | null> {
+  const [existing, card] = await Promise.all([
+    tx.payment.findUnique({ where: { bookingId: o.bookingId } }),
+    tx.loyaltyCard.findUnique({ where: { salonId_customerId: { salonId: o.salonId, customerId: o.customerId } } }),
+  ]);
+  // the money is recorded once: a second tap is not a second payment
+  if (existing) return null;
+
+  // a full card stops at the limit and waits for the reward to be spent; it never counts past it
+  const total = card?.total ?? CONFIG.loyaltyStampsRequired;
+  const stamps = card ? Math.min(card.stamps + 1, total) : 1;
+  // commission is its own ledger line, and only card payments carry it
+  const commission = commissionForPayment(o.price, o.salonType, o.method);
+
+  await tx.payment.create({ data: { bookingId: o.bookingId, amount: o.price, method: o.method, receiptSent: o.receiptSent } });
+  await tx.booking.update({ where: { id: o.bookingId }, data: { status: "COMPLETED", paymentMethod: o.method, paidAt: o.now } });
+  if (card) {
+    await tx.loyaltyCard.update({ where: { id: card.id }, data: { stamps, lastStampAt: o.now } });
+  } else {
+    await tx.loyaltyCard.create({
+      data: { salonId: o.salonId, customerId: o.customerId, stamps: 1, total: CONFIG.loyaltyStampsRequired, lastStampAt: o.now },
+    });
+  }
+  if (commission > 0) {
+    await tx.ledgerEntry.create({
+      data: {
+        salonId: o.salonId,
+        kind: "COMMISSION",
+        amount: commission,
+        bookingId: o.bookingId,
+        description: `عمولة ${Math.round(commissionRateFor(o.salonType) * 100)}% (كارت) · حجز ${o.serviceName}`,
+        occurredAt: o.now,
+      },
+    });
+  }
+  return { stamps, total, commission };
+}
+
+/** what both sides hear once a visit is settled: the stamp, and the platform's own line */
+async function announceSettlement(o: {
+  customerId: string;
+  salonName: string;
+  salonNameEn: string | null;
+  stamps: number;
+  total: number;
+  commission: number;
+}): Promise<void> {
+  // the stamp is worth telling her about: a new one, or a full card waiting for its reward
+  await notify(o.customerId, o.stamps >= o.total ? "LOYALTY_REWARD" : "LOYALTY_STAMP", {
+    salon: o.salonName,
+    salonEn: o.salonNameEn ?? o.salonName,
+    stamps: o.stamps,
+    total: o.total,
+    left: Math.max(0, o.total - o.stamps),
+  });
+  // a payout event for the platform: the admin is told, the salon already knows
+  if (o.commission > 0) {
+    await notifyAdmins("COMMISSION_EARNED", { salon: o.salonName, salonEn: o.salonNameEn ?? o.salonName, amount: o.commission });
+  }
+}
+
 /** the customer showed up; the visit is done even if the payment is recorded later */
 export async function markAttended(formData: FormData) {
   const salon = await ownedSalon();
   const id = String(formData.get("id"));
-  const booking = await db.booking.findUnique({ where: { id } });
+  const booking = await db.booking.findUnique({ where: { id }, include: { service: { select: { name: true } } } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
   // attendance answers a confirmed appointment, and only once its time has passed
   if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
   if (booking.startsAt.getTime() > Date.now()) redirect("/owner?error=early");
   await db.booking.update({ where: { id }, data: { status: "COMPLETED" } });
+  await audit({ action: "BOOKING_ATTENDED", targetType: "Booking", targetId: id, detail: `${booking.service.name} · ${salon.name}` });
+
   revalidatePath("/owner");
   revalidatePath("/bookings");
-  redirect("/owner?done=attended");
+  // she came: the visit is on the record, and the money is the next thing, on the screen
+  // that already knows how to take it — the stamp and the commission follow from there
+  redirect(`/owner/customers/${booking.customerId}/pay?booking=${id}&from=attended`);
 }
 
 export async function markNoShow(formData: FormData) {
   const salon = await ownedSalon();
   const id = String(formData.get("id"));
-  const booking = await db.booking.findUnique({ where: { id } });
+  const booking = await db.booking.findUnique({ where: { id }, include: { service: { select: { name: true } } } });
   if (!booking || booking.salonId !== salon.id) redirect("/owner");
   // a no-show is recorded on an appointment that was still expected
   if (booking.status !== "CONFIRMED" && booking.status !== "PENDING") redirect(`/owner?error=state&now=${booking.status}`);
@@ -115,6 +206,7 @@ export async function markNoShow(formData: FormData) {
   await db.booking.update({ where: { id }, data: { status: "NO_SHOW" } });
   // the visit did not happen, so its reminders are not owed
   await cancelBookingReminders(id);
+  await audit({ action: "BOOKING_NO_SHOW", targetType: "Booking", targetId: id, detail: `${booking.service.name} · ${salon.name}` });
   revalidatePath("/owner");
   revalidatePath("/bookings");
   redirect("/owner?done=noshow");
@@ -139,63 +231,35 @@ export async function recordPayment(formData: FormData) {
     redirect(`/owner/customers/${booking.customerId}/pay?booking=${booking.id}&error=early`);
   }
 
-  const [existing, card] = await Promise.all([
-    db.payment.findUnique({ where: { bookingId: id } }),
-    db.loyaltyCard.findUnique({ where: { salonId_customerId: { salonId: salon.id, customerId: booking.customerId } } }),
-  ]);
-  if (!existing) {
-    const now = new Date();
-    // a full card stops at the limit and waits for the reward to be spent; it never counts past it
-    const next = card ? Math.min(card.stamps + 1, card.total) : 1;
-    // commission is its own ledger line, and only card payments carry it — never merged onto the booking price
-    const commission = commissionForPayment(booking.price, salon.type, method);
-    // one batch: the payment, the booking, the stamp and the commission line all land together
-    await db.$transaction([
-      db.payment.create({ data: { bookingId: id, amount: booking.price, method, receiptSent: receipt } }),
-      db.booking.update({ where: { id }, data: { status: "COMPLETED", paymentMethod: method, paidAt: now } }),
-      card
-        ? db.loyaltyCard.update({ where: { id: card.id }, data: { stamps: next, lastStampAt: now } })
-        : db.loyaltyCard.create({
-            data: {
-              salonId: salon.id,
-              customerId: booking.customerId,
-              stamps: 1,
-              total: CONFIG.loyaltyStampsRequired,
-              lastStampAt: now,
-            },
-          }),
-      ...(commission > 0
-        ? [
-            db.ledgerEntry.create({
-              data: {
-                salonId: salon.id,
-                kind: "COMMISSION" as const,
-                amount: commission,
-                bookingId: booking.id,
-                description: `عمولة ${Math.round(commissionRateFor(salon.type) * 100)}% (كارت) · حجز ${booking.service.name}`,
-                occurredAt: now,
-              },
-            }),
-          ]
-        : []),
-    ]);
-
-    // the stamp is worth telling her about: a new one, or a full card waiting for its reward
-    const total = card?.total ?? CONFIG.loyaltyStampsRequired;
-    await notify(
-      booking.customerId,
-      next >= total ? "LOYALTY_REWARD" : "LOYALTY_STAMP",
-      { salon: salon.name, salonEn: salon.nameEn ?? salon.name, stamps: next, total, left: Math.max(0, total - next) }
-    );
-
-    // a payout event for the platform: the admin is told, the salon already knows
-    if (commission > 0) {
-      await notifyAdmins("COMMISSION_EARNED", {
-        salon: salon.name,
-        salonEn: salon.nameEn ?? salon.name,
-        amount: commission,
-      });
-    }
+  const now = new Date();
+  const settled = await db.$transaction((tx) =>
+    settleVisit(tx, {
+      bookingId: booking.id,
+      customerId: booking.customerId,
+      salonId: salon.id,
+      salonType: salon.type,
+      price: booking.price,
+      serviceName: booking.service.name,
+      method,
+      receiptSent: receipt,
+      now,
+    })
+  );
+  if (settled) {
+    await announceSettlement({
+      customerId: booking.customerId,
+      salonName: salon.name,
+      salonNameEn: salon.nameEn,
+      stamps: settled.stamps,
+      total: settled.total,
+      commission: settled.commission,
+    });
+    await audit({
+      action: "PAYMENT_RECORDED",
+      targetType: "Booking",
+      targetId: booking.id,
+      detail: `${booking.service.name} · ${method === "CARD" ? "كارت" : "كاش"} · ${settled.commission > 0 ? `عمولة ${settled.commission}` : "من غير عمولة"}`,
+    });
   }
 
   revalidatePath("/owner");
@@ -217,35 +281,176 @@ export async function saveNote(formData: FormData) {
   redirect(`/owner/customers/${customerId}?saved=1`);
 }
 
-/** manual booking added by the salon (walk-in / phone call) */
-export async function addManualBooking(formData: FormData) {
+/**
+ * A booking the salon makes itself: a phone call, a walk-in, a regular who always comes
+ * on the same day. It is a real booking from the moment it exists — it holds its slot, it
+ * is in the salon's day and in the client's list, and it carries the stamp and the
+ * commission of any other visit. `source: "salon"` is what says who made it.
+ *
+ * Two rules the customer's own flow does not have:
+ *  - it cannot be put in the past. A slot behind us is not a booking, it is a hole in
+ *    the calendar that nothing can answer.
+ *  - the two-hour lead the booking screen enforces does not apply. That rule exists
+ *    because a request the salon cannot answer before the slot is a request the dispatcher
+ *    will cancel; a visit the salon is recording itself was never waiting for an answer.
+ *    Ten minutes of slack are allowed so a form being filled in right now still submits.
+ */
+const MANUAL_GRACE_MIN = 10;
+
+export async function addManualBooking(_prev: FormState, fd: FormData): Promise<FormState> {
   const salon = await ownedSalon();
-  const serviceId = String(formData.get("serviceId"));
-  const name = String(formData.get("name") ?? "").trim();
-  const phone = String(formData.get("phone") ?? "").replace(/\D/g, "");
-  const iso = String(formData.get("startsAt") ?? "");
-  const service = await db.service.findFirst({ where: { id: serviceId, salonId: salon.id } });
-  if (!service || name.length < 2 || Number.isNaN(new Date(iso).getTime())) redirect("/owner");
+  const txt = (k: string) => String(fd.get(k) ?? "").trim();
+  const name = txt("name");
+  const rawPhone = txt("phone");
+  const serviceId = txt("serviceId");
+  const staffId = txt("staffId");
+  const when = txt("startsAt");
+  const paid = txt("paid") || "no";
 
-  const customer =
-    (await db.user.findUnique({ where: { phone } })) ??
-    (await db.user.create({ data: { phone: phone || `010${Date.now().toString().slice(-8)}`, name, role: "CUSTOMER" } }));
+  const errors: Record<string, string> = {};
+  const keep = () => {
+    const values: Record<string, string> = {};
+    for (const [k, v] of fd.entries()) if (typeof v === "string") values[k] = v;
+    return values;
+  };
 
-  await db.booking.create({
-    data: {
-      salonId: salon.id,
-      customerId: customer.id,
-      serviceId,
-      startsAt: new Date(iso),
-      durationMin: service.durationMin,
-      price: service.price,
-      status: "CONFIRMED",
-      source: "salon",
-      whatsappText: "",
-    },
+  if (name.length < 2) errors.name = "اسم العميلة مطلوب";
+  // the number is stored the way the login screen reads it, so she can sign in with it later
+  const phone = normalizePhone(rawPhone, salon.country);
+  if (!phone) errors.phone = "رقم موبايل مش صحيح";
+
+  const service = await db.service.findFirst({ where: { id: serviceId, salonId: salon.id, isActive: true } });
+  if (!service) errors.serviceId = "اختاري الخدمة";
+
+  // "2026-12-19T17:30" is the salon's own wall clock, never the server's
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(when);
+  const startsAt = m ? utcFromZoned(salon.timezone, Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4]), Number(m[5])) : null;
+  if (!startsAt || Number.isNaN(startsAt.getTime())) errors.startsAt = "اختاري التاريخ والوقت";
+
+  const method: "CASH" | "CARD" | null = paid === "CASH" || paid === "CARD" ? paid : null;
+  if (paid !== "no" && !method) errors.paid = "اختاري طريقة الدفع";
+
+  if (Object.keys(errors).length) return { errors, values: keep() };
+  const start = startsAt!;
+
+  // the salon can only book its own team, and "any stylist" is the empty choice
+  const team = await db.staffMember.findMany({ where: { salonId: salon.id, isActive: true }, orderBy: { sortOrder: "asc" } });
+  if (staffId && !team.some((t) => t.id === staffId)) return { errors: { staffId: "الكوافيرة دي مش في فريقك" }, values: keep() };
+
+  const rules = rulesFor(salon);
+  const verdict = checkSlot({
+    tz: salon.timezone,
+    week: await weekFor(salon),
+    timeOff: await timeOffFor(salon.id),
+    durationMin: service!.durationMin,
+    team: team.map((t) => t.id),
+    busy: await busyAround(salon.id, start, 12, { ttlMs: rules.pendingTtlMin * 60000, closeBeforeMs: rules.pendingCloseBeforeMin * 60000 }),
+    start,
+    wanted: staffId || null,
+    leadMin: -MANUAL_GRACE_MIN,
   });
+  if (!verdict.ok) {
+    const why =
+      verdict.reason === "past"
+        ? "الوقت ده فات — الحجز اليدوي بيتسجل من دلوقتي ورايح"
+        : verdict.reason === "closed"
+          ? "الصالون قافل في الوقت ده — راجعي مواعيد الشغل"
+          : verdict.reason === "timeoff"
+            ? "اليوم ده أجازة في مواعيدك"
+            : "في حجز تاني في نفس الوقت";
+    return { errors: { startsAt: why }, values: keep() };
+  }
+
+  // the money can only be recorded for a visit that happened; a future one takes it at the visit
+  if (method && start.getTime() > Date.now()) {
+    return { errors: { paid: "الحجز ده لسه مجاش — سجلي الدفع وقت الزيارة" }, values: keep() };
+  }
+
+  const existing = phone ? await db.user.findUnique({ where: { phone } }) : null;
+  // one phone number is one account, and an account that runs a salon is not a client
+  if (existing && existing.role !== "CUSTOMER") {
+    return { errors: { phone: "الرقم ده مسجل كحساب صالون أو كوافيرة — استخدمي رقم تاني" }, values: keep() };
+  }
+
+  const now = new Date();
+  let created: { id: string; customerId: string; settled: { stamps: number; total: number; commission: number } | null } | null = null;
+  try {
+    created = await db.$transaction(async (tx) => {
+      const customer = existing ?? (await tx.user.create({ data: { phone: phone!, name, role: "CUSTOMER" } }));
+      const booking = await tx.booking.create({
+        data: {
+          salonId: salon.id,
+          customerId: customer.id,
+          serviceId: serviceId,
+          staffId: verdict.staffId,
+          startsAt: start,
+          durationMin: service!.durationMin,
+          price: service!.price,
+          // a paid visit is being recorded after the fact, so it is finished already
+          status: method ? "COMPLETED" : "CONFIRMED",
+          paymentMethod: method,
+          paidAt: method ? now : null,
+          source: "salon",
+          whatsappText: "",
+          note: txt("note") || null,
+        },
+        select: { id: true, customerId: true },
+      });
+      const settled = method
+        ? await settleVisit(tx, {
+            bookingId: booking.id,
+            customerId: customer.id,
+            salonId: salon.id,
+            salonType: salon.type,
+            price: service!.price,
+            serviceName: service!.name,
+            method,
+            receiptSent: true,
+            now,
+          })
+        : null;
+      return { ...booking, settled };
+    });
+  } catch (e: any) {
+    // the partial unique index on (staffId, startsAt) is the last word if two saves race
+    if (e?.code === "P2002") return { errors: { startsAt: "في حجز تاني في نفس الوقت" }, values: keep() };
+    console.error("[addManualBooking]", e instanceof Error ? e.message : e);
+    return { errors: { startsAt: "الحجز مكنش يتسجل — جرّبي تاني" }, values: keep() };
+  }
+
+  // she has the booking in her own list from now on, and she is told who put it there
+  await notify(created.customerId, "BOOKING_MANUAL", {
+    salon: salon.name,
+    salonEn: salon.nameEn ?? salon.name,
+    service: service!.name,
+    serviceEn: service!.nameEn ?? service!.name,
+    startsAt: start,
+    tz: salon.timezone,
+    bookingId: created.id,
+  });
+
+  if (method && created.settled) {
+    await announceSettlement({
+      customerId: created.customerId,
+      salonName: salon.name,
+      salonNameEn: salon.nameEn,
+      stamps: created.settled.stamps,
+      total: created.settled.total,
+      commission: created.settled.commission,
+    });
+  }
+
+  await audit({
+    action: "BOOKING_MANUAL",
+    targetType: "Booking",
+    targetId: created.id,
+    detail: `${service!.name} · ${method ? (method === "CARD" ? "مدفوع كارت" : "مدفوع كاش") : "لسه متدفعش"}`,
+  });
+
   revalidatePath("/owner");
-  redirect("/owner?done=added");
+  revalidatePath("/owner/customers");
+  revalidatePath("/bookings");
+  redirect(`/owner?tab=today&done=manual`);
 }
 
 /** an owner staffs her own salon: a name, a phone, and a login she can switch off */

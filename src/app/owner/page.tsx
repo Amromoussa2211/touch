@@ -28,6 +28,7 @@ const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "re
   DECLINED: { l: "اتاعتذر", tone: "red" },
   CANCELLED: { l: "ملغي", tone: "grey" },
   NO_SHOW: { l: "مجتش", tone: "red" },
+  UNRESOLVED: { l: "من غير تأكيد", tone: "grey" },
 };
 
 type Tab = "today" | "upcoming" | "done";
@@ -99,6 +100,9 @@ export default async function OwnerHome({
           <Link href="/owner/hours" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-soft shadow-soft">
             <T ar="المواعيد" />
           </Link>
+          <Link href="/owner/new-booking" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
+            <T ar="حجز يدوي" />
+          </Link>
           <Link href="/owner/subscription" className="rounded-xl bg-card px-2 py-1.5 text-[13px] font-extrabold text-rosedeep shadow-soft">
             {salon.isSuspended ? <T ar="موقوف" /> : subStateNow === "NONE" ? <T ar="من غير اشتراك" /> : subStateNow === "TRIAL" ? <T ar="تجربة" /> : subStateNow === "LATE" ? <T ar="الاشتراك متأخر" /> : <T ar={salon.subscription?.plan ?? "نشط"} />}
           </Link>
@@ -128,6 +132,7 @@ export default async function OwnerHome({
           <div className="mt-3 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft"><T ar="الحجز ده وقته لسه مجاش — مينفعش تسجلي حضور قبل ميعاده" /></div>
         ) : null}
         {sp.done === "noshow" ? <div className="mt-3 rounded-xl bg-neutralsoft p-2.5 text-[13px] font-bold text-soft"><T ar="تم تسجيل إنها مجتش" /></div> : null}
+        {sp.done === "manual" ? <div className="mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="الحجز اتسجل ✓ — العميلة هتلاقيه في حجوزاتها" /></div> : null}
 
         <div className="mt-3 grid grid-cols-3 gap-2">
           {[
@@ -263,7 +268,9 @@ export default async function OwnerHome({
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
                     <div className="num text-[13px] leading-tight font-semibold text-muted">
-                      {b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
+                      {b.service.name} · {b.durationMin} <T ar="دقيقة" />
+                      {b.source === "salon" ? <span className="whitespace-nowrap font-extrabold text-rosedeep"> · <T ar="من الصالون" /></span> : null}
+                    </div>
                     {b.address ? (
                       <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[13px] leading-tight font-extrabold text-rosedeep">
                         <T ar="بيتي ·" /> {b.address}
@@ -339,22 +346,36 @@ export default async function OwnerHome({
               </div>
               <div className="mt-2 space-y-1.5 px-[22px]">
                 {missed.map((b) => (
-                  <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
-                    <IconClock size={14} className="shrink-0 text-danger" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
-                      <div className="num text-[13px] leading-tight font-semibold text-muted">
-                        {b.service.name} · <ShortDate at={b.startsAt} tz={tz} /> · <Clock at={b.startsAt} tz={tz} />
-                        {b.address ? <span className="block text-[13px] leading-tight font-extrabold text-rosedeep"><T ar="بيتي ·" /> {b.address}</span> : null}
+                  <div key={b.id} className="rounded-xl bg-card p-2.5 shadow-soft">
+                    <div className="flex items-center gap-2.5">
+                      <IconClock size={14} className="shrink-0 text-danger" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
+                        <div className="num text-[13px] leading-tight font-semibold text-muted">
+                          {b.service.name} · <ShortDate at={b.startsAt} tz={tz} /> · <Clock at={b.startsAt} tz={tz} />
+                          {b.address ? <span className="block text-[13px] leading-tight font-extrabold text-rosedeep"><T ar="بيتي ·" /> {b.address}</span> : null}
+                        </div>
                       </div>
+                      <span className="rounded-md bg-dangersoft px-1.5 py-0.5 text-[13px] font-extrabold text-danger"><T ar="فات" /></span>
                     </div>
-                    <span className="rounded-md bg-dangersoft px-1.5 py-0.5 text-[13px] font-extrabold text-danger"><T ar="فات" /></span>
-                    <form action={markNoShow}>
-                      <input type="hidden" name="id" value={b.id} />
-                      <PendingButton className="h-7 rounded-md bg-neutralsoft px-2 text-[13px] font-bold text-soft"><T ar="مجتش" /></PendingButton>
-                    </form>
+                    {/* the answer the visit was waiting for: both of them, side by side. "حضرت"
+                        goes straight on to the payment screen, so the stamp and the commission
+                        follow from the same tap instead of being remembered later. */}
+                    <div className="mt-1.5 flex gap-1.5">
+                      <form action={markAttended} className="flex-1">
+                        <input type="hidden" name="id" value={b.id} />
+                        <PendingButton className="h-8 w-full rounded-md bg-oksoft text-[13px] font-bold text-ok"><T ar="حضرت" /></PendingButton>
+                      </form>
+                      <form action={markNoShow} className="flex-1">
+                        <input type="hidden" name="id" value={b.id} />
+                        <PendingButton className="h-8 w-full rounded-md bg-neutralsoft text-[13px] font-bold text-soft"><T ar="مجتش" /></PendingButton>
+                      </form>
+                    </div>
                   </div>
                 ))}
+              </div>
+              <div className="mt-1.5 px-[22px] text-[13px] font-semibold leading-relaxed text-muted">
+                <T ar="سجلي حضرت أو مجتش — حضرت بتوديكي لتسجيل الدفع. ولو محدش رد خلال ٢٤ ساعة من الميعاد، الحجز بيتقفل لوحده من غير تأكيد: من غير ختم ومن غير عمولة." />
               </div>
             </>
           ) : null}

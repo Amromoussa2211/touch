@@ -13,12 +13,12 @@ export default async function PayPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ booking?: string; error?: string }>;
+  searchParams: Promise<{ booking?: string; error?: string; from?: string }>;
 }) {
   const user = (await currentUser())!;
   const salon = (await ownerSalon(user.id))!;
   const { id } = await params;
-  const { booking: bookingId, error } = await searchParams;
+  const { booking: bookingId, error, from } = await searchParams;
   const data = await customerProfile(salon.id, id);
   if (!data) notFound();
 
@@ -65,6 +65,12 @@ export default async function PayPage({
   return (
     <div className="px-[22px] pb-8">
       <TopBar title="تسجيل دفع" sub={`${data.customer.name} · ${target.service.name}`} back={`/owner/customers/${id}`} />
+
+      {from === "attended" ? (
+        <div className="mt-2 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok">
+          <T ar="اتسجل إنها حضرت ✓ — سجلي الدفع هنا عشان الختم والعمولة يتسجلوا مع الزيارة" />
+        </div>
+      ) : null}
 
       <div className="mt-2 flex items-center gap-2.5 rounded-2xl bg-card p-2.5 shadow-soft">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-rosesoft to-rose font-kufi text-[14px] font-bold text-white">

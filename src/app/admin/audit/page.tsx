@@ -25,6 +25,11 @@ const LABEL: Record<string, string> = {
   PRODUCT_SAVED: "تعديل منتج",
   PRODUCT_DELETED: "حذف منتج",
   ORDER_STATUS: "تغيير حالة طلب",
+  BOOKING_ATTENDED: "تسجيل حضور زيارة",
+  BOOKING_NO_SHOW: "تسجيل إن العميلة مجتش",
+  BOOKING_UNRESOLVED: "حجز اتقفل من غير تأكيد",
+  BOOKING_MANUAL: "حجز سجله الصالون",
+  PAYMENT_RECORDED: "تسجيل دفع زيارة",
 };
 
 /** Arabic counts take four forms: 1, 2, 3-10 and 11 and up */

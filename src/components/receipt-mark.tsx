@@ -5,14 +5,17 @@
  * looked as successful as a delivered one. Now the caller passes the state and this
  * draws the tick only when the thing really finished: a completed or confirmed order,
  * a confirmed or completed booking, a recorded transfer. Anything still in the air gets
- * a clock, and anything cancelled gets an x in a colour that cannot be read as success.
+ * a clock, anything cancelled gets an x in a colour that cannot be read as success, and
+ * anything that ended with nobody recording what happened gets a dash: not a success, and
+ * not a failure either.
  */
-export type ReceiptState = "done" | "waiting" | "cancelled";
+export type ReceiptState = "done" | "waiting" | "cancelled" | "neutral";
 
 const LOOK: Record<ReceiptState, { bg: string; ring: string }> = {
   done: { bg: "#12864A", ring: "rgba(18,134,74,.45)" },
   waiting: { bg: "#B7791F", ring: "rgba(183,121,31,.4)" },
   cancelled: { bg: "#B42318", ring: "rgba(180,35,24,.35)" },
+  neutral: { bg: "#8A7A80", ring: "rgba(138,122,128,.35)" },
 };
 
 function Glyph({ state }: { state: ReceiptState }) {
@@ -26,6 +29,9 @@ function Glyph({ state }: { state: ReceiptState }) {
         <path d="M12 7.5V12l3 2" />
       </>
     );
+  }
+  if (state === "neutral") {
+    return <path d="M7 12h10" />;
   }
   return <path d="M6 6l12 12M18 6L6 18" />;
 }

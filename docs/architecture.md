@@ -151,7 +151,7 @@ Money is stored as **integer piasters** (`Int`), never floats; `src/lib/money.ts
 
 | Model | Purpose |
 | --- | --- |
-| `Booking` | One visit: provider, customer, service, optional staff, `startsAt`, `durationMin`, `price`, `status` (`PENDING`/`CONFIRMED`/`COMPLETED`/`DECLINED`/`CANCELLED`/`NO_SHOW`), the WhatsApp message text, optional home address. A partial unique index (`prisma/sql/booking_slot_unique.sql`) stops two bookings taking the same stylist slot; `scripts/ensure-constraints.mjs` re-applies it on every deploy (the `vercel-build` script), so it cannot be lost to a `prisma db push`. |
+| `Booking` | One visit: provider, customer, service, optional staff, `startsAt`, `durationMin`, `price`, `status` (`PENDING`/`CONFIRMED`/`COMPLETED`/`DECLINED`/`CANCELLED`/`NO_SHOW`/`UNRESOLVED`), the WhatsApp message text, optional home address, and `source` (`touch` when the customer booked it, `salon` when the salon recorded it itself). A partial unique index (`prisma/sql/booking_slot_unique.sql`) stops two bookings taking the same stylist slot; `scripts/ensure-constraints.mjs` re-applies it on every deploy (the `vercel-build` script), so it cannot be lost to a `prisma db push`. |
 | `Payment` | How a visit was paid: `CASH` or `CARD`, amount, when, by whom. |
 | `LedgerEntry` | Every platform money movement as its own line: `SUBSCRIPTION`, `COMMISSION`, `REFUND`, … Commission is written only for card payments. |
 | `LoyaltyCard`, `LoyaltyRedemption` | The stamp card (10 stamps, one free service) and each redemption. |
@@ -187,6 +187,43 @@ This is the newest slice of the app and it shows every layer in one path.
 7. **Full list**: the "شوفي كل التقييمات" control on the provider page opens
    `/salon/[slug]/reviews`, which pages through every review newest-first, 20 at a time.
 8. **My reviews**: `/reviews` (linked from the account screen) lists what the customer wrote, newest first.
+
+---
+
+## 7b. The end of a visit
+
+A confirmed appointment used to belong to nobody once its time passed: nothing closed it, so it never
+earned a stamp, a commission or a review, and it sat in "فات ميعادها" forever.
+
+1. **The question.** From the moment the slot passes, the salon is asked the same question in two places -
+   the booking card in today's list and the "فات ميعادها" list: **حضرت** (attended) or **مجتش** (no-show).
+   `markAttended` / `markNoShow` in `src/lib/owner-actions.ts` refuse a booking that is not `CONFIRMED`
+   (or `PENDING`) and one whose time has not come yet.
+2. **Attended leads to the money.** `markAttended` sets `COMPLETED` and lands on
+   `/owner/customers/[id]/pay?booking=[id]`, the screen that already knows how to record the payment.
+   `settleVisit` writes the payment, the booking state, the stamp and the commission line in one
+   transaction, and both the pay screen and a manual booking go through it: one arithmetic, two doors.
+3. **Silence closes itself.** `closeUnansweredVisits` in `src/lib/dispatch.ts` runs with the dispatcher:
+   a `CONFIRMED` booking whose appointment ended more than 24 hours ago becomes `UNRESOLVED` - not
+   completed, no stamp, no commission, no blame on either side, and one `BOOKING_UNRESOLVED` audit row
+   with no actor. A review needs `COMPLETED`, so the customer is never asked to rate a visit nobody
+   confirmed; both sides see the neutral state instead of a green check.
+4. **The salon's own bookings.** `/owner/new-booking` records a phone call or a walk-in: name, phone,
+   service, staff, date and time, and whether the money was taken (not yet, cash, or card).
+   `addManualBooking` writes a normal booking with `source: "salon"`, so it holds its slot, appears in
+   both lists, and earns the stamp and the commission like any other. Two rules differ from the customer
+   flow: it cannot be placed in the past, and the two-hour lead does not apply - that lead exists because
+   a request the salon cannot answer is one the dispatcher will cancel, and a visit the salon is recording
+   itself was never waiting for an answer. Ten minutes of slack are allowed so a form being filled in
+   right now still submits. The number is stored in the form the login screen reads (`normalizePhone`),
+   and a number that belongs to a salon or stylist account is refused.
+5. **Audit.** Every one of these writes the app's audit row: `BOOKING_ATTENDED`, `BOOKING_NO_SHOW`,
+   `BOOKING_UNRESOLVED`, `BOOKING_MANUAL`, and `PAYMENT_RECORDED` for the money.
+
+**Existing rows.** The state is a new enum value, so the schema change is one idempotent
+`ALTER TYPE ... ADD VALUE IF NOT EXISTS` in `scripts/ensure-phase6-schema.mjs`. Moving bookings that are
+already stuck into it is a data statement, not a schema change: it is handed to the owner to run, never
+run by the deploy.
 
 ---
 

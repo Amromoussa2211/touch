@@ -5,7 +5,7 @@ import { getLocale } from "@/lib/locale";
 import { translate } from "@/lib/i18n";
 import { currentUser } from "@/lib/session";
 import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
-import { IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
+import { IconCalendar, IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
 import Image from "next/image";
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, tzCity, clockIn, longDateIn, shortDateIn } from "@/lib/format";
@@ -48,13 +48,17 @@ export default async function ConfirmPage({
     DECLINED: { l: "اتاعتذر", tone: "red" },
     CANCELLED: { l: "اتلغى", tone: "grey" },
     NO_SHOW: { l: "ماجتش", tone: "red" },
+    UNRESOLVED: { l: "من غير تأكيد", tone: "grey" },
   };
   const st = STATUS[booking.status] ?? STATUS.PENDING;
   const pending = booking.status === "PENDING";
   // a cancelled, declined or missed booking is not a request on its way: it reads as closed
   // everywhere on this screen, not as a sent message with a green button under it
-  const closed = booking.status === "CANCELLED" || booking.status === "DECLINED" || booking.status === "NO_SHOW";
-  const mark: ReceiptState = pending ? "waiting" : closed ? "cancelled" : "done";
+  const closed = booking.status === "CANCELLED" || booking.status === "DECLINED" || booking.status === "NO_SHOW" || booking.status === "UNRESOLVED";
+  // the salon booked this one itself: there is no request message of hers to show or send
+  const salonMade = booking.source === "salon";
+  const mark: ReceiptState =
+    pending ? "waiting" : booking.status === "UNRESOLVED" ? "neutral" : closed ? "cancelled" : "done";
   const stLine =
     booking.status === "CONFIRMED"
       ? "حجزك اتأكد. مستنيينك في الميعاد"
@@ -66,7 +70,9 @@ export default async function ConfirmPage({
             ? "الحجز ده اتلغى"
             : booking.status === "NO_SHOW"
               ? "الحجز ده ماجتش"
-              : "حجزك لسه «بانتظار الرد» ومش مؤكد لحد ما يردوا";
+              : booking.status === "UNRESOLVED"
+                ? "محدش سجل إنك حضرتي ولا إنك مجتش، فالحجز اتقفل من غير تأكيد — من غير ختم ومن غير تقييم. لو حصلت الزيارة كلمي الصالون."
+                : "حجزك لسه «بانتظار الرد» ومش مؤكد لحد ما يردوا";
 
   // while the request is pending nothing has gone anywhere yet, so the screen says
   // what is true: it is saved, and sending it on WhatsApp is hers to do. Once the salon
@@ -78,13 +84,17 @@ export default async function ConfirmPage({
         ? "الحجز اتلغى"
         : booking.status === "DECLINED"
           ? "الصالون اعتذر"
-          : "الحجز ماجتش"
+          : booking.status === "UNRESOLVED"
+            ? "الحجز اتقفل من غير تأكيد"
+            : "الحجز ماجتش"
       : booking.status === "CONFIRMED"
         ? "الحجز اتأكد"
         : "الزيارة خلصت";
   const sub = closed
     ? ""
-    : pending
+    : salonMade
+      ? "الصالون هي اللي سجلت الحجز ده — أي تغيير بيوصلك إشعار في التطبيق"
+      : pending
       ? booking.salon.type === "INDIVIDUAL"
         ? "ابعتي الطلب للكوافيرة على واتساب — وردّها بيوصلك إشعار في التطبيق"
         : "ابعتي الطلب للصالون على واتساب — وردّه بيوصلك إشعار في التطبيق"
@@ -127,11 +137,21 @@ export default async function ConfirmPage({
         ) : null}
       </div>
 
-      <div className={`mt-4 rounded-2xl border p-3 ${closed ? "border-line bg-card" : "border-[#CDEBD9] bg-mintsoft"}`}>
-        <div className={`flex items-center gap-1.5 text-[13px] font-extrabold ${closed ? "text-soft" : "text-ok"}`}>
-          <IconWhatsApp size={12} /> <T ar={messageLabel} /> </div>
-        <pre className="mt-2 whitespace-pre-wrap font-sans text-[13px] leading-relaxed font-semibold text-ink2">{booking.whatsappText}</pre>
-      </div>
+      {salonMade ? (
+        <div className="mt-4 rounded-2xl border border-line bg-card p-3">
+          <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-soft">
+            <IconCalendar size={12} /> <T ar="حجز من الصالون" /> </div>
+          <div className="mt-2 text-[13px] leading-relaxed font-semibold text-ink2">
+            <T ar="الحجز ده سجله الصالون — مكالمة أو زيارة من غير حجز. مفيش رسالة طلب، والحجز محفوظ في حجوزاتك زي أي حجز تاني." />
+          </div>
+        </div>
+      ) : (
+        <div className={`mt-4 rounded-2xl border p-3 ${closed ? "border-line bg-card" : "border-[#CDEBD9] bg-mintsoft"}`}>
+          <div className={`flex items-center gap-1.5 text-[13px] font-extrabold ${closed ? "text-soft" : "text-ok"}`}>
+            <IconWhatsApp size={12} /> <T ar={messageLabel} /> </div>
+          <pre className="mt-2 whitespace-pre-wrap font-sans text-[13px] leading-relaxed font-semibold text-ink2">{booking.whatsappText}</pre>
+        </div>
+      )}
 
       <div className="mt-3 flex items-center gap-2.5 rounded-2xl bg-card p-2.5 shadow-soft">
         {booking.salon.avatarUrl ? (
@@ -236,7 +256,7 @@ export default async function ConfirmPage({
       <div className="mt-4 space-y-2">
         {/* the request goes to the salon she picked. A row with no number is said out
             loud instead of opening a chat that reaches nobody. */}
-        {closed ? null : waHref ? (
+        {closed || salonMade ? null : waHref ? (
           <WaButton href={waHref} label={booking.salon.type === "INDIVIDUAL" ? "ابعتي الطلب للكوافيرة على واتساب" : "ابعتي الطلب للصالون على واتساب"} />
         ) : (
           <div className="rounded-2xl bg-card p-3 shadow-soft">

@@ -45,6 +45,9 @@ enum BookingStatus {
   COMPLETED
   CANCELLED
   NO_SHOW
+  /// the salon confirmed the appointment, its time passed, and nobody said whether she
+  /// came. It closes itself 24 hours later: no stamp, no commission, no blame either way.
+  UNRESOLVED
 }
 
 enum PaymentMethod {
@@ -362,6 +365,8 @@ model Booking {
   paymentMethod PaymentMethod?
   paidAt        DateTime?
   whatsappText  String
+  /// who made it: "touch" from the customer's own flow, "salon" when the salon recorded
+  /// it itself (a phone call or a walk-in)
   source        String         @default("touch")
   /// who ended it, and why: a salon apology is a different thing from a customer cancel
   cancelReason  String?
