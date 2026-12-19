@@ -1545,4 +1545,5 @@ export const EN: Record<string, string> = {
   "بيظهر في حساب العميلة بعد التسجيل": "It appears in her account once the visit is recorded",
   "الحجز اتأكد · السبت 7:30 م": "Booking confirmed · Saturday 7:30 PM",
   "الطلب بيوصل للصالون على واتساب برسالة فيها كل التفاصيل، والتأكيد بيوصلك إشعار في التطبيق. وتدفعي في الصالون كاش أو كارت.": "The request reaches the salon on WhatsApp with every detail, and the confirmation reaches you as a notification in the app. You pay at the salon, cash or card.",
+  "ابعتي الطلب على واتساب": "Send the request on WhatsApp",
 };
