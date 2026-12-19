@@ -8,6 +8,7 @@ import { T } from "@/components/t";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { getLocale } from "@/lib/locale";
 import { Price } from "@/components/l10n";
+import { egpNumber } from "@/lib/money";
 import { MrrLabel } from "@/components/mrr-label";
 import { db } from "@/lib/db";
 
@@ -90,7 +91,7 @@ export default async function AdminHome() {
           <div className="text-[13px] font-bold text-white/50"><T ar="إجمالي المحصّل من العميلات" /></div>
           <div className="num mt-1 font-kufi text-[22px] font-bold leading-none"><Price p={stats.collectedTotal} /></div>
           <div className="num mt-1 text-[13px] font-bold text-white/40">
-            <T ar="كارت" /> {Math.round(stats.collectedCard / 100)} <T ar="· كاش" /> {Math.round(stats.collectedCash / 100)}
+            <T ar="كارت" /> {egpNumber(stats.collectedCard)} <T ar="· كاش" /> {egpNumber(stats.collectedCash)}
           </div>
         </div>
         <div className="rounded-2xl bg-gradient-to-br from-rose to-dangerdeep p-3">
