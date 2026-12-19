@@ -90,7 +90,8 @@ const DEAD: OrderStatus[] = ["CANCELLED", "EXPIRED"];
 
 /** one seller's slice of one shop order, with the order facts that decide who holds the cash */
 export type ShopPart = {
-  salonId: string;
+  /** null when Touch itself is the seller: that part's money is read from the order's lines */
+  salonId: string | null;
   orderId: string;
   subtotal: number;
   commission: number;
@@ -119,6 +120,61 @@ export function partState(p: ShopPart): PartState {
   }
   // cash on delivery: the seller took it at the door, so the platform never held a pound
   return p.codCollectedAt ? "SALON_CASH" : "IN_TRANSIT";
+}
+
+/**
+ * Touch's own shop sales, and where their money is.
+ *
+ * A Touch product has no seller salon, so there is no part to read the money from: the
+ * order's own lines are the sale, and they are read from the items. That is also why an
+ * order placed before the platform had a fulfilment path counts here without anything
+ * being migrated — the items were always there.
+ *
+ * The question is the same one the salon parts ask, answered for the platform: it holds
+ * the money (the customer paid Touch by InstaPay), it took its own cash at the door, or
+ * the money is still on its way. A cancelled order is nothing either way, and one that was
+ * already paid is money the platform owes back to the customer.
+ */
+export type OwnState = "HELD" | "COLLECTED" | "IN_TRANSIT" | "AWAITING_PAYMENT" | "DEAD";
+
+export type OwnShop = {
+  /** orders that are Touch's alone and still stand: a mixed order is counted on the salon side */
+  orders: number;
+  /** the product lines on them, whatever the money is doing */
+  sales: number;
+  /** the customer paid Touch: the money is in the platform's own account */
+  held: number;
+  /** Touch's own courier took the cash at the door */
+  collected: number;
+  /** cash on delivery that has not been collected yet */
+  inTransit: number;
+  /** an InstaPay transfer nobody has confirmed */
+  awaitingPayment: number;
+  /** how many Touch parts are still waiting for their money */
+  inTransitOrders: number;
+  /** the delivery fee on Touch-only orders: a mixed order carries it once, on the salon side */
+  delivery: number;
+  /** orders that were cancelled or expired: not money */
+  cancelled: number;
+  cancelledValue: number;
+  /** money the platform took and now has to give back, because the order was cancelled */
+  refundDue: number;
+};
+
+export function ownStateOf(o: {
+  status: OrderStatus;
+  paymentMethod: OrderPaymentMethod;
+  paidAt: Date | null;
+  part: { status: OrderStatus; codCollectedAt: Date | null } | null;
+}): OwnState {
+  // a mixed order can lose its Touch part and keep the salon's: the platform's lines are
+  // dead even though the order itself still stands
+  if (DEAD.includes(o.status) || (o.part && DEAD.includes(o.part.status))) return "DEAD";
+  if (o.paymentMethod === "INSTAPAY") return o.paidAt ? "HELD" : "AWAITING_PAYMENT";
+  // cash on delivery: the money is the platform's once its own courier handed it over, and
+  // an order already marked delivered was handed over even if the step was never pressed
+  const collected = !!o.part?.codCollectedAt || o.status === "DELIVERED";
+  return collected ? "COLLECTED" : "IN_TRANSIT";
 }
 
 export type StatementLine = { key: string; ar: string; en: string; amount: number; note?: string };
@@ -193,6 +249,8 @@ type PeriodMoney = {
   orderDelivery: Map<string, { fee: number; state: PartState }>;
   shop: { orders: number; cancelled: number };
   delivery: { total: number; withPlatform: number; withSalon: number };
+  /** the platform's own shop sales, which belong to no salon at all */
+  own: OwnShop;
 };
 
 /**
@@ -204,7 +262,7 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
   const { start, end } = periodRange(period);
   const salonFilter = onlySalonId ? { salonId: onlySalonId } : {};
 
-  const [payments, ledger, transfers, parts, invoices, salons] = await Promise.all([
+  const [payments, ledger, transfers, parts, invoices, salons, ownOrders] = await Promise.all([
     // the booking money: a payment row exists only because the salon recorded it, in her hand
     db.payment.findMany({
       where: { createdAt: { gte: start, lt: end }, booking: salonFilter },
@@ -241,6 +299,22 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
       where: onlySalonId ? { id: onlySalonId } : {},
       select: { id: true, name: true, type: true },
     }),
+    // Touch's own products: the sale is the order's own lines, not a seller's part
+    onlySalonId
+      ? Promise.resolve([])
+      : db.order.findMany({
+          where: { createdAt: { gte: start, lt: end }, items: { some: { salonId: null } } },
+          select: {
+            id: true,
+            number: true,
+            status: true,
+            paymentMethod: true,
+            paidAt: true,
+            deliveryFee: true,
+            items: { where: { salonId: null }, select: { price: true, qty: true } },
+            sellers: { select: { salonId: true, status: true, codCollectedAt: true } },
+          },
+        }),
   ]);
 
   const rows = new Map<string, SalonMoney>();
@@ -296,10 +370,21 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
   const delivery = { total: 0, withPlatform: 0, withSalon: 0 };
   const orderDelivery = new Map<string, { fee: number; state: PartState }>();
   const seenOrders = new Set<string>();
+  // one delivery fee per order, decided once every part of that order is known. Both
+  // directions of a mixed order lose the fee otherwise: Touch's part cancelled while the
+  // salon ships, and the salon declining while Touch still ships. So every part counts
+  // here, Touch's included, and only the money below is the salon's alone.
+  const orderFees = new Map<string, { fee: number; firstSalonId: string | null; states: { state: PartState; touch: boolean }[] }>();
 
   for (const part of parts as ShopPart[]) {
-    const row = rowOf(part.salonId);
     const state = partState(part);
+    const fee = orderFees.get(part.orderId);
+    if (fee) fee.states.push({ state, touch: !part.salonId });
+    else orderFees.set(part.orderId, { fee: part.order.deliveryFee, firstSalonId: part.salonId, states: [{ state, touch: !part.salonId }] });
+    // Touch's own part is not a salon's: its money is read from the order's lines below, and
+    // counting it here as well would put the same order in the shop twice
+    if (!part.salonId) continue;
+    const row = rowOf(part.salonId);
     if (!seenOrders.has(part.orderId)) {
       seenOrders.add(part.orderId);
       if (state === "DEAD") shop.cancelled += 1;
@@ -318,21 +403,78 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
       row.inTransit[state === "IN_TRANSIT" ? "cod" : "awaitingPayment"] += part.subtotal;
       row.inTransit.orders += 1;
     }
+  }
 
-    // the delivery fee is one line per order, never one per seller: a mixed order carries
-    // it once, and it is the platform's money either way
-    if (!orderDelivery.has(part.orderId)) {
-      const fee = part.order.deliveryFee;
-      orderDelivery.set(part.orderId, { fee, state });
-      if (state !== "DEAD") {
-        delivery.total += fee;
-        if (state === "HELD") delivery.withPlatform += fee;
-        if (state === "SALON_CASH") delivery.withSalon += fee;
+  // the delivery fee is one line per order, never one per seller: a mixed order carries
+  // it once, and it is the platform's money either way
+  for (const [orderId, o] of orderFees) {
+    const dead = o.states.every((s) => s.state === "DEAD");
+    // the platform received this fee, whether the customer paid it to Touch or Touch's own
+    // courier took it at the door
+    const withPlatform = o.states.some((s) => s.state === "HELD" || (s.touch && s.state === "SALON_CASH"));
+    // a salon only owes the fee it actually took in cash at its own door
+    const cash = o.states.some((s) => s.state === "SALON_CASH" && !s.touch);
+    const state = dead ? "DEAD" : withPlatform ? "HELD" : cash ? "SALON_CASH" : o.states[0].state;
+    orderDelivery.set(orderId, { fee: o.fee, state });
+    if (dead) continue;
+    // an order with no salon in it is Touch's own: its fee is counted with its own sales
+    // below, and counting it here as well would put the same fee in twice
+    if (!o.states.some((s) => !s.touch)) continue;
+    delivery.total += o.fee;
+    if (withPlatform) delivery.withPlatform += o.fee;
+    if (cash) delivery.withSalon += o.fee;
+    const row = o.firstSalonId ? rowOf(o.firstSalonId) : undefined;
+    if (!row) continue;
+    row.delivery.fee += o.fee;
+    if (withPlatform) row.delivery.withPlatform += o.fee;
+    if (cash) row.delivery.withSalon += o.fee;
+  }
+
+  // Touch's own sales: read from the lines themselves, because no salon part exists to
+  // carry them, and a salon's statement must never see a pound of it
+  const own: OwnShop = {
+    orders: 0,
+    sales: 0,
+    held: 0,
+    collected: 0,
+    inTransit: 0,
+    awaitingPayment: 0,
+    inTransitOrders: 0,
+    delivery: 0,
+    cancelled: 0,
+    cancelledValue: 0,
+    refundDue: 0,
+  };
+  for (const o of ownOrders) {
+    const subtotal = o.items.reduce((n, i) => n + i.price * i.qty, 0);
+    const part = o.sellers.find((s) => !s.salonId) ?? null;
+    // a mixed order is already counted once, on the salon side above, and its delivery fee
+    // is counted there too: only an order that is Touch's alone is a Touch order here
+    const mixed = o.sellers.some((s) => !!s.salonId);
+    const touchOnly = !mixed;
+    const state = ownStateOf({ status: o.status, paymentMethod: o.paymentMethod, paidAt: o.paidAt, part });
+    if (state === "DEAD") {
+      if (touchOnly) {
+        own.cancelled += 1;
+        own.cancelledValue += subtotal + o.deliveryFee;
       }
-      row.delivery.fee += fee;
-      if (state === "HELD") row.delivery.withPlatform += fee;
-      if (state === "SALON_CASH") row.delivery.withSalon += fee;
+      // the platform took this money and now owes it back to the customer. On a mixed order
+      // it gives back its own lines only; the delivery fee was the order's, not its share.
+      if (o.paidAt || part?.codCollectedAt) own.refundDue += touchOnly ? subtotal + o.deliveryFee : subtotal;
+      continue;
     }
+    if (touchOnly) own.orders += 1;
+    own.sales += subtotal;
+    if (state === "HELD") own.held += subtotal;
+    else if (state === "COLLECTED") own.collected += subtotal;
+    else if (state === "IN_TRANSIT") {
+      own.inTransit += subtotal;
+      own.inTransitOrders += 1;
+    } else {
+      own.awaitingPayment += subtotal;
+      own.inTransitOrders += 1;
+    }
+    if (!mixed) own.delivery += o.deliveryFee;
   }
 
   for (const row of rows.values()) {
@@ -351,7 +493,7 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
     row.balance = row.net - row.transferred;
   }
 
-  return { period, rows, orderDelivery, shop, delivery };
+  return { period, rows, orderDelivery, shop, delivery, own };
 }
 
 /** the three blocks one salon reads, in the order money actually moves */
@@ -426,7 +568,15 @@ export async function salonStatement(salonId: string, period: string): Promise<S
 export type PlatformMoney = {
   period: string;
   /** what the platform earned this month, from where: the income statement, not a payable */
-  earned: { subscription: number; bookingCommission: number; shopCommission: number; delivery: number; total: number };
+  earned: {
+    subscription: number;
+    bookingCommission: number;
+    /** Touch's own products, sold by the platform itself */
+    ownShopSales: number;
+    shopCommission: number;
+    delivery: number;
+    total: number;
+  };
   /** cash in the salons' own hands: theirs, and never a platform payable */
   cashInSalonsHands: { bookings: number; shopCod: number; total: number; deliveryWithThem: number };
   /** shop money the platform is holding for salons */
@@ -446,6 +596,12 @@ export type PlatformMoney = {
   /** what is still in transit: not money yet, on either side */
   inTransit: { cod: number; awaitingPayment: number; orders: number };
   shop: { sales: number; orders: number; cancelled: number };
+  /**
+   * Touch's own shop sales, in the same three places money can be: held by the platform,
+   * collected at the door, or still on its way. It is the platform's own money, so it is
+   * counted here and never in a salon's payable.
+   */
+  ownShop: OwnShop;
   bookings: { revenue: number; count: number };
   salons: SalonMoney[];
   totals: { payable: number; owed: number; transferred: number; balance: number; cashInSalonsHands: number };
@@ -457,7 +613,7 @@ export type PlatformMoney = {
  * payable the platform never actually held.
  */
 export async function platformMoney(period: string): Promise<PlatformMoney> {
-  const { period: p, rows, shop, delivery } = await periodMoney(period);
+  const { period: p, rows, shop, delivery, own } = await periodMoney(period);
 
   const list = [...rows.values()].filter(
     (r) =>
@@ -489,9 +645,10 @@ export async function platformMoney(period: string): Promise<PlatformMoney> {
     earned: {
       subscription,
       bookingCommission: commission,
+      ownShopSales: own.sales,
       shopCommission,
-      delivery: delivery.total,
-      total: subscription + commission + shopCommission + delivery.total,
+      delivery: delivery.total + own.delivery,
+      total: subscription + commission + shopCommission + delivery.total + own.sales + own.delivery,
     },
     cashInSalonsHands: {
       bookings: sum((r) => r.collected.bookingsCash + r.collected.bookingsCard),
@@ -516,15 +673,16 @@ export async function platformMoney(period: string): Promise<PlatformMoney> {
       salonsOwing: list.filter((r) => r.net < 0).length,
     },
     inTransit: {
-      cod: sum((r) => r.inTransit.cod),
-      awaitingPayment: sum((r) => r.inTransit.awaitingPayment),
-      orders: sum((r) => r.inTransit.orders),
+      cod: sum((r) => r.inTransit.cod) + own.inTransit,
+      awaitingPayment: sum((r) => r.inTransit.awaitingPayment) + own.awaitingPayment,
+      orders: sum((r) => r.inTransit.orders) + own.inTransitOrders,
     },
     shop: {
-      sales: sum((r) => r.held.shopSales + r.collected.shopCod + r.inTransit.cod + r.inTransit.awaitingPayment),
-      orders: shop.orders,
-      cancelled: shop.cancelled,
+      sales: sum((r) => r.held.shopSales + r.collected.shopCod + r.inTransit.cod + r.inTransit.awaitingPayment) + own.sales,
+      orders: shop.orders + own.orders,
+      cancelled: shop.cancelled + own.cancelled,
     },
+    ownShop: own,
     bookings: { revenue: sum((r) => r.collected.bookingsCash + r.collected.bookingsCard), count: sum((r) => r.collected.bookingCount) },
     salons: list,
     totals: {

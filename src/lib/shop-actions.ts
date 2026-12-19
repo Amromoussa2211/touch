@@ -17,7 +17,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { currentUser } from "./session";
 import { notify, notifySalonOwner, notifyAdmins } from "./notifications";
-import { egp } from "./money";
+import { egp, formatEGP } from "./money";
 import { writeLedger } from "./money-ledger";
 import {
   CUSTOMER_CANCELABLE,
@@ -167,17 +167,22 @@ async function mySalonId(userId: string) {
   return salon;
 }
 
-/** a seller may only touch their own part; the platform admin may touch any part */
+/**
+ * a seller may only touch their own part; the platform admin may touch any part.
+ *
+ * An empty salon id means Touch's own part: the platform sells those products itself, so
+ * only the admin may move them, and no salon owner can ever reach them.
+ */
 async function partIAmAllowedToMove(orderId: string, salonId: string) {
   const user = await me();
   if (!user) redirect("/welcome");
-  const part = await db.orderSeller.findUnique({
-    where: { orderId_salonId: { orderId, salonId } },
+  const part = await db.orderSeller.findFirst({
+    where: { orderId, salonId: salonId || null },
     include: { order: { include: { customer: true, items: true } }, salon: { select: { id: true, name: true, nameEn: true, ownerId: true } } },
   });
   if (!part) return null;
   const isAdmin = user.role === "SUPER_ADMIN";
-  const isOwner = user.role === "SALON_OWNER" && part.salon.ownerId === user.id;
+  const isOwner = user.role === "SALON_OWNER" && !!part.salon && part.salon.ownerId === user.id;
   if (!isAdmin && !isOwner) return null;
   return { user, part, isAdmin };
 }
@@ -218,6 +223,9 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
 
   // one line per seller: the sellers of this order, and what each one's lines are worth
   const sellerIds = [...new Set(items.map((i) => i.product.salonId).filter((x): x is string => !!x))];
+  // Touch sells from the central shop too, and it has no salon behind it: its own lines are
+  // a part of the order like any seller's, so it can be prepared, shipped and delivered
+  const touchSubtotal = items.filter((i) => !i.product.salonId).reduce((n, i) => n + i.product.price * i.qty, 0);
   const salons = await db.salon.findMany({
     where: { id: { in: sellerIds } },
     select: { id: true, name: true, nameEn: true, orderPayTtlMin: true, shopCommissionPct: true, lowStockAt: true },
@@ -235,7 +243,8 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
   const commissionTotal = [...groups.values()].reduce((n, g) => n + g.commission, 0);
   // an unpaid InstaPay order closes itself: the shortest limit among its sellers wins
   const payTtlMin = Math.min(1440, ...salons.map((s) => (s.orderPayTtlMin > 0 ? s.orderPayTtlMin : 1440)));
-  const salonId = sellerIds.length === 1 ? sellerIds[0] : null;
+  // the order names one seller only when it truly has one: a Touch line makes it mixed
+  const salonId = sellerIds.length === 1 && touchSubtotal === 0 ? sellerIds[0] : null;
 
   const order = await db.$transaction(async (tx) => {
     const created = await tx.order.create({
@@ -259,12 +268,18 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
           })),
         },
         sellers: {
-          create: [...groups.entries()].map(([sid, g]) => ({
-            salonId: sid,
-            status: (payment === "INSTAPAY" ? "PENDING" : "PENDING") as never,
-            subtotal: g.subtotal,
-            commission: g.commission,
-          })),
+          create: [
+            ...[...groups.entries()].map(([sid, g]) => ({
+              salonId: sid,
+              status: (payment === "INSTAPAY" ? "PENDING" : "PENDING") as never,
+              subtotal: g.subtotal,
+              commission: g.commission,
+            })),
+            // Touch's own part: no salon, no commission, and the platform prepares it
+            ...(touchSubtotal > 0
+              ? [{ salonId: null, status: "PENDING" as never, subtotal: touchSubtotal, commission: 0 }]
+              : []),
+          ],
         },
       },
     });
@@ -288,6 +303,11 @@ export async function placeOrder(_prev: ShopState, fd: FormData): Promise<ShopSt
           orderId: created.id,
           description: `عمولة متجر · طلب ${created.number}`,
         })),
+      // Touch's own products: the platform is the seller, so the sale is a platform line
+      // with no salon on it, and cancelling the order reverses it like any other
+      ...(touchSubtotal > 0
+        ? [{ salonId: null, kind: "SHOP_SALE" as const, amount: touchSubtotal, orderId: created.id, description: `مبيعات المنصة · طلب ${created.number}` }]
+        : []),
       ...(deliveryFee > 0
         ? [{ salonId: null, kind: "SHOP_DELIVERY" as const, amount: deliveryFee, orderId: created.id, description: `توصيل · طلب ${created.number}` }]
         : []),
@@ -338,6 +358,9 @@ export async function acceptSellerOrder(fd: FormData) {
   const gate = await partIAmAllowedToMove(orderId, salonId);
   if (!gate) return;
   const { part, user } = gate;
+  // Touch's own part is started by the admin, through startPlatformOrder below: there is
+  // no salon to accept it, so this door is only a salon's
+  if (!part.salon) return;
   if (!(SELLER_NEXT[part.status] ?? []).includes("CONFIRMED")) return;
 
   await db.$transaction(async (tx) => {
@@ -364,6 +387,8 @@ export async function declineSellerOrder(fd: FormData) {
   const gate = await partIAmAllowedToMove(orderId, salonId);
   if (!gate) return;
   const { part, user } = gate;
+  // a salon apologises for its own lines; Touch's part is cancelled by the platform
+  if (!part.salon) return;
   if (!(SELLER_NEXT[part.status] ?? []).includes("CANCELLED")) return;
   if (reason.length < 3) return;
 
@@ -398,18 +423,37 @@ export async function advanceSellerOrder(fd: FormData) {
   if (!gate) return;
   const { part, user } = gate;
   if (!(SELLER_NEXT[part.status] ?? []).includes(to)) return;
+  // Touch's own part: the admin runs it, so the timeline says the platform did it
+  const isTouch = !part.salonId;
 
   const at = new Date();
   await db.$transaction(async (tx) => {
+    // a Touch order delivered for cash is one moment, not two: the courier hands the
+    // parcel over and takes the money, and both facts are written here
+    const takeCash = isTouch && to === "DELIVERED" && part.order.paymentMethod === "COD" && !part.codCollectedAt;
     await tx.orderSeller.update({
       where: { id: part.id },
       data: {
         status: to as never,
         ...(to === "SHIPPED" ? { shippedAt: at } : {}),
         ...(to === "DELIVERED" ? { deliveredAt: at } : {}),
+        ...(takeCash ? { codCollectedAt: at } : {}),
       },
     });
-    await logEvent(tx, orderId, to, "SELLER", { actorId: user.id, salonId });
+    if (takeCash) {
+      await writeLedger(tx, [
+        {
+          salonId: null,
+          kind: "COD_COLLECTED",
+          amount: part.subtotal,
+          orderId,
+          description: `كاش متحصّل · طلب ${part.order.number}`,
+          occurredAt: at,
+        },
+      ]);
+    }
+    await logEvent(tx, orderId, to, isTouch ? "ADMIN" : "SELLER", { actorId: user.id, salonId: part.salonId });
+    if (takeCash) await logEvent(tx, orderId, "COD_COLLECTED", "ADMIN", { actorId: user.id, note: formatEGP(part.subtotal) });
     await syncOrderStatus(tx, orderId);
   });
 
@@ -430,6 +474,7 @@ export async function collectSellerCash(fd: FormData) {
   if (!gate) return;
   const { part, user } = gate;
   if (part.order.paymentMethod !== "COD" || part.codCollectedAt) return;
+  // a salon keeps its lines minus the commission; Touch keeps its own lines whole
   const amount = part.subtotal - part.commission;
 
   const at = new Date();
@@ -438,7 +483,7 @@ export async function collectSellerCash(fd: FormData) {
     // the marker is the moment, and the ledger keeps the pound
     await writeLedger(tx, [
       {
-        salonId,
+        salonId: part.salonId,
         kind: "COD_COLLECTED",
         amount,
         orderId,
@@ -446,7 +491,7 @@ export async function collectSellerCash(fd: FormData) {
         occurredAt: at,
       },
     ]);
-    await logEvent(tx, orderId, "COD_COLLECTED", "SELLER", { actorId: user.id, salonId, note: String(amount) });
+    await logEvent(tx, orderId, "COD_COLLECTED", part.salonId ? "SELLER" : "ADMIN", { actorId: user.id, salonId: part.salonId, note: formatEGP(amount) });
   });
   revalidatePath("/owner/orders");
   revalidatePath("/admin/orders");
@@ -454,6 +499,62 @@ export async function collectSellerCash(fd: FormData) {
 }
 
 // ---------- the platform's part ----------
+
+/**
+ * Touch's own part starts here: the admin opens the order and begins preparing it.
+ *
+ * An order placed before the platform could fulfil its own products has no part at all,
+ * which is the "waiting for the seller" nobody could ever accept. This creates the missing
+ * part on the spot and starts it, so those orders move forward with no migration. The sale
+ * line the order was missing is written once and only when it is missing, so a later
+ * cancellation reverses something that was actually recorded.
+ */
+export async function startPlatformOrder(fd: FormData) {
+  const user = await me();
+  if (!user || user.role !== "SUPER_ADMIN") redirect("/welcome");
+  const orderId = txt(fd, "orderId");
+  const order = await db.order.findUnique({ where: { id: orderId }, include: { items: true, sellers: true } });
+  if (!order) return;
+  const lines = order.items.filter((i) => !i.salonId);
+  if (!lines.length) return;
+  const subtotal = lines.reduce((n, i) => n + i.price * i.qty, 0);
+  const part = order.sellers.find((s) => !s.salonId) ?? null;
+  // already started, or already closed: pressing it again changes nothing
+  if (part && !(SELLER_NEXT[part.status] ?? []).includes("CONFIRMED")) return;
+  // an order already further down the ladder keeps its place: recovering the missing part
+  // must not send a shipped parcel back to "being prepared"
+  const stage = ["CONFIRMED", "READY", "SHIPPED", "DELIVERED"].includes(order.status) ? order.status : "CONFIRMED";
+
+  try {
+    await db.$transaction(async (tx) => {
+      if (part) {
+        await tx.orderSeller.update({ where: { id: part.id }, data: { status: "CONFIRMED", acceptedAt: new Date() } });
+      } else {
+        // no shippedAt or deliveredAt is invented here: the part carries the state the
+        // order already had, and the moments nobody recorded stay empty
+        await tx.orderSeller.create({
+          data: { orderId, salonId: null, status: stage as never, acceptedAt: new Date(), subtotal, commission: 0 },
+        });
+        const sale = await tx.ledgerEntry.findFirst({ where: { orderId, kind: "SHOP_SALE", salonId: null, amount: { gt: 0 } } });
+        if (!sale && subtotal > 0) {
+          await writeLedger(tx, [
+            { salonId: null, kind: "SHOP_SALE", amount: subtotal, orderId, description: `مبيعات المنصة · طلب ${order.number}` },
+          ]);
+        }
+      }
+      await logEvent(tx, orderId, "PLATFORM_STARTED", "ADMIN", { actorId: user.id });
+      await syncOrderStatus(tx, orderId);
+    });
+  } catch (e) {
+    // two clicks race on the one-part-per-order index: the part exists, which is the point
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2002") throw e;
+  }
+
+  await notify(order.customerId, "ORDER_PLATFORM_STARTED", { number: order.number });
+  revalidatePath("/admin/orders");
+  revalidatePath("/orders");
+  revalidatePath(`/order/${orderId}`);
+}
 
 /** the admin saw the transfer land: the order is paid, and the sellers can accept it */
 export async function confirmInstapayPayment(fd: FormData) {
@@ -501,6 +602,8 @@ export async function cancelOrderByAdmin(fd: FormData) {
   });
   await notify(order.customerId, "ORDER_CANCELLED_BY_TOUCH", { number: order.number, reason });
   for (const s of order.sellers) {
+    // Touch's own part has no salon behind it: there is nobody to tell but the customer
+    if (!s.salonId) continue;
     await notifySalonOwner(s.salonId, "ORDER_CANCELLED", { number: order.number, reason, customer: "" });
   }
   revalidatePath("/admin/orders");
@@ -532,6 +635,7 @@ export async function cancelOrderByCustomer(fd: FormData) {
     await logEvent(tx, orderId, "CANCELLED_CUSTOMER", "CUSTOMER", { actorId: user.id, note: reason });
   });
   for (const s of order.sellers) {
+    if (!s.salonId) continue;
     await notifySalonOwner(s.salonId, "ORDER_CANCELLED", { number: order.number, reason, customer: user.name });
   }
   revalidatePath("/orders");
@@ -575,6 +679,7 @@ export async function expireUnpaidOrders(): Promise<number> {
       closed += 1;
       await notify(order.customerId, "ORDER_EXPIRED", { number: order.number });
       for (const s of order.sellers) {
+        if (!s.salonId) continue;
         await notifySalonOwner(s.salonId, "ORDER_CANCELLED", { number: order.number, reason: "انتهت مدة الدفع", customer: "" });
       }
     } catch (e) {

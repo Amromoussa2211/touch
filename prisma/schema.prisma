@@ -702,7 +702,10 @@ model OrderItem {
 model OrderSeller {
   id          String      @id @default(cuid())
   orderId     String
-  salonId     String
+  /// null = Touch itself sells this part: the platform ships it from admin, and its money
+  /// is the platform's own sale, never a salon payable. One per order, guarded by a
+  /// partial unique index (OrderSeller_platform_part_key).
+  salonId     String?
   /// PENDING (waiting for the seller to accept) → CONFIRMED → READY → SHIPPED → DELIVERED
   status      OrderStatus @default(PENDING)
   acceptedAt  DateTime?
@@ -719,7 +722,7 @@ model OrderSeller {
   createdAt   DateTime    @default(now())
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  salon Salon @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  salon Salon? @relation(fields: [salonId], references: [id], onDelete: Cascade)
 
   @@unique([orderId, salonId])
   @@index([salonId, createdAt])

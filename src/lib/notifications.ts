@@ -41,6 +41,8 @@ export type NotificationKind =
   | "ORDER_SHIPPED"
   | "ORDER_DELIVERED"
   | "ORDER_ACCEPTED"
+  // Touch sells from its own shop: nobody accepts those, the platform starts preparing them
+  | "ORDER_PLATFORM_STARTED"
   | "ORDER_DECLINED"
   | "ORDER_CANCELLED_BY_TOUCH"
   | "ORDER_EXPIRED"
@@ -370,6 +372,16 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         bodyEn: `Order ${d.number ?? ""} for ${money(Number(d.amount ?? 0)).en} is waiting for you to confirm the transfer landed.`,
         href: "/admin/orders?status=AWAITING_PAYMENT",
         icon: "cash",
+      };
+
+    case "ORDER_PLATFORM_STARTED":
+      return {
+        title: "طلبك بقى قيد التجهيز",
+        titleEn: "Your order is being prepared",
+        body: `Touch بدأت تجهز طلب ${d.number ?? ""} من متجرها، وهنبلغك أول ما يتشحن.`,
+        bodyEn: `Touch started preparing order ${d.number ?? ""} from its own shop, and will tell you as soon as it ships.`,
+        href: "/orders",
+        icon: "store",
       };
 
     case "ORDER_ACCEPTED":

@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/session";
 import { formatEGP } from "@/lib/money";
 import { longDate, clock } from "@/lib/format";
 import { ReceiptMark, type ReceiptState } from "@/components/receipt-mark";
-import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL } from "@/lib/shop";
+import { PAYMENT_METHOD_LABEL, isTouchOrder, shopStatusLabel } from "@/lib/shop";
 
 export const dynamic = "force-dynamic";
 
@@ -33,20 +33,22 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
   if (!order) notFound();
 
   const isCustomer = order.customerId === user.id;
-  const isSeller = order.sellers.some((s) => s.salon.ownerId === user.id);
+  const isSeller = order.sellers.some((s) => s.salon?.ownerId === user.id);
   if (!isCustomer && !isSeller && user.role !== "SUPER_ADMIN") notFound();
 
   const paid = !!order.paidAt;
   const collected = order.sellers.length > 0 && order.sellers.every((s) => !!s.codCollectedAt);
   // the header answers the question the customer is asking: did this finish, or not?
-  const statusLabel = ORDER_STATUS_LABEL[order.status] ?? { ar: order.status, en: order.status };
+  // a Touch order is not waiting for a seller: the receipt says what is actually happening
+  const statusLabel = shopStatusLabel(order.status, isTouchOrder(order.sellers, order.items.some((i) => !i.salonId)));
   const mark: ReceiptState =
     order.status === "DELIVERED" || order.status === "CONFIRMED" || order.status === "READY" || order.status === "SHIPPED"
       ? "done"
       : order.status === "CANCELLED" || order.status === "EXPIRED"
         ? "cancelled"
         : "waiting";
-  const sellers = order.sellers.map((s) => s.salon.name).join(" · ") || "Touch";
+  // Touch's own products have no salon behind them, so its own name is the seller
+  const sellers = order.sellers.map((s) => s.salon?.name ?? "Touch").join(" · ") || "Touch";
   // a cancelled order charged nothing: the amount stops being the headline and the
   // payment line stops promising a collection that will not happen
   const dead = mark === "cancelled";
@@ -98,7 +100,7 @@ export default async function OrderReceipt({ params }: { params: Promise<{ id: s
           { k: "طريقة الدفع", ke: "Payment", v: PAYMENT_METHOD_LABEL[order.paymentMethod].ar },
           { k: "التوصيل", ke: "Delivery", v: order.fulfillment === "PICKUP" ? "استلام من الفرع" : order.address || "—" },
           { k: "العميلة", ke: "Customer", v: order.customer.name },
-          { k: "حالة الطلب", ke: "Status", v: ORDER_STATUS_LABEL[order.status].ar },
+          { k: "حالة الطلب", ke: "Status", v: statusLabel.ar },
           { k: "رقم الطلب", ke: "Order ref", v: order.number },
         ].map((row) => (
           <div key={row.ke} className="flex items-center justify-between gap-3 border-b border-dashed border-[rgba(58,34,41,.09)] py-2 last:border-b-0">

@@ -46,6 +46,31 @@ export const ORDER_STATUSES = [
   "EXPIRED",
 ] as const;
 
+/**
+ * Touch is a seller too.
+ *
+ * The central shop's products have no salon behind them: the platform ships them from
+ * admin. So a part of an order can belong to Touch itself, and the screens say Touch
+ * instead of a salon name, and "being prepared" instead of "waiting for the seller" —
+ * a customer must never be told her order is waiting for someone who does not exist.
+ */
+export const TOUCH_SELLER = { ar: "Touch · المنصة", en: "Touch" };
+
+/** true when no salon sells anything in this order: it is Touch's own order */
+export function isTouchOrder(parts: { salonId: string | null }[], hasPlatformLines: boolean): boolean {
+  return hasPlatformLines && parts.every((p) => !p.salonId);
+}
+
+/** the status as the reader should hear it, given who the seller is */
+export function shopStatusLabel(status: string, touch: boolean): { ar: string; en: string } {
+  const base = ORDER_STATUS_LABEL[status] ?? { ar: status, en: status };
+  if (!touch) return base;
+  // nothing is waiting for a salon's approval on a Touch order: it is waiting for Touch
+  if (status === "PENDING") return { ar: "مستني التجهيز", en: "Waiting to be prepared" };
+  if (status === "PAID") return { ar: "اتدفع · مستني التجهيز", en: "Paid · waiting to be prepared" };
+  return base;
+}
+
 /** the states a seller can be in, and where each one may go next */
 export const SELLER_NEXT: Record<string, string[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
@@ -111,6 +136,7 @@ export function deriveOrderStatus(
 export const EVENT_LABEL: Record<string, { ar: string; en: string }> = {
   ORDER_PLACED: { ar: "الطلب اتسجل", en: "Order placed" },
   PAYMENT_CONFIRMED: { ar: "التحويل اتأكد", en: "Transfer confirmed" },
+  PLATFORM_STARTED: { ar: "Touch بدأت تجهيز الطلب", en: "Touch started preparing" },
   SELLER_ACCEPTED: { ar: "الصالون قبل الطلب", en: "Seller accepted" },
   SELLER_DECLINED: { ar: "الصالون اعتذر عن الطلب", en: "Seller declined" },
   READY: { ar: "الطلب جاهز", en: "Ready" },
