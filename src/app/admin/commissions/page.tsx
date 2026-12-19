@@ -39,7 +39,7 @@ export default async function CommissionsPage() {
 
       <div className="mt-3 space-y-1.5 px-[22px]">
         {/* the rate on each line is the line's own: commission rows written before 19 Dec 2026
-            were charged at 1% and are never rewritten, so a flat "6%" here would misstate them */}
+            were charged at 1% and are never rewritten, so a flat "5%" here would misstate them */}
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-2.5 rounded-xl bg-white/[.07] p-2.5">
             <div className="min-w-0 flex-1">

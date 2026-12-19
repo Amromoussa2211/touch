@@ -29,21 +29,21 @@ export default function ModelPage() {
           <span className="num"><T ar="499 ج.م / شهر" /></span>
         </div>
         <div className="mt-1 flex items-center justify-between text-[13px] font-bold">
-          <span><T ar="عمولة 6% على حجوزات الكارت" /></span>
-          <span className="num"><T ar="33 ج.م" /></span>
+          <span><T ar="عمولة 5% على حجوزات الكارت" /></span>
+          <span className="num"><T ar="27.5 ج.م" /></span>
         </div>
-        <div className="mt-1 text-[13px] font-semibold text-white/40"><T ar="الـ 33 دي على حجز بـ 550 ج.م" /></div>
+        <div className="mt-1 text-[13px] font-semibold text-white/40"><T ar="الـ 27.5 دي على حجز بـ 550 ج.م" /></div>
       </div>
 
       <div className="mx-[22px] mt-2 rounded-2xl bg-white/[.07] p-3">
         <div className="text-[13px] font-extrabold text-white/60"><T ar="مثال شهر: 10 حجوزات بـ 550" /></div>
         <div className="mt-1.5 space-y-1 text-[13px] font-semibold text-white/55">
-          <div className="flex items-center justify-between"><span><T ar="عمولة" /></span><span className="num"><T ar="330 ج.م" /></span></div>
+          <div className="flex items-center justify-between"><span><T ar="عمولة" /></span><span className="num"><T ar="275 ج.م" /></span></div>
           <div className="flex items-center justify-between"><span><T ar="الاشتراك الشهري" /></span><span className="num"><T ar="499 ج.م" /></span></div>
         </div>
         <div className="mt-1.5 flex items-center justify-between border-t border-white/10 pt-1.5 text-[13px] font-bold">
           <span><T ar="إجمالي الشهر" /></span>
-          <span className="num"><T ar="829 ج.م" /></span>
+          <span className="num"><T ar="774 ج.م" /></span>
         </div>
       </div>
 

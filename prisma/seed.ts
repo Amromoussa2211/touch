@@ -1,6 +1,6 @@
 /**
  * Touch seed. Every number on the platform dashboard is computed from rows:
- * 42 subscribers × 499 = 20,958 MRR, and 6% commission lines in the ledger.
+ * 42 subscribers × 499 = 20,958 MRR, and 5% commission lines in the ledger.
  * Anchor day: Friday 11 December 2026.
  */
 import { PrismaClient, Prisma } from "@prisma/client";
@@ -458,7 +458,7 @@ async function main() {
     if (f.pay) await db.payment.create({ data: { bookingId: b.id, amount: f.price, method: f.pay, receiptSent: true, createdAt: startsAt } });
     if (f.pay === "CARD") {
       await db.ledgerEntry.create({
-        data: { salonId: layla.id, kind: "COMMISSION", amount: commissionFor(f.price), bookingId: b.id, description: "عمولة 6% (كارت) · حجز 350 ج.م", occurredAt: startsAt },
+        data: { salonId: layla.id, kind: "COMMISSION", amount: commissionFor(f.price), bookingId: b.id, description: "عمولة 5% (كارت) · حجز 350 ج.م", occurredAt: startsAt },
       });
     }
   }
@@ -540,7 +540,7 @@ async function main() {
     if (cfg.vip) await db.loyaltyCard.create({ data: { salonId: layla.id, customerId: c.id, stamps: 3 + (cfg.visits % 7), total: 10, lastStampAt: at(2026, 12, 6) } });
   }
 
-  // ---------- monthly bookings + 6% commission lines ----------
+  // ---------- monthly bookings + 5% commission lines ----------
   let decTotal = egp(1300); // today's four confirmed at ليلى
   const commissionRows: Prisma.LedgerEntryCreateManyInput[] = [];
 
@@ -572,7 +572,7 @@ async function main() {
         if (i % 3 === 0) {
           commissionRows.push({
             salonId: salon.id, kind: "COMMISSION", amount: commissionFor(price), bookingId: b.id,
-            description: `عمولة 6% (كارت) · حجز ${svc.price / E} ج.م`, occurredAt: startsAt,
+            description: `عمولة 5% (كارت) · حجز ${svc.price / E} ج.م`, occurredAt: startsAt,
           });
         }
         if (isDec) decTotal += price;

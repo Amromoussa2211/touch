@@ -7,7 +7,7 @@ import { MrrLabel } from "@/components/mrr-label";
 export default async function RevenuePage() {
   const stats = await platformStats();
   const mr = stats.mr;
-  // commission is 6% of a card payment, so the average is over the salons that paid one this
+  // commission is 5% of a card payment, so the average is over the salons that paid one this
   // month, not over every subscription row: stylists pay no subscription and a salon with no
   // card booking carries no commission, and dividing by them reported a number nobody earned
   const avgCommission = stats.commissionSalons > 0 ? Math.round(stats.commissionTotal / stats.commissionSalons) : 0;
@@ -40,10 +40,10 @@ export default async function RevenuePage() {
           <div className="flex items-center justify-between">
             <div>
               <div className="text-[13px] font-bold"><T ar="عمولة على الحجز" /></div>
-              <div className="text-[13px] font-semibold text-white/45"><T ar="6% على حجوزات الكارت — حجز 350 ج.م = 21 ج.م" /></div>
+              <div className="text-[13px] font-semibold text-white/45"><T ar="5% على حجوزات الكارت — حجز 350 ج.م = 17.5 ج.م" /></div>
             </div>
             <div className="text-left">
-              <div className="num font-kufi text-[16px] font-bold">6%</div>
+              <div className="num font-kufi text-[16px] font-bold">5%</div>
               <div className="text-[13px] font-semibold text-white/45"><T ar="من سعر الخدمة" /></div>
             </div>
           </div>
