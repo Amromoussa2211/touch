@@ -52,8 +52,16 @@ export default async function Account({ searchParams }: { searchParams: Promise<
   // the provider side of this number, when it is a stylist number: her application state
   const mySalon = user.role === "SALON_OWNER" ? await db.salon.findUnique({ where: { ownerId: user.id }, select: { status: true, type: true } }) : null;
   const stylistState = mySalon?.status ?? "NONE";
-  const stylistHref = !mySalon ? "/join/stylist" : mySalon.status === "APPROVED" ? "/owner" : "/join/stylist/status";
+  // which application she is filling in: her saved row is the truth, and before that it is the
+  // type she signed up with, so a salon account is never sent to the stylist form
   const providerKind = mySalon ? (mySalon.type === "INDIVIDUAL" ? "stylist" : "salon") : (await cookies()).get(SIGNUP_TYPE_COOKIE)?.value === "salon" ? "salon" : "stylist";
+  const stylistHref = !mySalon
+    ? providerKind === "salon"
+      ? "/join/salon"
+      : "/join/stylist"
+    : mySalon.status === "APPROVED"
+      ? "/owner"
+      : "/join/stylist/status";
   const stylistTitle = !mySalon ? (providerKind === "salon" ? "كمّلي تسجيل صالونك" : "كمّلي تسجيلك ككوافيرة") : mySalon.status === "APPROVED" ? "لوحة التحكم" : "طلبك";
   const stylistNote =
     !mySalon ? "بيانات شغلك وأسعارك وصورك" : mySalon.status === "APPROVED" ? "مواعيدك وعميلاتك" : "صفحتك مش ظاهرة للعميلات لحد الموافقة";

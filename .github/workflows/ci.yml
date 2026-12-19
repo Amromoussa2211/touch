@@ -58,6 +58,7 @@ jobs:
       # number and a real address would otherwise stop it partway through the run
       OTP_MAX_SENDS: "100"
       OTP_IP_SENDS: "100"
+      OTP_IP_VERIFIES: "200"
       NEXT_PUBLIC_SUPABASE_URL: https://e2e.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e-anon-key
       SUPABASE_URL: https://e2e.supabase.co

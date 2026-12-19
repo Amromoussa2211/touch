@@ -174,7 +174,7 @@ async function submitSalonApplication(user: { id: string }, formData: FormData):
     .filter((s) => s.name.length >= 2 && s.price > 0 && s.min >= 10 && s.min <= 480)
     .slice(0, 10);
 
-  const back = (code: string) => `/join/stylist?error=${code}`;
+  const back = (code: string) => `/join/salon?error=${code}`;
   if (name.length < 3) redirect(back("name"));
   if (nameEn.length < 3) redirect(back("nameEn"));
   if (tagline.length < 10) redirect(back("tagline"));

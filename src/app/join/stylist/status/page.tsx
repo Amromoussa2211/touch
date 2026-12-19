@@ -117,7 +117,7 @@ export default async function StylistStatusPage({ searchParams }: { searchParams
 
       {rejected ? (
         <div className="mx-[22px] mt-3">
-          <BtnLink href="/join/stylist">
+          <BtnLink href={salon.type === "INDIVIDUAL" ? "/join/stylist" : "/join/salon"}>
             <T ar="عدّلي بياناتك وابعتي تاني" />
           </BtnLink>
         </div>

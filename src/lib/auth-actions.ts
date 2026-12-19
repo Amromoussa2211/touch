@@ -72,7 +72,7 @@ export async function verifyOtp(formData: FormData) {
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   if (!phone) redirect("/login");
   // guessing is counted per address as well as per code, so a fresh code does not reset the tries
-  const guessLimit = await take(await ipKey("otp:verify"), 25, 10 * 60 * 1000);
+  const guessLimit = await take(await ipKey("otp:verify"), CONFIG.otpIpVerifies, 10 * 60 * 1000);
   if (!guessLimit.ok) redirect("/login/otp?error=rate");
   if (code.length !== CONFIG.otpLength) redirect("/login/otp?error=code");
 
@@ -139,7 +139,7 @@ export async function completeSignup(formData: FormData) {
   // the type stays: the join screen is the next page and it is the only thing that knows
   // whether this account is a salon or a freelance stylist. It is cleared once the
   // application is saved, so it never outlives the signup it belongs to.
-  redirect(provider ? "/join/stylist" : "/");
+  redirect(picked === "salon" ? "/join/salon" : provider ? "/join/stylist" : "/");
 }
 
 export async function logout() {
