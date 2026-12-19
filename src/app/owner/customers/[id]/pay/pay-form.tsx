@@ -112,8 +112,8 @@ export function PayForm({
         <span className={`flex h-5 w-5 items-center justify-center rounded-md border ${receipt ? "border-wa bg-wa text-white" : "border-[#DCC6CA]"}`}>
           {receipt ? <IconCheck size={12} /> : null}
         </span>
-        <span className="flex-1 text-[13px] font-bold"><T ar="إرسال إيصال على واتساب" /></span>
-        <IconWhatsApp size={14} className="text-wa" />
+        <span className="flex-1 text-[13px] font-bold"><T ar="الإيصال يتسجل في حساب العميلة" /></span>
+        <IconCheck size={14} className="text-wa" />
       </button>
 
       <PendingButton className="grad-rose mt-3 flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl font-kufi text-[14px] font-bold text-white shadow-[0_12px_24px_-12px_rgba(109,63,214,.85)]">

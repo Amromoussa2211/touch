@@ -17,6 +17,20 @@ export const SLOT_STEP_MIN = 30;
 export const LEAD_MIN = 30;
 export const DAYS_AHEAD = 30;
 
+/**
+ * How far ahead the first bookable slot must be.
+ *
+ * A request that lands inside the salon's own pending-close window is cancelled by the
+ * dispatcher before the salon could have answered it: the customer is told nobody replied,
+ * and the salon never saw the request. So that window is a lead time, not only an expiry
+ * rule, and no screen may offer a start inside it. The auto-cancel stays behind this as the
+ * backstop for anything that still gets in - a form left open, a shared link, an old tab.
+ */
+export function bookableLeadMin(pendingCloseBeforeMin: number): number {
+  const window = Number.isFinite(pendingCloseBeforeMin) ? Math.max(0, Math.ceil(pendingCloseBeforeMin)) : 0;
+  return Math.max(LEAD_MIN, window);
+}
+
 export function overlaps(startA: Date, minA: number, startB: Date, minB: number): boolean {
   const endA = startA.getTime() + minA * 60000;
   const endB = startB.getTime() + minB * 60000;

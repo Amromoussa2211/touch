@@ -104,29 +104,14 @@ export function telHrefFor(type: string | null | undefined, phone: string): stri
  * The link that sends a booking request to the salon she booked, or null when the row
  * carries no number at all.
  *
- * A booking tap used to open one Touch number for every salon, so the salon the customer
- * booked never received the message: the customer saw WhatsApp open and nothing arrived.
- * The tap now reaches the row she picked, and when there is no number the screen says so
- * instead of opening an empty chat.
- */
-/** the line every booking request goes to, in international digits, no plus */
-const BOOKING_FROM_ENV = (process.env.BOOKING_WHATSAPP ?? "").replace(/\D/g, "");
-/**
- * One value, set in one place: until Touch has its own line every booking request goes to
- * Amr's number, and the day it moves to a Touch line, or to each salon's own number, this
- * is the only thing that changes.
- */
-export const BOOKING_INTL = BOOKING_FROM_ENV || "201143236791";
-
-/**
- * The link a booking request is sent on, or null when there is no line at all.
- *
- * The configured line wins. If it is ever cleared, the row's own number is used, and a
- * row with none returns null so the screen can say so instead of opening a chat that
- * reaches nobody. The old hardcoded demo number is gone and cannot be reached from here.
+ * The request goes to the salon the customer picked, on the number that salon publishes:
+ * one Touch line for every booking meant the salon never received the message it was meant
+ * to answer, and the customer was left waiting on a reply that could not come. A row with
+ * no number returns null so the screen can say so instead of opening a chat that reaches
+ * nobody.
  */
 export function bookingTarget(text: string, salonPhone?: string | null): string | null {
-  const line = BOOKING_INTL || toIntlDigits(salonPhone ?? "");
+  const line = toIntlDigits(salonPhone ?? "");
   return line ? `https://wa.me/${line}?text=${encodeURIComponent(text)}` : null;
 }
 

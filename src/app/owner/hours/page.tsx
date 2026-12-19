@@ -79,6 +79,9 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
           <p className="mt-1 text-[13px] font-semibold text-muted">
             <T ar="القيم دي هي الافتراضية اللي المنصة اتفقت عليها، وتقدري تغيريها للصالون بتاعك." />
           </p>
+          <p className="mt-1 text-[12px] font-semibold leading-relaxed text-soft">
+            <T ar="المواعيد اللي جوه آخر «قبل الميعاد» دقايق مش بتتعرض للعميلة أصلاً — عشان الطلب بيتلغي قبل ما تلحقي تردي عليه." />
+          </p>
           {[
             { k: "pendingTtlMin", l: "طلب الحجز يتقفل بعد كام دقيقة", v: rules.pendingTtlMin },
             { k: "pendingCloseBeforeMin", l: "أو قبل الميعاد بكام دقيقة، الأقرب فيهم", v: rules.pendingCloseBeforeMin },

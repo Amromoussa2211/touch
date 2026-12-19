@@ -118,11 +118,11 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                     rel="noreferrer"
                     className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white"
                   >
-                    <IconWhatsApp size={13} /> <T ar="ابعتي الطلب على واتساب Touch" />
+                    <IconWhatsApp size={13} /> <T ar={b.salon.type === "INDIVIDUAL" ? "ابعتي الطلب للكوافيرة على واتساب" : "ابعتي الطلب للصالون على واتساب"} />
                   </a>
                 ) : live ? (
                   <span className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-sheets px-2 text-center text-[13px] font-bold text-muted">
-                    <T ar="الصالون مش حاطط رقم واتساب" />
+                    <T ar="الصالون مش حاطط رقم" />
                   </span>
                 ) : (
                   <Link href={`/salon/${b.salon.slug}`} className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[13px] font-bold text-soft">
