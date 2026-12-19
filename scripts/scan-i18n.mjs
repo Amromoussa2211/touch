@@ -41,11 +41,31 @@ function dictionaryKeys() {
   return keys;
 }
 
-/** a file that carries its own English next to each Arabic value needs no dictionary entry */
+/**
+ * A file that carries its own English next to each Arabic value needs no dictionary entry.
+ *
+ * Three shapes count as already bilingual:
+ *   title / titleEn     the `En` sibling convention (notifications, shop statuses)
+ *   k / ke              the receipt rows: an Arabic label and its English next to it
+ *   "عربي · English"    one literal that is already both, printed as it stands
+ */
 function hasInlineEnglish(src) {
   const keys = new Set([...src.matchAll(/(\w+)\s*:\s*["'`]/g)].map((m) => m[1]));
   const enKeys = [...keys].filter((k) => /En$/.test(k)).map((k) => k.slice(0, -2));
-  return { keys, enKeys: new Set(enKeys) };
+  const kRows = [...src.matchAll(/\bk\s*:\s*["'`]([^"'`]*)["'`]/g)].map((m) => m[1]);
+  const keRows = [...src.matchAll(/\bke\s*:\s*["'`]([^"'`]*)["'`]/g)].map((m) => m[1]);
+  // the `{ ar, en }` pair: one value in each language, side by side in the same object
+  const arRows = [...src.matchAll(/\bar\s*:\s*["'`]([^"'`]*)["'`]/g)].map((m) => m[1]);
+  const enRows = [...src.matchAll(/\ben\s*:\s*["'`]([^"'`]*)["'`]/g)].map((m) => m[1]);
+  return { keys, enKeys: new Set(enKeys), kRows: new Set(kRows), keRows, arRows: new Set(arRows), enRows };
+}
+
+/** "عربي · English" on one line is a string that already carries both languages */
+function isBilingualLiteral(text) {
+  const parts = text.split(" · ");
+  if (parts.length < 2) return false;
+  const tail = parts.slice(1).join(" · ");
+  return /[A-Za-z]/.test(tail) && !/[\u0600-\u06FF]/.test(tail);
 }
 
 function arabicStrings(src) {
@@ -72,9 +92,16 @@ for (const file of walk("src")) {
   if (/lib\/dictionary/.test(file)) continue;
   const src = readFileSync(file, "utf8");
   if (!AR.test(src)) continue;
-  const { enKeys } = hasInlineEnglish(src);
+  const { enKeys, kRows, keRows, arRows, enRows } = hasInlineEnglish(src);
+  // a receipt file pairs every Arabic label with its English (`k` / `ke`); when the pairs
+  // are there for the whole file, those labels are not a gap
+  const receiptFile = keRows.length > 0 && kRows.size > 0 && keRows.length >= kRows.size;
   const missing = [...arabicStrings(src)].filter((s) => {
     if (dict.has(s) || dict.has(s.trim())) return false;
+    if (receiptFile && kRows.has(s)) return false;
+    // an `ar` value in a file that also carries `en` values is paired with its English
+    if (enRows.length > 0 && arRows.has(s)) return false;
+    if (isBilingualLiteral(s)) return false;
     // a value whose sibling `<key>En` exists in the same file is already bilingual
     const re = new RegExp(`(\\w+)\\s*:\\s*[\"'\`]${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\"'\`]`);
     const hit = src.match(re);

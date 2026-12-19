@@ -89,7 +89,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
             { k: "cancelLateMin", l: "إلغاء الصالون يتحسب متأخر لو قبل الميعاد بكام دقيقة", v: rules.cancelLateMin },
           ].map((r) => (
             <div key={r.k} className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold text-ink2">{r.l}</span>
+              <span className="text-[13px] font-semibold text-ink2"><T ar={r.l} /></span>
               <input
                 type="number"
                 min={0}
@@ -111,7 +111,7 @@ export default async function HoursPage({ searchParams }: { searchParams: Promis
             { k: "lowStockAt", l: "المنتج يتحسب قرب يخلص لو فاضل منه كام", v: salon.lowStockAt },
           ].map((r) => (
             <div key={r.k} className="mt-2 flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold text-ink2">{r.l}</span>
+              <span className="text-[13px] font-semibold text-ink2"><T ar={r.l} /></span>
               <input
                 type="number"
                 min={0}

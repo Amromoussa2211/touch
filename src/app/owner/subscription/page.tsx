@@ -120,7 +120,7 @@ export default async function SubscriptionPage() {
         </div>
         {state === "LATE" ? (
           <div className="mt-2 rounded-xl bg-white/20 px-2.5 py-1.5 text-[13px] font-bold">
-            <T ar="الاشتراك انتهى — بطاقتك بتختفي من نتايج البحث لحد ما يتجدد. جددي من هنا أو كلمي الدعم." />
+            <T ar="الاشتراك انتهى — المتأخر بيتسجل عليك مديونية بتتخصم من فلوس المتجر، وبطاقتك مابتختفيش من البحث بسبب الاشتراك لوحده. جددي من هنا أو كلمي الدعم." />
           </div>
         ) : null}
       </div>
@@ -168,7 +168,7 @@ export default async function SubscriptionPage() {
         ))}
       </div>
 
-      <div className="mx-[22px] mt-3 rounded-xl bg-blush2 p-2.5 text-[13px] font-semibold leading-relaxed text-soft"> <T ar="الاشتراك هو اللي بيخلّي بطاقتك تظهر في نتايج البحث. لو اتأخر أكتر من 7 أيام، البطاقة بتختفي لحد ما يتجدد." /> </div>
+      <div className="mx-[22px] mt-3 rounded-xl bg-blush2 p-2.5 text-[13px] font-semibold leading-relaxed text-soft"> <T ar="بطاقتك بتظهر في البحث طول ما الصفحة معتمدة ومش موقوفة من الإدارة. تأخر الاشتراك بيتسجل مديونية، مش إخفاء." /> </div>
 
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <div className="text-[13px] font-bold"><T ar="كشف حسابك الشهري" /></div>

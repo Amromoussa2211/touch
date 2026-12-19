@@ -157,7 +157,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 </div>
                 {part.commission > 0 ? (
                   <div className="flex items-center justify-between text-muted">
-                    <T ar="عمولة المنصة" /> <span className="num">− <Price p={part.commission} /></span>
+                    <T ar="عمولة المنصة (خصم)" /> <span className="num"><Price p={part.commission} /></span>
                   </div>
                 ) : null}
                 <div className="flex items-center justify-between font-extrabold">

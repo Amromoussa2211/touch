@@ -13,6 +13,25 @@ NEXT_PUBLIC_I18N_READY=1 npm start
 
 **Baseline after the first pass: 1,596 untranslated strings across 21 screens.**
 
+## 19 Dec 2026: 604 → 474, and the meter learned three shapes it could not see
+
+The receipts, the shop statuses and the notification labels were never untranslated. They
+carry their own English next to each Arabic value, and the scanner only knew one shape of
+that (`title` / `titleEn`). It now also recognises:
+
+- `k` / `ke` — the receipt rows, an Arabic label with its English beside it;
+- `{ ar, en }` — the status and label tables in `lib/shop.ts` and friends;
+- `"عربي · English"` — one literal that is already both languages, printed as it stands.
+
+That removed 64 false positives (604 → 540 on its own). The rest of the drop is real work:
+the photo-review queue, the money sign rule and the corrected legal text, all with English
+entries in `dictionary.ts`.
+
+**Now: 474.** Biggest remaining files, all owner or admin: `join/stylist/*` (48, the signup
+forms customers fill in), `api/export` (26, CSV headers — a file, not a screen),
+`lib/shop-actions` (25, server messages), `owner/hours` (23), `owner/page` (22),
+`lib/legal` (17, the long paragraphs), `admin/salons` (32 across three files).
+
 ## The meter we use now (17 Dec 2026, second version)
 
 The app translates at render, so "Arabic in the source" is not the gap — "Arabic with no English

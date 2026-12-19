@@ -58,6 +58,8 @@ export type NotificationKind =
   // moderation and loyalty
   | "REVIEW_HIDDEN"
   | "IMAGE_HIDDEN"
+  | "PHOTO_APPROVED"
+  | "PHOTO_REJECTED"
   | "LOYALTY_STAMP"
   | "LOYALTY_REWARD"
   // the account itself
@@ -471,6 +473,26 @@ export function notificationCopy(kind: NotificationKind, d: Data): Copy {
         body: `صورة${d.product ? ` منتج «${d.product}»` : ""} على ${salon} اتخفت — السبب: ${d.reason ?? ""}. ارفعي صورة تانية أو كلمي الدعم.`,
         bodyEn: `An image${d.product ? ` of “${d.product}”` : ""} on ${d.salonEn || salon} was hidden — reason: ${d.reason ?? ""}. Upload another one or contact support.`,
         href: "/owner/card",
+        icon: "store",
+      };
+
+    case "PHOTO_APPROVED":
+      return {
+        title: "صورتك اتنشرت",
+        titleEn: "Your photo is live",
+        body: `صورة${d.product ? ` منتج «${d.product}»` : ""} على ${salon} اتوافق عليها وظهرت للعملاء.`,
+        bodyEn: `A photo${d.product ? ` of “${d.product}”` : ""} on ${d.salonEn || salon} was approved and is showing to customers.`,
+        href: d.product ? "/owner/products" : "/owner/card",
+        icon: "store",
+      };
+
+    case "PHOTO_REJECTED":
+      return {
+        title: "صورة اترفضت — السبب مكتوب",
+        titleEn: "A photo was turned down — here is why",
+        body: `صورة${d.product ? ` منتج «${d.product}»` : ""} على ${salon} ما اتنشرتش — السبب: ${d.reason ?? ""}. ارفعي صورة تانية في أي وقت.`,
+        bodyEn: `A photo${d.product ? ` of “${d.product}”` : ""} on ${d.salonEn || salon} was not published — reason: ${d.reason ?? ""}. You can upload another one any time.`,
+        href: d.product ? "/owner/products" : "/owner/card",
         icon: "store",
       };
 

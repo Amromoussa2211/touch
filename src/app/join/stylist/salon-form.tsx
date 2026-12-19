@@ -8,6 +8,7 @@ import { LocationPicker } from "@/components/location-picker";
 import { CURRENCIES, type Currency } from "@/lib/money";
 import { PHONE_RULES } from "@/lib/phone";
 import { T, useLocale } from "@/components/t";
+import { translate } from "@/lib/i18n";
 import { AreaPicker } from "@/components/area-picker";
 
 type Row = { name: string; price: string; min: string };
@@ -259,7 +260,7 @@ export function SalonForm({
 
       <Card title="بيانات التواصل *">
         <label className="block">
-          <span className="mb-1 block text-[13px] font-extrabold text-soft">المنطقة</span>
+          <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, "المنطقة")}</span>
           <AreaPicker areas={areas} initial={district} onChange={setDistrict} />
         </label>
         <Field name="whatsapp" label="رقم واتساب" value={whatsapp} onChange={setWhatsapp} placeholder={rule.placeholder} dir="ltr" hint={rule.hint} />
@@ -274,7 +275,7 @@ export function SalonForm({
               <button type="button" onClick={() => setCover("")} className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white" aria-label="حذف الغلاف">
                 <IconClose size={9} />
               </button>
-              <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[13px] font-bold text-white">غلاف</span>
+              <span className="absolute inset-x-0 bottom-0 bg-black/45 py-0.5 text-center text-[13px] font-bold text-white">{translate(locale, "غلاف")}</span>
             </div>
           ) : (
             <button
@@ -282,7 +283,7 @@ export function SalonForm({
               onClick={() => coverRef.current?.click()}
               className="flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-xl border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] bg-blush2 text-[13px] font-extrabold text-rosedeep"
             >
-              {uploading === "cover" ? <span className="text-[13px] leading-tight">بنرفع…</span> : <><span className="text-[17px] leading-none">+</span><span className="text-[13px] leading-tight">غلاف</span></>}
+              {uploading === "cover" ? <span className="text-[13px] leading-tight">{translate(locale, "بنرفع…")}</span> : <><span className="text-[17px] leading-none">+</span><span className="text-[13px] leading-tight">{translate(locale, "غلاف")}</span></>}
             </button>
           )}
           {photos.map((p) => (
@@ -299,7 +300,7 @@ export function SalonForm({
               onClick={() => photosRef.current?.click()}
               className="flex h-[76px] w-[76px] flex-col items-center justify-center gap-1 rounded-xl border-[1.4px] border-dashed border-[rgba(139,92,246,.45)] bg-blush2 text-[13px] font-extrabold text-rosedeep"
             >
-              {uploading === "photos" ? <span className="text-[13px] leading-tight">بنرفع…</span> : <><span className="text-[17px] leading-none">+</span><span className="text-[13px] leading-tight">صورة</span></>}
+              {uploading === "photos" ? <span className="text-[13px] leading-tight">{translate(locale, "بنرفع…")}</span> : <><span className="text-[17px] leading-none">+</span><span className="text-[13px] leading-tight">{translate(locale, "صورة")}</span></>}
             </button>
           ) : null}
         </div>
@@ -337,7 +338,7 @@ export function SalonForm({
           {rows.map((r, i) => (
             <div key={i} className="flex items-end gap-1.5">
               <label className="min-w-0 flex-1">
-                <span className="mb-1 block text-[13px] font-extrabold text-muted">الخدمة</span>
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">{translate(locale, "الخدمة")}</span>
                 <input
                   value={r.name}
                   onChange={(e) => setRow(i, { name: e.target.value })}
@@ -356,7 +357,7 @@ export function SalonForm({
                 />
               </label>
               <label className="w-[58px] shrink-0">
-                <span className="mb-1 block text-[13px] font-extrabold text-muted">دقيقة</span>
+                <span className="mb-1 block text-[13px] font-extrabold text-muted">{translate(locale, "دقيقة")}</span>
                 <input
                   value={r.min}
                   onChange={(e) => setRow(i, { min: e.target.value.replace(/[^\d]/g, "") })}
@@ -375,26 +376,29 @@ export function SalonForm({
         </div>
         {rows.length < 8 ? (
           <button type="button" onClick={() => setRows((prev) => [...prev, { name: "", price: "", min: "" }])} className="mt-2 h-[34px] w-full rounded-xl border border-line bg-card text-[13px] font-extrabold text-rosedeep">
-            + خدمة تانية
+            {translate(locale, "+ خدمة تانية")}
           </button>
         ) : null}
       </Card>
 
       <div className="rounded-xl bg-ambersoft p-2.5 text-[13px] leading-relaxed font-bold text-warn">
-        بعد الإرسال بنراجع طلب الصالون وبنرد عليك في أقرب وقت. صفحته مش بتظهر للعميلات غير بعد الموافقة.
+        {translate(locale, "بعد الإرسال بنراجع طلب الصالون وبنرد عليك في أقرب وقت. صفحته مش بتظهر للعميلات غير بعد الموافقة.")}
       </div>
 
-      <Btn type="submit">إرسال طلب الصالون للمراجعة</Btn>
+      <Btn type="submit">{translate(locale, "إرسال طلب الصالون للمراجعة")}</Btn>
     </form>
   );
 }
 
 function Card({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
+  const locale = useLocale();
   return (
     <div className="rounded-[20px] bg-card p-3.5 shadow-soft">
       <div className="mb-2.5">
-        <h3 className="text-[13px] font-bold">{title}</h3>
-        {hint ? <p className="mt-0.5 text-[13px] font-semibold text-muted">{hint}</p> : null}
+        <h3 className="text-[13px] font-bold">{translate(locale, title)}</h3>
+        {hint ? (
+          <p className="mt-0.5 text-[13px] font-semibold text-muted">{typeof hint === "string" ? translate(locale, hint) : hint}</p>
+        ) : null}
       </div>
       <div className="space-y-2.5">{children}</div>
     </div>
@@ -418,14 +422,15 @@ function Field({
   dir?: "ltr" | "rtl";
   hint?: string;
 }) {
+  const locale = useLocale();
   return (
     <label className="block">
-      <span className="mb-1 block text-[13px] font-extrabold text-soft">{label}</span>
+      <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, label)}</span>
       <input
         name={name}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ? translate(locale, placeholder) : undefined}
         dir={dir}
         className="h-[40px] w-full rounded-xl border border-line bg-card px-3 text-[13px] font-semibold outline-none focus:border-rose"
       />
@@ -453,15 +458,16 @@ function Area({
   placeholder?: string;
   dir?: "ltr" | "rtl";
 }) {
+  const locale = useLocale();
   return (
     <label className="block">
-      <span className="mb-1 block text-[13px] font-extrabold text-soft">{label}</span>
+      <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, label)}</span>
       <textarea
         name={name}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         rows={2}
-        placeholder={placeholder}
+        placeholder={placeholder ? translate(locale, placeholder) : undefined}
         dir={dir}
         className="w-full rounded-xl border border-line bg-card px-3 py-2.5 text-[13px] font-semibold outline-none focus:border-rose"
       />

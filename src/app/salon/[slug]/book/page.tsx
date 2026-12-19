@@ -10,7 +10,7 @@ import { DAYS_AHEAD, bookableLeadMin, buildSlots, busyForRange, dayReasons, type
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
 import { CustomerNav } from "@/components/nav";
-import { customerPendingCount } from "@/lib/queries";
+import { customerPendingCount, hiddenImageUrls } from "@/lib/queries";
 
 export default async function BookPage({
   params,
@@ -38,6 +38,7 @@ export default async function BookPage({
   // that window is the lead time as well: nothing inside it is offered at all
   const leadMin = bookableLeadMin(rules.pendingCloseBeforeMin);
   const team = salon.staff.map((st) => st.id);
+  const hidden = await hiddenImageUrls(salon.staff.map((st) => st.photo));
   // one read of the salon's live bookings covers the whole window the picker shows
   const busy = await busyForRange(salon.id, new Date(now.getTime() - 3600000), new Date(now.getTime() + (DAYS_AHEAD + 1) * 86400000), {
     ttlMs: rules.pendingTtlMin * 60000,
@@ -135,7 +136,14 @@ export default async function BookPage({
         todayIso={`${partsIn(now, tz).y}-${String(partsIn(now, tz).m).padStart(2, "0")}-${String(partsIn(now, tz).d).padStart(2, "0")}`}
         timezone={tz}
         tzLabel={tz === "Africa/Cairo" ? null : tzCity(tz)}
-        staff={salon.staff.map((st) => ({ id: st.id, name: st.name, title: st.title, photo: st.photo, rating: st.rating }))}
+        staff={salon.staff.map((st) => ({
+          id: st.id,
+          name: st.name,
+          title: st.title,
+          // a portrait still waiting for approval is not shown here either
+          photo: st.photo && !hidden.has(st.photo) ? st.photo : null,
+          rating: st.rating,
+        }))}
       />
       <CustomerNav pending={pending} />
     </div>

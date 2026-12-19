@@ -129,16 +129,17 @@ export async function GET(req: Request) {
       [],
       ["البند", "المبلغ بالجنيه"],
       // the same three blocks the screen shows, in the same order, so a reader who
-      // exports the statement reads what she read on the phone
+      // exports the statement reads what she read on the phone. One sign rule as well:
+      // every figure is positive, and a line that takes money away says so in its label.
       ...st.blocks.flatMap((b) => [
         [b.ar, ""],
-        ...b.lines.map((l) => [`  ${l.ar}`, l.amount / 100] as (string | number)[]),
+        ...b.lines.map((l) => [`  ${l.ar}${l.amount < 0 ? " — خصم" : ""}`, Math.abs(l.amount) / 100] as (string | number)[]),
         [b.totalAr, b.total / 100] as (string | number)[],
         [],
       ]),
-      ["النتيجة (موجب = مستحق لك، سالب = مستحق عليك)", st.net / 100],
+      [st.net > 0 ? "النتيجة — مستحق لك" : st.net < 0 ? "النتيجة — مستحق عليك للمنصة" : "النتيجة — الحساب متساوي", Math.abs(st.net) / 100],
       ["اتحوّل", st.transferred / 100],
-      ["الباقي", st.balance / 100],
+      [st.balance > 0 ? "الباقي لك" : st.balance < 0 ? "الباقي عليك" : "مفيش باقي", Math.abs(st.balance) / 100],
       [],
       ["التوصيل — خط المنصة (مش من حقك ولا عليك)", st.delivery.fee / 100],
       ["  منه مع المنصة", st.delivery.withPlatform / 100],

@@ -31,6 +31,10 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
   const lastTransfer = sp.done === "transfer" ? await db.salonTransfer.findFirst({ orderBy: { recordedAt: "desc" } }) : null;
   const owed = money.owedBySalons;
   const own = money.ownShop;
+  // what is left to pay out. It can be negative: the platform may already have transferred
+  // more than this month's payable. The label says which of the two it is, and the figure
+  // stays positive — a minus here used to read as a broken number.
+  const leftToPay = money.totals.payable - money.totals.transferred;
 
   const pile = (title: ReactNode, sub: ReactNode, total: number, tone: string, rows: { k: string; l: ReactNode; v: number }[], foot?: { l: ReactNode; v: number }) => (
     <div className="mx-[22px] mt-2 rounded-2xl bg-white/[.07] p-3">
@@ -69,12 +73,13 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
       <div className="px-[22px] pt-5 md:px-0">
         <h1 className="font-kufi text-[19px] font-bold"><T ar="فلوس المنصة" /></h1>
         <div className="mt-1 text-[13px] font-semibold text-white/45">
-          <T ar="شهر" /> <span className="num">{periodLabel(period)}</span> · <T ar="من الحجوزات والمتجر والاشتراكات" />
+          {en ? null : <><T ar="شهر" /> </>}
+          <span className="num">{periodLabel(period, locale)}</span> · <T ar="من الحجوزات والمتجر والاشتراكات" />
         </div>
         <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {months.map((m) => (
             <Link key={m} href={`/admin/money?period=${m}`} className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold ${m === period ? "bg-white/15 text-white" : "bg-white/[.06] text-white/50"}`}>
-              {periodLabel(m)}
+              {periodLabel(m, locale)}
             </Link>
           ))}
         </div>
@@ -169,8 +174,10 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
             <span className="num font-bold text-white/80"><Price p={money.totals.transferred} /></span>
           </div>
           <div className="flex items-center justify-between border-t border-white/10 pt-1">
-            <span className="font-bold"><T ar="الباقي للصالونات" /></span>
-            <span className="num font-extrabold"><Price p={money.totals.payable - money.totals.transferred} /></span>
+            <span className="font-bold">
+              {leftToPay < 0 ? <T ar="اتحوّل أكتر من مستحق الشهر" /> : <T ar="الباقي للصالونات" />}
+            </span>
+            <span className="num font-extrabold"><Price p={Math.abs(leftToPay)} /></span>
           </div>
         </div>
         <div className="mt-2 rounded-xl bg-black/20 px-2.5 py-2 text-[12px] font-semibold leading-relaxed text-white/45">
@@ -223,7 +230,6 @@ export default async function AdminMoney({ searchParams }: { searchParams: Promi
                 <div className="flex items-center justify-between gap-2">
                   <span className="min-w-0 truncate text-[13px] font-bold">{r.name}</span>
                   <span className={`num shrink-0 text-[13px] font-extrabold ${owes ? "text-warnon" : "text-okon"}`}>
-                    {owes ? "−" : ""}
                     <Price p={Math.abs(r.net)} />
                   </span>
                 </div>

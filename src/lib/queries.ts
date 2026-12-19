@@ -8,6 +8,7 @@ import { commissionFor } from "./money";
 import { getLocale } from "./locale";
 import { segmentByKey, serviceWhere } from "./wheel";
 import { districtsForCountry } from "./districts";
+import { unpublishedPhotoUrls } from "./photo-review";
 
 export const CATS = [
   { key: "all", label: "الكل", labelEn: "All" },
@@ -49,7 +50,8 @@ export function localized<T extends Record<string, any>>(salon: T, en: boolean):
  * needs them, so the number on screen always matches the list underneath it.
  */
 /**
- * The images the platform has taken down, as a set of URLs.
+ * The images a public screen must not render, as a set of URLs: the ones the platform took
+ * down, and the ones still waiting for approval (or turned down) in the photo queue.
  *
  * A flag is matched on the exact URL it was raised against, so a salon that replaces a
  * taken-down photo gets the new one shown without anyone clearing the old flag. Screens
@@ -58,8 +60,11 @@ export function localized<T extends Record<string, any>>(salon: T, en: boolean):
 export async function hiddenImageUrls(images: (string | null | undefined)[]): Promise<Set<string>> {
   const urls = [...new Set(images.filter((x): x is string => Boolean(x)))];
   if (urls.length === 0) return new Set();
-  const flags = await db.mediaFlag.findMany({ where: { clearedAt: null, image: { in: urls } }, select: { image: true } });
-  return new Set(flags.map((f) => f.image));
+  const [flags, waiting] = await Promise.all([
+    db.mediaFlag.findMany({ where: { clearedAt: null, image: { in: urls } }, select: { image: true } }),
+    unpublishedPhotoUrls(urls),
+  ]);
+  return new Set([...flags.map((f) => f.image), ...waiting]);
 }
 
 export async function reviewStats(ids: string[]) {
