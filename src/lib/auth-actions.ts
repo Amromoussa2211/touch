@@ -72,7 +72,7 @@ export async function verifyOtp(formData: FormData) {
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   if (!phone) redirect("/login");
   // guessing is counted per address as well as per code, so a fresh code does not reset the tries
-  const guessLimit = await take(await ipKey("otp:verify"), 25, 10 * 60 * 1000);
+  const guessLimit = await take(await ipKey("otp:verify"), CONFIG.otpIpVerifies, 10 * 60 * 1000);
   if (!guessLimit.ok) redirect("/login/otp?error=rate");
   if (code.length !== CONFIG.otpLength) redirect("/login/otp?error=code");
 
