@@ -94,7 +94,9 @@
   }
 }
 
-/* ---- brand splash: logo in, title, arabic name, gold line, tagline+footer, then a quiet breath ---- */
+/* ---- brand splash: logo in, title, arabic name, gold line, tagline+footer, then a quiet breath ----
+   The stagger ends at 1.2s and the splash holds until 1.3s before it fades (HOLD_MS in
+   splash.tsx): every line is on screen and settled before it goes. */
 @keyframes splashLogoIn {
   0% { opacity: 0; transform: scale(.82); }
   100% { opacity: 1; transform: scale(1); }
@@ -115,21 +117,40 @@
 .splash-logo {
   opacity: 0;
   animation:
-    splashLogoIn 620ms cubic-bezier(.22,.9,.28,1) 120ms forwards,
-    splashBreathe 3.4s ease-in-out 1.1s infinite;
+    splashLogoIn 480ms cubic-bezier(.22,.9,.28,1) 60ms forwards,
+    splashBreathe 3.4s ease-in-out 900ms infinite;
 }
-.splash-title { opacity: 0; animation: splashRise 520ms ease-out 620ms forwards; }
-.splash-arabic { opacity: 0; animation: splashRise 520ms ease-out 900ms forwards; }
-.splash-line { opacity: 0; transform-origin: center; animation: splashLine 640ms ease-out 1180ms forwards; }
-.splash-tag { opacity: 0; animation: splashRise 560ms ease-out 1420ms forwards; }
-.splash-foot { opacity: 0; animation: splashRise 560ms ease-out 1650ms forwards; }
+.splash-title { opacity: 0; animation: splashRise 420ms ease-out 200ms forwards; }
+.splash-arabic { opacity: 0; animation: splashRise 420ms ease-out 320ms forwards; }
+.splash-line { opacity: 0; transform-origin: center; animation: splashLine 460ms ease-out 430ms forwards; }
+.splash-tag { opacity: 0; animation: splashRise 520ms ease-out 560ms forwards; }
+.splash-foot { opacity: 0; animation: splashRise 480ms ease-out 720ms forwards; }
+
+/* a session that has already seen the splash: the layout sets this before the first paint */
+html.splash-seen .splash-root { display: none; }
+
+/*
+ * The splash must never be able to hold the app hostage. If the bundle never runs — blocked,
+ * a chunk that failed to load, an old cached page — no component timer will ever fire, so the
+ * overlay clears itself from CSS alone, and the inline script in the layout takes it out of the
+ * way as well. When the component does run it unmounts at 1.7s, before any of this matters, and
+ * a tap adds splash-away, which cancels this animation so the tap wins.
+ */
+@keyframes splashClear {
+  0% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.splash-root { animation: splashClear 320ms ease-out 1900ms forwards; }
+.splash-root.splash-away { animation: none; }
+html.splash-gone .splash-root { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
+  /* no travel and no scale: the whole splash is simply there, complete, from the first frame */
   .splash-logo, .splash-title, .splash-arabic, .splash-line, .splash-tag, .splash-foot {
-    animation-duration: 1ms;
-    animation-delay: 0ms;
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
-  .splash-logo { animation: none; opacity: 1; }
 }
 
 /* map pins: a small rose dot with a white ring, no default Leaflet box */

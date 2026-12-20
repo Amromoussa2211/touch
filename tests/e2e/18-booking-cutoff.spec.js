@@ -11,7 +11,6 @@ const { PrismaClient } = require("@prisma/client");
 
 const db = new PrismaClient();
 const SLUG = "layla-beauty";
-const TZ = "Africa/Cairo";
 const STEP_MIN = 30;
 const LEAD_MIN = 30;
 
@@ -39,6 +38,20 @@ function clockIn(date, tz) {
   const h12 = p.h % 12 === 0 ? 12 : p.h % 12;
   return `${h12}:${String(p.min).padStart(2, "0")} ${p.h < 12 ? "ص" : "م"}`;
 }
+/** "10 م" / "22:00" -> minutes from midnight, the way src/lib/hours.ts reads the salon's close */
+function parseCloseMinute(text) {
+  const s = (text ?? "").trim();
+  const clock = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (clock) return Math.min(24 * 60, Number(clock[1]) * 60 + Number(clock[2]));
+  const m = /^(\d{1,2})\s*(ص|م|am|pm)?/i.exec(s);
+  if (!m) return 22 * 60;
+  let h = Number(m[1]);
+  const pm = (m[2] ?? "م").toLowerCase() === "م" || (m[2] ?? "").toLowerCase() === "pm";
+  if (pm && h < 12) h += 12;
+  if (!pm && h === 12) h = 0;
+  if (h <= 0 || h > 24) return 22 * 60;
+  return h * 60;
+}
 
 test.describe.configure({ mode: "serial" });
 
@@ -46,27 +59,55 @@ test("a start the screen offers is never one the server is about to refuse", asy
   const salon = await db.salon.findFirst({ where: { slug: SLUG } });
   expect(salon, "the salon the test books at exists").toBeTruthy();
   const original = salon.pendingCloseBeforeMin;
+  const tz = salon.timezone ?? "Africa/Cairo";
+
+  // The week the booking engine uses: the salon's own rows, or the default week for the days
+  // it never set (10:00 to the close it already had). Mirrors src/lib/hours.ts.
+  const rows = await db.salonHours.findMany({ where: { salonId: salon.id } });
+  const week = Array.from({ length: 7 }, (_, weekday) => ({ weekday, openMin: 600, closeMin: Math.max(60, parseCloseMinute(salon.openUntil)), closed: false }));
+  for (const r of rows) if (r.weekday >= 0 && r.weekday < 7) week[r.weekday] = { weekday: r.weekday, openMin: r.openMin, closeMin: r.closeMin, closed: r.closed };
+
   try {
-    // put the lead time so the next start on the grid stops being bookable in ~20-60s:
-    // the exact window the audit hit, where the screen offered a time with no life left
+    // The boundary is the second start of the next open day, not "an hour from now on today".
+    // On today it late in the evening lands on the day's last start: nothing is left behind it
+    // to assert against, and the setup itself runs out of minutes. That is what made CI red at
+    // 19:28 and green on the same commit at 18:26. A future day always has starts after the
+    // boundary, and its lead is always hours, at any hour the suite runs.
     const now = new Date();
-    const probe = new Date(now.getTime() + (LEAD_MIN + STEP_MIN) * 60000);
-    const pp = partsIn(probe, TZ);
-    const gridMin = Math.ceil((pp.h * 60 + pp.min) / STEP_MIN) * STEP_MIN;
-    const boundary = utcFromZoned(TZ, pp.y, pp.m, pp.d, Math.floor(gridMin / 60), gridMin % STEP_MIN);
-    const lead = Math.floor((boundary.getTime() - now.getTime()) / 60000) - 1;
-    expect(lead, "the setup lead leaves the boundary a little life").toBeGreaterThan(LEAD_MIN);
+    let target = null;
+    for (let d = 1; d <= 7 && !target; d++) {
+      const p = partsIn(new Date(now.getTime() + d * 86400000), tz);
+      const weekday = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+      const day = week[weekday];
+      // room for the boundary and at least one start after it, with a long service in mind
+      if (!day || day.closed || day.closeMin - day.openMin < 4 * 60) continue;
+      const at = (min) => utcFromZoned(tz, p.y, p.m, p.d, Math.floor(min / 60), min % 60);
+      target = {
+        dayIndex: d,
+        boundary: at(day.openMin + STEP_MIN),
+        boundaryLabel: clockIn(at(day.openMin + STEP_MIN), tz),
+        firstLabel: clockIn(at(day.openMin), tz),
+      };
+    }
+    expect(target, "a day in the salon's window is open with room to book").toBeTruthy();
+
+    const lead = Math.floor((target.boundary.getTime() - now.getTime()) / 60000) - 1;
+    expect(lead, "the boundary is still an hour or more away").toBeGreaterThan(LEAD_MIN);
     await db.salon.update({ where: { id: salon.id }, data: { pendingCloseBeforeMin: lead } });
 
     await signIn(page, ACCOUNTS.customer);
     await page.goto(`/salon/${SLUG}/book`);
     await page.waitForURL(/\/book/);
     const grid = page.locator("div.grid.grid-cols-3 button");
-    await grid.first().waitFor({ timeout: 15000 });
+    const chip = page.locator(`button[data-day="${target.dayIndex}"]`);
+    await chip.first().waitFor({ timeout: 15000 });
+    await chip.first().click();
+    await page.waitForTimeout(300); // the day is client-side state, not a navigation
     const offered = (await grid.allInnerTexts()).map((t) => t.trim()).filter(Boolean);
-    const boundaryLabel = clockIn(boundary, TZ);
+    expect(offered.length, "the day still offers times").toBeGreaterThan(0);
 
-    expect(offered, "the boundary start is not offered while it is about to expire").not.toContain(boundaryLabel);
+    expect(offered, "the boundary start is not offered while it is about to expire").not.toContain(target.boundaryLabel);
+    expect(offered, "the start before the boundary is not offered either").not.toContain(target.firstLabel);
     expect(offered.length, "the day still offers times after it").toBeGreaterThan(0);
 
     // and the first time it does offer still has a full slot step of life in it
@@ -94,6 +135,16 @@ test("a refused booking comes back with the service and the stylist still chosen
   const staffButtons = page.locator("button:has(img[alt])");
   if ((await staffButtons.count()) > 1) await staffButtons.nth(1).click();
   const grid = page.locator("div.grid.grid-cols-3 button");
+  // a day that still has a free start, the same way the screen offers one: late in the evening
+  // today has none left, and the salon's row can still be inside the server's 60s cache from
+  // the test above, which holds a long lead time
+  for (let d = 0; d < 7; d++) {
+    const chip = page.locator(`button[data-day="${d}"]`);
+    if ((await chip.count()) === 0) break;
+    await chip.first().click();
+    await page.waitForTimeout(250);
+    if ((await grid.count()) > 0) break;
+  }
   await grid.first().click();
   await page.waitForTimeout(300);
 

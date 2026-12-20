@@ -50,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           // before the first paint: follow the phone when the user has not chosen
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;if(!d.dataset.theme){var s=localStorage.getItem("touch_theme");if(s){d.dataset.theme=s;}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){d.dataset.theme="dark";}}if(!d.dataset.brand){d.dataset.brand=localStorage.getItem("touch_brand")||"violet";}}catch(e){}})();`,
+            __html: `(function(){try{var d=document.documentElement;if(!d.dataset.theme){var s=localStorage.getItem("touch_theme");if(s){d.dataset.theme=s;}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){d.dataset.theme="dark";}}if(!d.dataset.brand){d.dataset.brand=localStorage.getItem("touch_brand")||"violet";}try{if(sessionStorage.getItem("touch_splash_seen")==="1"){d.className+=" splash-seen";}}catch(e){}setTimeout(function(){d.className+=" splash-gone";},2600);}catch(e){}})();`,
           }}
         />
         <link rel="preload" href="/fonts/noto-sans-arabic-400-arabic.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

@@ -10,9 +10,14 @@ import { useEffect } from "react";
  * a slower shadow behind it and a small star trail when it moves fast.
  *
  * Nothing here reads the database, the session or the locale: it is a cursor layer that
- * sits above whatever screen is rendered. Reduced motion rests the butterfly, and on a
- * touch screen a finger drag steers it (the touch events are passive, so scrolling still
- * works under the finger).
+ * sits above whatever screen is rendered.
+ *
+ * It moves on its own wherever nothing else moves it. A desktop cursor steers it; a phone has
+ * no cursor, so there it flies itself, from the first frame, over a patch a finger can move
+ * (the touch events are passive, so scrolling still works under the finger). A person who
+ * asked the system for reduced motion gets the same flight at a third of the speed and a
+ * fraction of the distance: the butterfly stays alive rather than freezing into a stuck
+ * picture, which is what it looked like inside the Android app.
  */
 
 const SRC = 480; // the butterfly is drawn in a 480 x 480 box
@@ -124,6 +129,8 @@ export function ButterflyCursor() {
     if (!ctx) return;
 
     const reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // a phone has no cursor: nothing the butterfly follows will ever move there by itself
+    const touchMQ = window.matchMedia("(hover: none), (pointer: coarse)");
     let W = 0;
     let H = 0;
     let dpr = 1;
@@ -141,8 +148,12 @@ export function ButterflyCursor() {
       stars: [] as { x: number; y: number; vx: number; vy: number; r: number; rot: number; spin: number; max: number; life: number; color: string }[],
       last: 0,
       lastMove: 0,
-      idleAnchor: null as null | { x: number; y: number; t: number },
-      moving: !reduceMQ.matches,
+      // a person who asked the system for less motion still gets a slow, small flutter. A
+      // butterfly frozen mid-air reads as a broken picture, not as calm.
+      calm: reduceMQ.matches,
+      touch: touchMQ.matches,
+      /** the centre of the butterfly's own flight, moved by a tap */
+      anchor: { x: 0, y: 0 },
       starsOn: true,
       shadowOn: true,
       tx: 0,
@@ -240,28 +251,27 @@ export function ButterflyCursor() {
     }
 
     function update(dt: number, now: number) {
+      const t = now / 1000;
       const idle = (now - st.lastMove) / 1000;
-      if (idle > 3 && st.moving) {
-        if (!st.idleAnchor) st.idleAnchor = { x: st.px, y: st.py, t: now };
-        const d = (now - st.idleAnchor.t) / 1000;
-        st.px = clamp(st.idleAnchor.x + Math.sin(d * 0.55) * W * 0.17, 40, W - 40);
-        st.py = clamp(st.idleAnchor.y + Math.sin(d * 0.85 + 1.2) * H * 0.11, 40, H - 40);
-      } else {
-        st.idleAnchor = null;
-      }
 
       let tx: number;
       let ty: number;
-      if (st.moving) {
+      if (st.touch || idle > 3) {
+        // Its own flight. A phone has no cursor, and a page left alone has none either, so
+        // the butterfly flies itself: the centre wanders slowly and it flits around that,
+        // which is what it does beside a cursor on the desktop. Calm mode keeps the same
+        // shape at a fraction of the size and a third of the speed.
+        const ax = clamp(st.anchor.x + Math.sin(t * 0.21 + 0.7) * W * 0.08, size * 0.6, W - size * 0.6);
+        const ay = clamp(st.anchor.y + Math.sin(t * 0.17 + 2.1) * H * 0.06, size * 0.7, H - size * 0.7);
+        tx = ax + Math.sin(t * (st.calm ? 0.3 : 0.85)) * W * (st.calm ? 0.04 : 0.19);
+        ty = ay + Math.sin(t * (st.calm ? 0.42 : 1.25) + 1.2) * H * (st.calm ? 0.025 : 0.11);
+      } else {
         const ox = size * (st.near ? 0.46 : 0.28);
         const oy = size * (st.near ? 0.34 : 0.24);
         tx = st.px + ox;
         ty = st.py + oy;
         if (tx > W - size * 0.62) tx = st.px - ox;
         if (ty > H - size * 0.55) ty = st.py - oy;
-      } else {
-        tx = W / 2;
-        ty = H * 0.36;
       }
 
       // never sit on a field, a label or a validation line: a few times a second, look at
@@ -275,8 +285,10 @@ export function ButterflyCursor() {
       tx = st.tx;
       ty = st.ty;
 
-      st.vx += ((tx - st.x) * 13 - st.vx * 4.6) * dt;
-      st.vy += ((ty - st.y) * 13 - st.vy * 4.6) * dt;
+      const pull = st.calm ? 3.4 : 13;
+      const drag = st.calm ? 2.4 : 4.6;
+      st.vx += ((tx - st.x) * pull - st.vx * drag) * dt;
+      st.vy += ((ty - st.y) * pull - st.vy * drag) * dt;
       st.x += st.vx * dt;
       st.y += st.vy * dt;
 
@@ -288,7 +300,7 @@ export function ButterflyCursor() {
       st.sy += st.svy * dt;
 
       const speed = Math.sqrt(st.vx * st.vx + st.vy * st.vy);
-      if (st.starsOn && st.moving && speed > 200 && Math.random() < Math.min(0.95, speed / 1200)) spawnStar();
+      if (st.starsOn && !st.calm && speed > 200 && Math.random() < Math.min(0.95, speed / 1200)) spawnStar();
 
       for (let i = st.stars.length - 1; i >= 0; i--) {
         const s = st.stars[i];
@@ -361,8 +373,8 @@ export function ButterflyCursor() {
 
       const scale = size / SRC;
       const tilt = (clamp(st.vx * 0.011, -7, 7) * Math.PI) / 180;
-      const w = st.moving ? t * 9 : 1.15;
-      const bob = st.moving ? Math.sin(t * 4.5) * 1.7 : 0;
+      const w = t * (st.calm ? 2.4 : 9);
+      const bob = Math.sin(t * (st.calm ? 1.7 : 4.5)) * (st.calm ? 0.7 : 1.7);
 
       ctx!.save();
       ctx!.translate(st.x, st.y + bob);
@@ -382,7 +394,7 @@ export function ButterflyCursor() {
         cum += dw;
       }
 
-      const bodyScale = 1 + (st.moving ? Math.sin(w) * 0.02 : 0);
+      const bodyScale = 1 + Math.sin(w) * 0.02;
       ctx!.drawImage(bodyCanvas, -size / 2, (-size / 2) * bodyScale, size, size * bodyScale);
       ctx!.restore();
       ctx!.globalAlpha = 1;
@@ -404,6 +416,13 @@ export function ButterflyCursor() {
       st.lastMove = performance.now();
       const el = e.target as Element | null;
       st.near = !!(el && el.closest && el.closest("button, a, .btn"));
+      if (st.touch) moveAnchorTo(e.clientX, e.clientY);
+    }
+
+    /** a finger on the glass moves the butterfly's patch, so it flies over the spot touched */
+    function moveAnchorTo(x: number, y: number) {
+      st.anchor.x = clamp(x - size * 0.35, size * 0.6, W - size * 0.6);
+      st.anchor.y = clamp(y - size * 0.85, size * 0.7, H - size * 0.7);
     }
 
     // iOS Safari does not always deliver pointermove during a finger drag (it scrolls),
@@ -416,6 +435,7 @@ export function ButterflyCursor() {
       st.lastMove = performance.now();
       const el = e.target as Element | null;
       st.near = !!(el && el.closest && el.closest("button, a, .btn"));
+      if (st.touch) moveAnchorTo(t.clientX, t.clientY);
     }
 
     function onTouchEnd() {
@@ -423,7 +443,11 @@ export function ButterflyCursor() {
     }
 
     function onMotionPref(e: MediaQueryListEvent) {
-      st.moving = !e.matches;
+      st.calm = e.matches;
+    }
+
+    function onTouchPref(e: MediaQueryListEvent) {
+      st.touch = e.matches;
     }
 
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -433,10 +457,13 @@ export function ButterflyCursor() {
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("resize", resize);
     if (reduceMQ.addEventListener) reduceMQ.addEventListener("change", onMotionPref);
+    if (touchMQ.addEventListener) touchMQ.addEventListener("change", onTouchPref);
 
     resize();
     st.px = W * 0.5;
     st.py = H * 0.42;
+    st.anchor.x = W * 0.5;
+    st.anchor.y = H * 0.4;
     st.x = st.px + size * 0.28;
     st.y = st.py + size * 0.24;
     st.sx = st.x + size * 0.1;
@@ -467,6 +494,7 @@ export function ButterflyCursor() {
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("resize", resize);
       if (reduceMQ.removeEventListener) reduceMQ.removeEventListener("change", onMotionPref);
+      if (touchMQ.removeEventListener) touchMQ.removeEventListener("change", onTouchPref);
     };
   }, []);
 
