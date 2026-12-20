@@ -1,0 +1,129 @@
+name: android apk
+
+# Touch's Android app: a Trusted Web Activity that opens https://touch-eight-orpin.vercel.app
+# fullscreen, with no browser bar, once the site vouches for it at /.well-known/assetlinks.json.
+# It is the live site in an app shell, so it follows every deploy with no rebuild.
+#
+# Nothing is published to Google Play. The APK is attached to a GitHub release and the phone
+# installs it by sideloading.
+#
+# The signing key is not in the repo. ANDROID_KEYSTORE_BASE64 (the .jks, base64), the
+# ANDROID_KEYSTORE_PASSWORD and the ANDROID_KEY_ALIAS are repository secrets. If that key is
+# lost, a phone with Touch already installed refuses any build signed by a new one until Touch
+# is uninstalled first: Android does not allow an update under a different certificate.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name the phone shows, e.g. 1.0.1"
+        default: "1.0.0"
+        required: true
+      version_code:
+        description: "Version code. Must be higher than the build already installed on the phone."
+        default: "1"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: java 17, what the Android Gradle Plugin needs
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: android sdk
+        uses: android-actions/setup-android@v3
+
+      - name: the sdk the TWA template builds against
+        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+
+      - name: the signing key, from the repository secrets
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > touch-release.jks
+          keytool -list -keystore touch-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS"
+
+      - name: bubblewrap
+        run: npm install --global @bubblewrap/cli@1.28.1
+
+      - name: point bubblewrap at the java and the sdk that are already here
+        run: |
+          mkdir -p "$HOME/.bubblewrap"
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
+          cat "$HOME/.bubblewrap/config.json"
+
+      - name: stamp the version on the manifest
+        working-directory: android
+        env:
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          node -e 'const fs=require("fs");const f="twa-manifest.json";const m=JSON.parse(fs.readFileSync(f,"utf8"));m.appVersionName=process.env.VERSION_NAME;m.appVersionCode=Number(process.env.VERSION_CODE);fs.writeFileSync(f,JSON.stringify(m,null,2)+"\n")'
+
+      - name: build and sign
+        working-directory: android
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: bubblewrap build --skipPwaValidation
+
+      - name: the APK has to be signed by the key the site vouches for
+        working-directory: android
+        run: |
+          APKSIGNER="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | head -1)"
+          "$APKSIGNER" verify --print-certs app-release-signed.apk | tee certs.txt
+          FROM_APK="$(grep -m1 'SHA-256 digest' certs.txt | sed 's/.*: *//' | tr -d ' \n' | sed 's/\(..\)/\1:/g; s/:$//' | tr '[:lower:]' '[:upper:]')"
+          FROM_SITE="$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' ../src/app/.well-known/assetlinks.json/route.ts | head -1)"
+          echo "signed by:  $FROM_APK"
+          echo "site lists: $FROM_SITE"
+          test -n "$FROM_SITE" || { echo "::error::no fingerprint in the assetlinks route"; exit 1; }
+          test "$FROM_APK" = "$FROM_SITE" || { echo "::error::the APK is signed by a key the site does not list, so the app would open with a browser bar"; exit 1; }
+
+      - name: keep the APK on the run as well
+        uses: actions/upload-artifact@v4
+        with:
+          name: touch-apk-${{ inputs.version_name }}
+          path: android/app-release-signed.apk
+          retention-days: 30
+
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          APK="touch-$VERSION_NAME.apk"
+          cp android/app-release-signed.apk "$APK"
+          {
+            echo "Touch $VERSION_NAME for Android, version code $VERSION_CODE."
+            echo ""
+            echo "This is the live site in an app shell. It opens touch-eight-orpin.vercel.app"
+            echo "fullscreen and follows every deploy, so it never needs rebuilding when the site changes."
+            echo ""
+            echo "To install: open this page on the phone, download the APK below, tap it, and allow"
+            echo "installing from this source when Android asks."
+            echo ""
+            echo "Signed with the Touch release key, SHA-256:"
+            echo "F3:58:2A:29:B7:2D:47:DE:DB:21:BB:8D:77:1E:E5:D3:0F:0F:BE:4F:66:B0:7C:36:AC:BB:CA:2E:90:5B:AE:51"
+          } > notes.md
+          if gh release view "android-v$VERSION_NAME" > /dev/null 2>&1; then
+            gh release upload "android-v$VERSION_NAME" "$APK" --clobber
+          else
+            gh release create "android-v$VERSION_NAME" "$APK" \
+              --title "Touch $VERSION_NAME for Android" \
+              --notes-file notes.md
+          fi
+          gh release view "android-v$VERSION_NAME" --json url,tagName,assets --jq '"release: \(.url)  tag: \(.tagName)  assets: \([.assets[].name] | join(", "))"'
