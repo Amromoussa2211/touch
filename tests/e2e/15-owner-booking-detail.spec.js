@@ -8,7 +8,7 @@
 // These tests walk it the way the salon does: the appointment is in Upcoming, it opens
 // its own screen, and that screen is where the salon answers it.
 const { test, expect } = require("@playwright/test");
-const { ACCOUNTS, signIn } = require("./helpers");
+const { ACCOUNTS, signIn, salonOfOwner, manualBookingNow } = require("./helpers");
 
 test("a confirmed appointment for tomorrow is in Upcoming, and it opens its own screen", async ({ page }) => {
   await signIn(page, ACCOUNTS.salonOwner);
@@ -62,27 +62,38 @@ test("a request for tomorrow is answered from its own screen and lands in Upcomi
 });
 
 test("today's booking opens its own screen, and the payment is taken from there", async ({ page }) => {
-  await signIn(page, ACCOUNTS.salonOwner);
+  // a walk-in recorded at a real opening minute of today, so the spec holds at any hour
+  const salon = await salonOfOwner(ACCOUNTS.salonOwner);
+  const { startsAt, restore } = await manualBookingNow(salon);
 
-  // the salon books a walk-in for now, the way it records a phone call
-  await page.goto("/owner/new-booking");
-  await expect(page.getByText("حجز من الصالون")).toBeVisible({ timeout: 20_000 });
-  await page.locator('input[name="name"]').fill("نادية سامي");
-  await page.locator('input[name="phone"]').fill("01000003988");
-  await page.getByRole("button", { name: "سجلي الحجز" }).click();
-  await page.waitForURL(/\/owner\?tab=today&done=manual/, { timeout: 30_000 });
+  try {
+    await signIn(page, ACCOUNTS.salonOwner);
 
-  // the appointment the salon just made opens its own screen, wherever the day list put it
-  const link = page.locator('a[href^="/owner/bookings/"]').filter({ hasText: "نادية سامي" }).first();
-  await expect(link).toBeVisible({ timeout: 20_000 });
-  await link.click();
-  await page.waitForURL(/\/owner\/bookings\/[^/]+$/, { timeout: 20_000 });
+    // the salon books a walk-in for now, the way it records a phone call
+    await page.goto("/owner/new-booking");
+    await expect(page.getByText("حجز من الصالون")).toBeVisible({ timeout: 20_000 });
+    await page.locator('input[name="name"]').fill("نادية سامي");
+    await page.locator('input[name="phone"]').fill("01000003988");
+    // the field's own min is this minute; the server allows ten minutes of grace on a start
+    await page.locator('input[name="startsAt"]').evaluate((el) => el.removeAttribute("min"));
+    await page.locator('input[name="startsAt"]').fill(startsAt);
+    await page.getByRole("button", { name: "سجلي الحجز" }).click();
+    await page.waitForURL(/\/owner\?tab=today&done=manual/, { timeout: 30_000 });
 
-  // the screen is the appointment, and it offers the next step the day list offers: the
-  // visit is answered once its own time has come, and until then the screen says so
-  await expect(page.getByText("ملف العميلة")).toBeVisible();
-  await expect(page.getByText("نادية سامي").first()).toBeVisible();
-  const attended = page.getByRole("button", { name: "حضرت" });
-  const notYet = page.getByText(/لسه ميعادها مجاش/);
-  await expect(attended.or(notYet).first()).toBeVisible({ timeout: 20_000 });
+    // the appointment the salon just made opens its own screen, wherever the day list put it
+    const link = page.locator('a[href^="/owner/bookings/"]').filter({ hasText: "نادية سامي" }).first();
+    await expect(link).toBeVisible({ timeout: 20_000 });
+    await link.click();
+    await page.waitForURL(/\/owner\/bookings\/[^/]+$/, { timeout: 20_000 });
+
+    // the screen is the appointment, and it offers the next step the day list offers: the
+    // visit is answered once its own time has come, and until then the screen says so
+    await expect(page.getByText("ملف العميلة")).toBeVisible();
+    await expect(page.getByText("نادية سامي").first()).toBeVisible();
+    const attended = page.getByRole("button", { name: "حضرت" });
+    const notYet = page.getByText(/لسه ميعادها مجاش/);
+    await expect(attended.or(notYet).first()).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await restore();
+  }
 });
