@@ -1,19 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { T, useLocale } from "@/components/t";
+import { useLocale } from "@/components/t";
 import { dirOf } from "@/lib/i18n";
 
 const SEEN_KEY = "touch_splash_seen";
-const HOLD_MS = 800; // how long the splash stays before it fades (kept short: it used to hold LCP for 2.6s)
-const FADE_MS = 550;
+// the last line of the splash lands at 1.2s (see the splash-* rules in globals.css), so the
+// hold has to outlast it: it used to be 800ms, which faded the screen out before the tagline
+// and the footer had animated in, so the splash read as a logo on a burgundy ground
+const HOLD_MS = 1300;
+const FADE_MS = 420;
 
 /**
- * Brand splash shown once per browser session, on top of whatever screen loaded.
- * Pure CSS animation, no libraries. Timers are cleared on unmount.
+ * Brand splash: burgundy ground, the rose logo with its white T, the name in both scripts,
+ * the tagline, and the "made with love" footer with the version.
+ *
+ * It is rendered on the server as well as in the browser, so it is already in the first paint
+ * and the Android app's own launch screen hands over to it with no flash of the home screen
+ * underneath. A session that has already seen it carries `splash-seen` on <html>, set by the
+ * inline script in the layout before the first paint, which keeps it out of the way.
  */
 export function Splash() {
-  const [phase, setPhase] = useState<"hidden" | "in" | "out">("hidden");
+  const [phase, setPhase] = useState<"in" | "out" | "hidden">("in");
   const locale = useLocale();
   const version = process.env.NEXT_PUBLIC_APP_VERSION ?? "1.0.0";
 
@@ -24,9 +32,11 @@ export function Splash() {
     } catch {
       seen = false;
     }
-    if (seen) return;
+    if (seen) {
+      setPhase("hidden");
+      return;
+    }
 
-    const raf = requestAnimationFrame(() => setPhase("in"));
     const outTimer = window.setTimeout(() => setPhase("out"), HOLD_MS);
     const doneTimer = window.setTimeout(() => {
       setPhase("hidden");
@@ -38,7 +48,6 @@ export function Splash() {
     }, HOLD_MS + FADE_MS);
 
     return () => {
-      cancelAnimationFrame(raf);
       window.clearTimeout(outTimer);
       window.clearTimeout(doneTimer);
     };
@@ -50,7 +59,7 @@ export function Splash() {
     <div
       aria-hidden
       dir={dirOf(locale)}
-      className={`fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#200F17] transition-opacity duration-500 ${
+      className={`splash-root fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#200F17] transition-opacity duration-[420ms] ${
         phase === "out" ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
@@ -66,10 +75,11 @@ export function Splash() {
 
       <p dir="ltr" className="splash-tag mt-5 text-[13px] font-semibold tracking-[0.14em] text-[#CBB6BD] uppercase">Salons &amp; spas near you</p>
 
-      <div className="splash-foot absolute inset-x-0 bottom-[54px] flex flex-col items-center gap-1.5">
+      {/* the phone's gesture bar eats the last few pixels: the footer sits above it */}
+      <div className="splash-foot absolute inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] flex flex-col items-center gap-1.5">
         <span dir="ltr" className="text-[13px] font-semibold text-[#A99099]">Made with love ❤️</span>
-        <span className="font-kufi text-[13px] font-semibold text-[#A99099]"><T ar="صُنع بالحب ❤️" /></span>
-        <span className="mt-1 text-[13px] font-semibold tracking-[0.12em] text-[#7C6670]">Version {version}</span>
+        <span dir="rtl" className="font-kufi text-[13px] font-semibold text-[#A99099]">صُنع بالحب ❤️</span>
+        <span dir="ltr" className="mt-1 text-[13px] font-semibold tracking-[0.12em] text-[#7C6670]">Version {version}</span>
       </div>
     </div>
   );
