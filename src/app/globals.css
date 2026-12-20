@@ -129,6 +129,21 @@
 /* a session that has already seen the splash: the layout sets this before the first paint */
 html.splash-seen .splash-root { display: none; }
 
+/*
+ * The splash must never be able to hold the app hostage. If the bundle never runs — blocked,
+ * a chunk that failed to load, an old cached page — no component timer will ever fire, so the
+ * overlay clears itself from CSS alone, and the inline script in the layout takes it out of the
+ * way as well. When the component does run it unmounts at 1.7s, before any of this matters, and
+ * a tap adds splash-away, which cancels this animation so the tap wins.
+ */
+@keyframes splashClear {
+  0% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.splash-root { animation: splashClear 320ms ease-out 1900ms forwards; }
+.splash-root.splash-away { animation: none; }
+html.splash-gone .splash-root { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   /* no travel and no scale: the whole splash is simply there, complete, from the first frame */
   .splash-logo, .splash-title, .splash-arabic, .splash-line, .splash-tag, .splash-foot {
