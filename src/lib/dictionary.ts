@@ -2247,4 +2247,19 @@ export const EN: Record<string, string> = {
   "متغير النشر:": "Deploy variable:",
   "آخر تغيير:": "Last change:",
   "سجل التغييرات كله في صفحة السجل: كل تعديل بيسجل مين عمله وإمتى والقيمة القديمة والجديدة.": "The full history is on the audit page: every change records who made it, when, and the old and new value.",
+
+  // --- one appointment's own screen: the owner opens it from any list (20 Dec 2026) ---
+  "الحجز": "Booking",
+  "من التطبيق": "From the app",
+  "مع": "With",
+  "بيتي": "Home visit",
+  "عمولة Touch": "Touch commission",
+  "بند لوحده في كشف الحساب": "its own line on the statement",
+  "الدفع كاش — من غير عمولة": "Cash payment — no commission",
+  "طلب حجز مستني ردك": "A booking request waiting for your answer",
+  "الزيارة دي خلصت؟": "Is this visit done?",
+  "الحضور والدفع بيتفتحوا من وقت الميعاد": "Attendance and payment open at the appointment's own time",
+  "كلميها على واتساب": "Message her on WhatsApp",
+  "راجعي كشف الحساب": "Check the statement",
+  "عمولة Touch على الدفع بالكارت بس": "Touch commission applies to card payments only",
 };

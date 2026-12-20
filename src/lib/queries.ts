@@ -384,9 +384,14 @@ export async function ownerLists(salonId: string, tz = "Africa/Cairo") {
   const open = ["PENDING", "CONFIRMED"] as const;
 
   // today and tomorrow are one contiguous window: one round trip, split here
-  const [twoDays, upcoming, done, missed] = await Promise.all([
+  const [twoDays, upcoming, pendingLater, done, missed] = await Promise.all([
     db.booking.findMany({ where: { salonId, startsAt: { gte: start, lt: tomorrowEnd } }, orderBy: { startsAt: "asc" }, include }),
-    db.booking.findMany({ where: { salonId, startsAt: { gte: tomorrowEnd }, status: { in: [...open] } }, orderBy: { startsAt: "asc" }, take: 30, include }),
+    // every confirmed appointment after today, tomorrow included: one confirmed for tomorrow
+    // is an upcoming appointment, and it used to fall in the gap between "today" and "later"
+    db.booking.findMany({ where: { salonId, startsAt: { gte: end }, status: "CONFIRMED" }, orderBy: { startsAt: "asc" }, take: 50, include }),
+    // a request for a day after tomorrow still needs an answer, and it is an answer to give
+    // today, so it belongs with the other waiting requests rather than in the upcoming list
+    db.booking.findMany({ where: { salonId, startsAt: { gte: tomorrowEnd }, status: "PENDING" }, orderBy: { startsAt: "asc" }, take: 20, include }),
     db.booking.findMany({ where: { salonId, status: { in: ["COMPLETED", "NO_SHOW", "UNRESOLVED", "DECLINED", "CANCELLED"] } }, orderBy: { startsAt: "desc" }, take: 20, include }),
     db.booking.findMany({
       where: { salonId, startsAt: { lt: now }, status: { in: [...open] } },
@@ -397,7 +402,7 @@ export async function ownerLists(salonId: string, tz = "Africa/Cairo") {
   ]);
   const today = twoDays.filter((b) => b.startsAt < end);
   const tomorrow = twoDays.filter((b) => b.startsAt >= end);
-  return { today, tomorrow, upcoming, done, missed, start, end, now };
+  return { today, tomorrow, upcoming, pendingLater, done, missed, start, end, now };
 }
 
 export async function ownerStats(salonId: string, tz = "Africa/Cairo") {
