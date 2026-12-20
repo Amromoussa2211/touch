@@ -68,12 +68,17 @@ test("a customer books a slot on a day past the first week and picks a stylist",
   const originalLead = salon.pendingCloseBeforeMin;
   const originalHours = await db.salonHours.findFirst({ where: { salonId: salon.id, weekday } });
   const timeOff = await db.salonTimeOff.findMany({ where: { salonId: salon.id, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } } });
-  // on a fresh database the seed leaves no live booking this far out; this only clears what an
-  // earlier run of this same test left behind
-  const liveOnDay = await db.booking.findMany({
-    where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED"] }, startsAt: { gte: dayStart, lt: dayEnd } },
+  // The only booking rows this test may touch are its own leftovers from an earlier run. A
+  // seeded booking, or another customer's, is left exactly where it is, so the database comes
+  // out of this spec the way it went in and the specs after it count the rows they expect.
+  const me = await db.user.findFirst({ where: { phone: ACCOUNTS.customer }, select: { id: true } });
+  expect(me, "the customer this test signs in as exists").toBeTruthy();
+  const myLeftovers = await db.booking.findMany({
+    where: { salonId: salon.id, customerId: me.id, status: { in: ["PENDING", "CONFIRMED"] }, startsAt: { gte: dayStart, lt: dayEnd } },
     select: { id: true },
   });
+  // the booking this run makes, so the finally can take it back out again
+  let createdId = null;
 
   try {
     // the precondition: that weekday is open in the salon's week, nothing is off that day, and
@@ -84,7 +89,7 @@ test("a customer books a slot on a day past the first week and picks a stylist",
       update: { openMin: OPEN_MIN, closeMin: CLOSE_MIN, closed: false },
     });
     if (timeOff.length) await db.salonTimeOff.deleteMany({ where: { id: { in: timeOff.map((o) => o.id) } } });
-    if (liveOnDay.length) await db.booking.deleteMany({ where: { id: { in: liveOnDay.map((b) => b.id) } } });
+    if (myLeftovers.length) await db.booking.deleteMany({ where: { id: { in: myLeftovers.map((b) => b.id) } } });
     await db.salon.update({ where: { id: salon.id }, data: { pendingCloseBeforeMin: PLATFORM_LEAD_MIN } });
 
     await signIn(page, ACCOUNTS.customer);
@@ -98,7 +103,9 @@ test("a customer books a slot on a day past the first week and picks a stylist",
     const staff = page.locator("button:has(img[alt])");
     await expect(staff.nth(1), "the salon offers a stylist to pick").toBeVisible({ timeout: 20_000 });
     const picked = (await staff.nth(1).innerText()).split("\n")[0].trim();
-    expect(picked, "the picker names the stylist the booking will carry").toBe(wanted.name);
+    // the picker prints the stylist in the reader's language, so either stored name is the
+    // right answer; the assertion is that the screen and the row agree with each other
+    expect([wanted.name, wanted.nameEn].filter(Boolean), "the picker names the stylist the booking will carry").toContain(picked);
     await staff.nth(1).click();
 
     // the day: the chip the screen drew for it, not a date typed into the field
@@ -128,12 +135,16 @@ test("a customer books a slot on a day past the first week and picks a stylist",
 
     // and the row the server saved carries her id and a start more than a week out
     const bookingId = page.url().split("/booking/")[1].split(/[?#]/)[0];
+    createdId = bookingId;
     const saved = await db.booking.findUnique({ where: { id: bookingId } });
     expect(saved, "the booking was saved").toBeTruthy();
     expect(saved.staffId, "the saved booking records the stylist she picked").toBe(wanted.id);
     expect(saved.startsAt.getTime() - Date.now(), "the saved start is more than a week out").toBeGreaterThan(WEEK_MS);
   } finally {
-    // put the salon back exactly as it was found
+    // put the salon back exactly as it was found, and take this run's booking back out: it is
+    // not seed data, and a spec that runs after this one should see the same rows it would
+    // have seen without this file
+    if (createdId) await db.booking.deleteMany({ where: { id: createdId } });
     await db.salon.update({ where: { id: salon.id }, data: { pendingCloseBeforeMin: originalLead } });
     if (originalHours) {
       await db.salonHours.update({
