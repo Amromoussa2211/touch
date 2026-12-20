@@ -13,16 +13,21 @@ name: android apk
 # is uninstalled first: Android does not allow an update under a different certificate.
 
 on:
+  # pushing a tag like android-v1.0.1 builds and publishes that version, which is the way to
+  # trigger a build without a browser
+  push:
+    tags: ["android-v*"]
+  # or run it by hand, with the version typed in
   workflow_dispatch:
     inputs:
       version_name:
-        description: "Version name the phone shows, e.g. 1.0.1"
-        default: "1.0.0"
-        required: true
+        description: "Version name the phone shows, e.g. 1.0.1. Empty means take it from the android-v* tag."
+        required: false
+        default: ""
       version_code:
-        description: "Version code. Must be higher than the build already installed on the phone."
-        default: "1"
-        required: true
+        description: "Version code. Empty means the run number, which always goes up."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -65,11 +70,23 @@ jobs:
           printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
           cat "$HOME/.bubblewrap/config.json"
 
+      - name: work out which version this is
+        env:
+          INPUT_NAME: ${{ inputs.version_name }}
+          INPUT_CODE: ${{ inputs.version_code }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          NAME="$INPUT_NAME"
+          if [ -z "$NAME" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then NAME="${GITHUB_REF_NAME#android-v}"; fi
+          [ -n "$NAME" ] || { echo "::error::no version_name given, and this is not an android-v* tag"; exit 1; }
+          CODE="$INPUT_CODE"
+          [ -n "$CODE" ] || CODE="$RUN_NUMBER"
+          echo "VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "building $NAME ($CODE)"
+
       - name: stamp the version on the manifest
         working-directory: android
-        env:
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           node -e 'const fs=require("fs");const f="twa-manifest.json";const m=JSON.parse(fs.readFileSync(f,"utf8"));m.appVersionName=process.env.VERSION_NAME;m.appVersionCode=Number(process.env.VERSION_CODE);fs.writeFileSync(f,JSON.stringify(m,null,2)+"\n")'
 
@@ -95,15 +112,13 @@ jobs:
       - name: keep the APK on the run as well
         uses: actions/upload-artifact@v4
         with:
-          name: touch-apk-${{ inputs.version_name }}
+          name: touch-apk-${{ env.VERSION_NAME }}
           path: android/app-release-signed.apk
           retention-days: 30
 
       - name: publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_NAME: ${{ inputs.version_name }}
-          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           APK="touch-$VERSION_NAME.apk"
           cp android/app-release-signed.apk "$APK"
