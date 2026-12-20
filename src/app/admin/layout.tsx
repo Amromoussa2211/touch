@@ -21,7 +21,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       {/* a clear way out of the admin account: Amr switches to a customer to test */}
       <div className="flex items-center justify-between px-[22px] pt-3">
         <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-white/40">
-          <T ar="الداخل:" /> {user.name}
+          {/* on a phone the label costs the name its last letters; the name is the point */}
+          <span className="hidden sm:inline"><T ar="الداخل:" /> </span>{user.name}
         </span>
         <div className="flex items-center gap-2">
         <LocaleSwitch locale={locale} back="/admin" />
