@@ -2262,4 +2262,10 @@ export const EN: Record<string, string> = {
   "كلميها على واتساب": "Message her on WhatsApp",
   "راجعي كشف الحساب": "Check the statement",
   "عمولة Touch على الدفع بالكارت بس": "Touch commission applies to card payments only",
+
+  // --- the admin's salon list: find one among hundreds, on a phone (20 Dec 2026) ---
+  "ابحثي باسم الصالون أو المالكة أو الرقم": "Search by salon, owner or number",
+  "بيظهر {n} من {total}": "Showing {n} of {total}",
+  "امسحي البحث": "Clear search",
+  "مفيش صالون بالاسم أو الرقم ده": "No salon matches that name or number",
 };
