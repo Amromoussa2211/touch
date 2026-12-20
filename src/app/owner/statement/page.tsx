@@ -63,7 +63,7 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
       {/* the month's bookings themselves: the one figure the home screen prints and no
           ledger line explained. Booked, still to come, revenue so far, and what of it is
           money she has written down. */}
-      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft" data-keep-clear>
         <div className="text-[14px] font-extrabold text-ink"><T ar="حجوزات الشهر" /></div>
         <div className="mt-0.5 text-[12px] font-semibold leading-relaxed text-muted">
           <T ar="حجوزات الشهر نفسه — الإيراد اللي في لوحتك، وتفصيله بند بند." />

@@ -89,7 +89,7 @@ export default async function AdminSalons({ searchParams }: { searchParams: Prom
       </div>
 
       {/* 336 salons is too many to scroll: the admin types a name, an owner or a number here */}
-      <form action="/admin/salons" method="get" className="mx-[22px] mt-3 flex items-center gap-1.5">
+      <form action="/admin/salons" method="get" className="mx-[22px] mt-3 flex items-center gap-1.5" data-keep-clear>
         <input
           type="search"
           name="q"

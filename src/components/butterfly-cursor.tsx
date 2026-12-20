@@ -96,9 +96,9 @@ function clamp(v: number, a: number, b: number) {
 
 // The butterfly belongs to every screen. It is off only where a number is being read off
 // the page and nothing may sit on it: checkout, a receipt, an order, a booking confirmation.
-// Signup, the application forms and the dashboards carry it too; there the butterfly keeps
-// clear of fields, labels and error lines by itself (KEEP_CLEAR below), so the content wins
-// by layering rather than by the decoration being taken away.
+// Everywhere else it flies, and it gives way to what is being read: a spot clear of labels,
+// numbers, fields and buttons is flown at full strength, and a screen with no clear spot at
+// all turns it into a faint watermark instead of letting it sit on a figure.
 const QUIET = [
   /^\/checkout/, // paying: the amount and the address error
   /^\/receipt\//, // a receipt
@@ -109,6 +109,16 @@ const QUIET = [
 /** What the butterfly must never sit on. It moves out of the way instead of covering it. */
 const KEEP_CLEAR =
   'input, textarea, select, label, button, [role="button"], [role="combobox"], [role="listbox"], [role="alert"], .text-danger, [data-keep-clear]';
+
+/**
+ * How solid the art stays when there is nowhere clear to land, as a share of its full
+ * strength. A dashboard is cards of words edge to edge: at 390px there is often no 99px
+ * gap anywhere on the screen. The butterfly then stays on the page as a watermark, because
+ * a decoration that disappears on every money screen is a decoration that was taken away.
+ * At this strength a number under it is still the thing being read (measured at 390px: the
+ * label keeps its contrast), and the moment a clear spot exists it comes back to full.
+ */
+const BLOCKED_ALPHA = 0.16;
 
 /**
  * How far the drawn art reaches from its anchor, as a share of `size`.
@@ -159,6 +169,9 @@ export function ButterflyCursor() {
       tx: 0,
       ty: 0,
       checked: 0,
+      // is the spot it wants free of everything being read, and how solid the art is now
+      clear: true,
+      show: 1,
     };
 
     function resize() {
@@ -192,62 +205,59 @@ export function ButterflyCursor() {
       if (st.stars.length > 90) st.stars.shift();
     }
 
-    /** is this point owned by a field, a label, an error line or a line of text? */
-    function taken(x: number, y: number, strict: boolean): boolean {
+    /** is this point owned by a field, a label, a button, an error line or a line of text? */
+    function taken(x: number, y: number): boolean {
       if (x < 0 || y < 0 || x > W || y > H) return true;
       for (const el of document.elementsFromPoint(x, y)) {
         const e = el as HTMLElement;
         if (e.id === "touch-butterfly") continue;
         if (e.matches && e.matches(KEEP_CLEAR)) return true;
-        // a leaf carrying text of its own: an explanatory line, a caption, a hint
-        if (strict && e.childElementCount === 0 && (e.textContent ?? "").trim().length > 0) return true;
+        // a leaf carrying text of its own: a heading, a label, a caption, a number
+        if (e.childElementCount === 0 && (e.textContent ?? "").trim().length > 0) return true;
       }
       return false;
     }
 
     /** does the art drawn around this anchor reach anything it must not cover? */
-    function boxTaken(x: number, y: number, strict: boolean): boolean {
+    function boxTaken(x: number, y: number, dense: boolean): boolean {
       const hw = size * ART.halfW;
       const up = size * ART.up;
       const down = size * ART.down;
-      const pts: [number, number][] = [
-        [x, y],
-        [x - hw, y], [x + hw, y],
-        [x, y - up], [x, y + down],
-        [x - hw, y - up], [x + hw, y - up],
-        [x - hw, y + down], [x + hw, y + down],
-      ];
-      for (const [px, py] of pts) if (taken(px, py, strict)) return true;
+      // a grid, not the four corners, and a dense one for the spot it actually settles on:
+      // a wide wing passes between two corners and still sits across a line of a money row
+      const at = dense ? [-1, -0.5, 0, 0.5, 1] : [-1, 0, 1];
+      for (const fx of at) {
+        for (const fy of at) {
+          if (taken(x + fx * hw, y + (fy < 0 ? -fy * up : fy * down))) return true;
+        }
+      }
       return false;
     }
 
     /**
-     * The spot asked for, or the nearest one around it where the art is clear.
-     *
-     * Two passes: the first also keeps off text, so it does not sit on a line of
-     * explanation. If the whole area is text, the second pass accepts a spot that is clear
-     * of fields, labels and error lines, which is what must never be covered.
+     * The spot asked for, or the nearest one around it where the art covers nothing that is
+     * being read. `null` when the whole neighbourhood is content: the caller decides what a
+     * butterfly does then, instead of this function quietly landing it on a number.
      */
-    function freeSpot(x: number, y: number): { x: number; y: number } {
+    function freeSpot(x: number, y: number): { x: number; y: number } | null {
       if (!boxTaken(x, y, true)) return { x, y };
       const d = size * 0.95;
       const tries: [number, number][] = [
         [-1, -1], [1, -1], [-1, 1], [1, 1],
         [0, -1], [-1, 0], [1, 0], [0, 1],
         [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6],
+        [0, -2.2], [-2.2, 0], [2.2, 0], [0, 2.2],
       ];
       for (const [dx, dy] of tries) {
         const nx = clamp(x + dx * d, size * 0.5, W - size * 0.5);
         const ny = clamp(y + dy * d, size * 0.5, H - size * 0.5);
-        if (!boxTaken(nx, ny, true)) return { x: nx, y: ny };
+        // coarse first, so sixteen candidates cost sixteen cheap looks rather than sixteen
+        // full grids; the one that survives is checked the same way the target was
+        if (boxTaken(nx, ny, false)) continue;
+        if (boxTaken(nx, ny, true)) continue;
+        return { x: nx, y: ny };
       }
-      for (const [dx, dy] of tries) {
-        const nx = clamp(x + dx * d, size * 0.5, W - size * 0.5);
-        const ny = clamp(y + dy * d, size * 0.5, H - size * 0.5);
-        if (!boxTaken(nx, ny, false)) return { x: nx, y: ny };
-      }
-      // nothing free around it: stay put rather than jump somewhere worse
-      return { x, y };
+      return null;
     }
 
     function update(dt: number, now: number) {
@@ -274,14 +284,24 @@ export function ButterflyCursor() {
         if (ty > H - size * 0.55) ty = st.py - oy;
       }
 
-      // never sit on a field, a label or a validation line: a few times a second, look at
-      // what is under the spot we want and move to the nearest free one if it is taken
+      // never sit on a label, a number, a field or a validation line: a few times a second,
+      // look at what is under the spot we want and move to the nearest free one
       if (now - st.checked > 120) {
         st.checked = now;
         const spot = freeSpot(tx, ty);
-        st.tx = spot.x;
-        st.ty = spot.y;
+        if (spot) {
+          st.tx = spot.x;
+          st.ty = spot.y;
+          st.clear = true;
+        } else {
+          // nowhere on this screen is clear: it stays where it is and gives way in weight
+          st.clear = false;
+        }
       }
+      // content has priority over the decoration. Eased, so a page that is half text does not
+      // make it blink between solid and faint as it drifts.
+      const want = st.clear ? 1 : BLOCKED_ALPHA;
+      st.show += (want - st.show) * Math.min(1, dt * 9);
       tx = st.tx;
       ty = st.ty;
 
@@ -348,7 +368,7 @@ export function ButterflyCursor() {
       // it may settle is decided by the keep-clear box in update(), not by this.
       const speed = Math.hypot(st.vx, st.vy);
       const steering = performance.now() - st.lastMove < 1500;
-      const alpha = steering ? clamp(1 - (speed - 380) / 700, 0, 1) : 1;
+      const alpha = (steering ? clamp(1 - (speed - 380) / 700, 0, 1) : 1) * st.show;
       if (alpha <= 0.02) return;
       ctx!.globalAlpha = alpha;
 
