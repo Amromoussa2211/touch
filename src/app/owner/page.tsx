@@ -20,6 +20,7 @@ import { PendingButton } from "@/components/pending-button";
 import { NotificationBell } from "@/components/notification-bell";
 import { PushPrompt } from "@/components/push-prompt";
 import { subState } from "@/lib/subscription";
+import { periodLabel, periodOf, salonStatement } from "@/lib/money-ledger";
 import { hasPushSubscription, unreadCount } from "@/lib/notifications";
 
 const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
@@ -49,11 +50,14 @@ export default async function OwnerHome({
 
   const tz = salon.timezone;
   // one round: the stats, the lists and the two shop counts together
-  const [stats, lists, shopProducts, shopOrders] = await Promise.all([
+  const [stats, lists, shopProducts, shopOrders, monthStatement] = await Promise.all([
     ownerStats(salon.id, tz),
     ownerLists(salon.id, tz),
     db.product.count({ where: { salonId: salon.id } }),
     db.order.count({ where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED", "READY"] } } }),
+    // the same pass the statement screen reads: one figure on this screen and one on that
+    // screen must never be two different numbers
+    salonStatement(salon.id, periodOf()),
   ]);
   const { today, tomorrow, upcoming, pendingLater, done, missed, now } = lists;
 
@@ -137,17 +141,51 @@ export default async function OwnerHome({
         {sp.done === "manual" ? <div className="mt-3 rounded-xl bg-oksoft p-2.5 text-[13px] font-bold text-ok"><T ar="الحجز اتسجل ✓ — العميلة هتلاقيه في حجوزاتها" /></div> : null}
 
         <div className="mt-3 grid grid-cols-3 gap-2">
-          {[
-            { v: String(stats.monthCount), l: "حجز الشهر ده" },
-            { v: <Price p={stats.monthRevenue} />, l: "إيرادات الشهر" },
-            { v: salon.reviewCount > 0 ? salon.rating.toFixed(1) : "—", l: "تقييمك" },
-          ].map((s) => (
-            <div key={s.l} className="rounded-2xl bg-card p-2.5 text-center shadow-soft">
-              <div className="num font-kufi text-[14px] font-bold text-ink">{s.v}</div>
-              <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar={s.l} /></div>
-            </div>
-          ))}
+          <div className="rounded-2xl bg-card p-2.5 text-center shadow-soft">
+            <div className="num font-kufi text-[14px] font-bold text-ink">{stats.monthCount}</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="حجز الشهر ده" /></div>
+          </div>
+          {/* the money figure is the one that needs explaining, so it opens the statement */}
+          <Link href="/owner/statement" className="rounded-2xl bg-card p-2.5 text-center shadow-soft">
+            <div data-testid="owner-revenue" className="num font-kufi text-[14px] font-bold text-ink"><Price p={stats.monthRevenue} /></div>
+            <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="إيرادات الشهر" /></div>
+          </Link>
+          <div className="rounded-2xl bg-card p-2.5 text-center shadow-soft">
+            <div className="num font-kufi text-[14px] font-bold text-ink">{salon.reviewCount > 0 ? salon.rating.toFixed(1) : "—"}</div>
+            <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="تقييمك" /></div>
+          </div>
         </div>
+
+        {/* every figure on this screen in one place, and the way into the full statement:
+            without this the owner has a number and no way to see what it is made of */}
+        {monthStatement ? (
+          <Link href="/owner/statement" className="mt-2 block rounded-2xl bg-card p-3 shadow-soft">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[13px] font-extrabold text-ink">
+                <T ar="كشف حساب" /> <span className="num">{periodLabel(monthStatement.period, locale)}</span>
+              </div>
+              <span
+                className={`num shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  monthStatement.net > 0 ? "bg-oksoft text-ok" : monthStatement.net === 0 ? "bg-neutralsoft text-muted" : "bg-dangersoft text-danger"
+                }`}
+              >
+                {monthStatement.net > 0 ? <T ar="مستحق لك" /> : monthStatement.net === 0 ? <T ar="الحساب متساوي" /> : <T ar="مستحق عليك" />}{" "}
+                <Price p={Math.abs(monthStatement.net)} />
+              </span>
+            </div>
+            <div className="num mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-semibold text-muted">
+              <span><T ar="في إيدك" /> <Price p={monthStatement.collected.total} /></span>
+              <span>·</span>
+              <span><T ar="عند المنصة" /> <Price p={monthStatement.held.total} /></span>
+              <span>·</span>
+              <span><T ar="عليك" /> <Price p={monthStatement.owed.total} /></span>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between border-t border-line pt-1.5">
+              <span className="text-[12px] font-bold text-rosedeep"><T ar="افتحي كشف الحساب كامل" /></span>
+              <IconChevron size={12} className="text-muted" />
+            </div>
+          </Link>
+        ) : null}
 
         <div className="mt-3 flex gap-1.5 rounded-2xl bg-card p-1 shadow-soft">
           {tabs.map((t) => (
