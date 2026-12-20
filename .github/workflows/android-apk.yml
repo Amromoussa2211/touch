@@ -106,6 +106,13 @@ jobs:
         run: |
           node -e 'const fs=require("fs");const f="twa-manifest.json";const m=JSON.parse(fs.readFileSync(f,"utf8"));m.appVersionName=process.env.VERSION_NAME;m.appVersionCode=Number(process.env.VERSION_CODE);fs.writeFileSync(f,JSON.stringify(m,null,2)+"\n")'
 
+      # build asks "no checksum file was found, regenerate the project?" when the project has not
+      # been generated yet, and there is no one at a keyboard on a runner. update generates the
+      # project and writes the checksum, so build then has nothing to ask.
+      - name: generate the android project
+        working-directory: android
+        run: bubblewrap update --skipPwaValidation --skipVersionUpgrade
+
       - name: build and sign
         working-directory: android
         env:
