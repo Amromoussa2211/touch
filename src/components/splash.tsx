@@ -75,10 +75,13 @@ export function Splash() {
 
       <p dir="ltr" className="splash-tag mt-5 text-[13px] font-semibold tracking-[0.14em] text-[#CBB6BD] uppercase">Salons &amp; spas near you</p>
 
-      {/* the phone's gesture bar eats the last few pixels: the footer sits above it */}
+      {/* one line, in the language the app is in: the footer read as a duplicate otherwise */}
       <div className="splash-foot absolute inset-x-0 bottom-[calc(54px+env(safe-area-inset-bottom))] flex flex-col items-center gap-1.5">
-        <span dir="ltr" className="text-[13px] font-semibold text-[#A99099]">Made with love ❤️</span>
-        <span dir="rtl" className="font-kufi text-[13px] font-semibold text-[#A99099]">صُنع بالحب ❤️</span>
+        {locale === "en" ? (
+          <span dir="ltr" className="text-[13px] font-semibold text-[#A99099]">Made with love ❤️</span>
+        ) : (
+          <span dir="rtl" className="font-kufi text-[13px] font-semibold text-[#A99099]">صُنع بالحب ❤️</span>
+        )}
         <span dir="ltr" className="mt-1 text-[13px] font-semibold tracking-[0.12em] text-[#7C6670]">Version {version}</span>
       </div>
     </div>
