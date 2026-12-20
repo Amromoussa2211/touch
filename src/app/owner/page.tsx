@@ -55,11 +55,11 @@ export default async function OwnerHome({
     db.product.count({ where: { salonId: salon.id } }),
     db.order.count({ where: { salonId: salon.id, status: { in: ["PENDING", "CONFIRMED", "READY"] } } }),
   ]);
-  const { today, tomorrow, upcoming, done, missed, now } = lists;
+  const { today, tomorrow, upcoming, pendingLater, done, missed, now } = lists;
 
   const pendingList = today.filter((b) => b.status === "PENDING" && b.startsAt > now);
-  // a request for tomorrow still needs an answer today
-  const laterPending = [...tomorrow, ...upcoming].filter((b) => b.status === "PENDING");
+  // a request for tomorrow or later still needs an answer today
+  const laterPending = [...tomorrow.filter((b) => b.status === "PENDING"), ...pendingLater];
   const active = today.filter((b) => b.status === "CONFIRMED" && b.startsAt > now);
   // one filter behind both numbers in the header: confirmed, still to come, nothing collected
   // yet. A finished or paid booking is not "متوقع" any more, so a done day reads 0 · 0.
@@ -224,14 +224,14 @@ export default async function OwnerHome({
                 <span className="num text-[13px] font-bold text-muted">{laterPending.length} <T ar="طلب" /></span>
               </div>
               <div className="mt-2 space-y-1.5 px-[22px]">
-                {laterPending.slice(0, 6).map((b) => (
+                {laterPending.map((b) => (
                   <div key={b.id} className="rounded-2xl border border-[#EFE2C6] bg-ambersoft p-2.5">
                     <div className="flex items-center gap-2.5">
                       <div className="w-[52px] shrink-0 text-center">
                         <div className="text-[13px] font-bold text-muted"><ShortDate at={b.startsAt} tz={tz} /></div>
                         <div className="font-kufi text-[13px] font-bold"><Clock at={b.startsAt} tz={tz} /></div>
                       </div>
-                      <div className="min-w-0 flex-1">
+                      <Link href={`/owner/bookings/${b.id}`} className="min-w-0 flex-1">
                         <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
                         <div className="num text-[13px] leading-tight font-semibold text-muted">
                           {b.service.name} · {b.durationMin} <T ar="دقيقة" /></div>
@@ -240,7 +240,7 @@ export default async function OwnerHome({
                             <T ar="بيتي ·" /> {b.address}
                           </div>
                         ) : null}
-                      </div>
+                      </Link>
                       <div className="num shrink-0 text-[13px] font-extrabold"><Price p={b.price} /></div>
                     </div>
                     <div className="mt-1.5 flex gap-1.5">
@@ -267,7 +267,7 @@ export default async function OwnerHome({
                     <div className="font-kufi text-[13px] font-bold"><Clock at={b.startsAt} tz={tz} /></div>
                   </div>
                   <div className="h-9 w-[1px] bg-line" />
-                  <div className="min-w-0 flex-1">
+                  <Link href={`/owner/bookings/${b.id}`} className="min-w-0 flex-1">
                     <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
                     <div className="num text-[13px] leading-tight font-semibold text-muted">
                       {b.service.name} · {b.durationMin} <T ar="دقيقة" />
@@ -278,7 +278,7 @@ export default async function OwnerHome({
                         <T ar="بيتي ·" /> {b.address}
                       </div>
                     ) : null}
-                  </div>
+                  </Link>
                   <div className="shrink-0 text-left">
                     <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
                     {b.payment ? (
@@ -351,13 +351,13 @@ export default async function OwnerHome({
                   <div key={b.id} className="rounded-xl bg-card p-2.5 shadow-soft">
                     <div className="flex items-center gap-2.5">
                       <IconClock size={14} className="shrink-0 text-danger" />
-                      <div className="min-w-0 flex-1">
+                      <Link href={`/owner/bookings/${b.id}`} className="min-w-0 flex-1">
                         <div className="text-[13px] leading-tight font-bold">{b.customer.name}</div>
                         <div className="num text-[13px] leading-tight font-semibold text-muted">
                           {b.service.name} · <ShortDate at={b.startsAt} tz={tz} /> · <Clock at={b.startsAt} tz={tz} />
                           {b.address ? <span className="block text-[13px] leading-tight font-extrabold text-rosedeep"><T ar="بيتي ·" /> {b.address}</span> : null}
                         </div>
-                      </div>
+                      </Link>
                       <span className="rounded-md bg-dangersoft px-1.5 py-0.5 text-[13px] font-extrabold text-danger"><T ar="فات" /></span>
                     </div>
                     {/* the answer the visit was waiting for: both of them, side by side. "حضرت"
@@ -389,11 +389,12 @@ export default async function OwnerHome({
             </div>
             <div className="mt-1.5 space-y-1">
               {tomorrow.map((b) => (
-                <div key={b.id} className="flex items-center justify-between text-[13px]">
+                <Link key={b.id} href={`/owner/bookings/${b.id}`} className="flex items-center justify-between text-[13px]">
                   <span className="num font-bold text-muted"><Clock at={b.startsAt} tz={tz} /></span>
                   <span className="min-w-0 flex-1 truncate px-2 font-semibold">{b.customer.name} · {b.service.name}</span>
                   <span className="num font-extrabold"><Price p={b.price} /></span>
-                </div>
+                  <IconChevron size={10} className="ms-1 shrink-0 text-muted" />
+                </Link>
               ))}
               {tomorrow.length === 0 ? <div className="text-[13px] font-semibold text-muted"><T ar="مفيش حجوزات بكرة" /></div> : null}
             </div>
@@ -414,7 +415,7 @@ export default async function OwnerHome({
               </div>
               <div className="space-y-1.5">
                 {list.map((b) => (
-                  <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
+                  <Link key={b.id} href={`/owner/bookings/${b.id}`} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
                     <div className="w-[46px] shrink-0 text-center">
                       <div className="num text-[13px] font-bold leading-tight"><Clock at={b.startsAt} tz={tz} /></div>
                     </div>
@@ -426,7 +427,8 @@ export default async function OwnerHome({
                       <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
                       <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
                     </div>
-                  </div>
+                    <IconChevron size={11} className="shrink-0 text-muted" />
+                  </Link>
                 ))}
               </div>
             </div>
@@ -437,7 +439,7 @@ export default async function OwnerHome({
       {tab === "done" ? (
         <div className="mt-3 space-y-1.5 px-[22px]">
           {done.map((b) => (
-            <div key={b.id} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
+            <Link key={b.id} href={`/owner/bookings/${b.id}`} className="flex items-center gap-2.5 rounded-xl bg-card p-2.5 shadow-soft">
               <div className="w-[46px] shrink-0 text-center">
                 <div className="text-[13px] font-bold"><ShortDate at={b.startsAt} tz={tz} /></div>
               </div>
@@ -449,7 +451,8 @@ export default async function OwnerHome({
                 <div className="num text-[13px] font-extrabold"><Price p={b.price} /></div>
                 <Pill tone={STATUS[b.status].tone}><T ar={STATUS[b.status].l} /></Pill>
               </div>
-            </div>
+              <IconChevron size={11} className="shrink-0 text-muted" />
+            </Link>
           ))}
           {done.length === 0 ? <div className="rounded-2xl bg-card p-4 text-center text-[13px] font-semibold text-muted"><T ar="مفيش حجوزات خلصت لسه" /></div> : null}
         </div>
