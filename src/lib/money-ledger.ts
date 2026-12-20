@@ -181,7 +181,7 @@ export function ownStateOf(o: {
   return collected ? "COLLECTED" : "IN_TRANSIT";
 }
 
-export type StatementLine = { key: string; ar: string; en: string; amount: number; note?: string };
+export type StatementLine = { key: string; ar: string; en: string; amount: number; note?: string; /** how many items stand behind the line, printed beside its label */ count?: number };
 
 /** one labelled group of lines: what she collected, what is held for her, what she owes */
 export type StatementBlock = {
@@ -205,6 +205,9 @@ export type SalonMoney = {
     bookingsCash: number;
     bookingsCard: number;
     bookingCount: number;
+    /** how many payments are behind each of those two lines */
+    bookingCountCash: number;
+    bookingCountCard: number;
     shopCod: number;
     total: number;
   };
@@ -244,6 +247,28 @@ export type SalonStatement = SalonMoney & {
   salonName: string;
   blocks: StatementBlock[];
   transfers: { id: string; amount: number; method: string; reference: string | null; recordedAt: Date }[];
+  /**
+   * The month's bookings themselves, which is the figure the owner's home prints and no
+   * ledger line explained: what was booked, what of it is still to come, and how much of
+   * it is money she has recorded as taken.
+   */
+  booked: {
+    /** confirmed or completed, anywhere in the month */
+    count: number;
+    value: number;
+    /** a confirmed start after today: booked, not revenue yet */
+    upcomingCount: number;
+    upcomingValue: number;
+    /** what the home screen calls this month's revenue: value minus the upcoming */
+    toDate: number;
+    /** payments recorded against those bookings, whichever day they were recorded */
+    paid: number;
+    /** toDate minus paid: booked and finished, with no payment written down */
+    unpaid: number;
+    unpaidCount: number;
+  };
+  /** every line behind the "owed" total, so a commission is never one anonymous number */
+  owedLines: { id: string; ar: string; en: string; at: Date; amount: number }[];
 };
 
 type PeriodMoney = {
@@ -327,7 +352,7 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
       salonId: s.id,
       name: s.name,
       type: s.type,
-      collected: { bookingsCash: 0, bookingsCard: 0, bookingCount: 0, shopCod: 0, total: 0 },
+      collected: { bookingsCash: 0, bookingsCard: 0, bookingCount: 0, bookingCountCash: 0, bookingCountCard: 0, shopCod: 0, total: 0 },
       held: { shopSales: 0, shopOrders: 0, shopCommission: 0, total: 0 },
       owed: { subscription: 0, commission: 0, shopCommission: 0, delivery: 0, total: 0 },
       delivery: { fee: 0, withPlatform: 0, withSalon: 0 },
@@ -345,8 +370,13 @@ async function periodMoney(period: string, onlySalonId?: string): Promise<Period
     if (!row) continue;
     // cash and card both land in the salon's hand: the card is taken on her own terminal,
     // so the platform is not in the middle of either payment
-    if (p.method === "CASH") row.collected.bookingsCash += p.amount;
-    else row.collected.bookingsCard += p.amount;
+    if (p.method === "CASH") {
+      row.collected.bookingsCash += p.amount;
+      row.collected.bookingCountCash += 1;
+    } else {
+      row.collected.bookingsCard += p.amount;
+      row.collected.bookingCountCard += 1;
+    }
     row.collected.bookingCount += 1;
   }
 
@@ -510,8 +540,8 @@ function blocksOf(row: SalonMoney): StatementBlock[] {
       hintAr: "الفلوس دي وصلت لك إنتي، مش للمنصة — فمفيش حد مدين لك بيها.",
       hintEn: "This money reached you, not the platform, so nobody owes it to you.",
       lines: [
-        { key: "bookingsCash", ar: "حجوزات اتدفعت كاش في الصالون", en: "Bookings paid in cash in the salon", amount: row.collected.bookingsCash },
-        { key: "bookingsCard", ar: "حجوزات اتدفعت كارت على ماكينتك", en: "Bookings paid by card on your own terminal", amount: row.collected.bookingsCard },
+        { key: "bookingsCash", ar: "حجوزات اتدفعت كاش في الصالون", en: "Bookings paid in cash in the salon", amount: row.collected.bookingsCash, count: row.collected.bookingCountCash },
+        { key: "bookingsCard", ar: "حجوزات اتدفعت كارت على ماكينتك", en: "Bookings paid by card on your own terminal", amount: row.collected.bookingsCard, count: row.collected.bookingCountCard },
         { key: "shopCod", ar: "طلبات متجر استلمتي كاشها عند التسليم", en: "Shop orders you collected in cash at the door", amount: row.collected.shopCod },
       ],
       total: row.collected.total,
@@ -561,12 +591,66 @@ export async function salonStatement(salonId: string, period: string): Promise<S
   const { rows } = await periodMoney(period, salonId);
   const row = rows.get(salonId);
   if (!row) return null;
-  const transfers = await db.salonTransfer.findMany({
-    where: { salonId, period },
-    orderBy: { recordedAt: "desc" },
-    select: { id: true, amount: true, method: true, reference: true, recordedAt: true },
+  const { start, end } = periodRange(period);
+  // the same line the home screen draws: today is still today until Cairo midnight
+  const p = partsIn(new Date(), TZ);
+  const tomorrow = utcFromZoned(TZ, p.y, p.m, p.d + 1, 0, 0);
+  const [transfers, monthBookings, owedEntries] = await Promise.all([
+    db.salonTransfer.findMany({
+      where: { salonId, period },
+      orderBy: { recordedAt: "desc" },
+      select: { id: true, amount: true, method: true, reference: true, recordedAt: true },
+    }),
+    db.booking.findMany({
+      where: { salonId, startsAt: { gte: start, lt: end }, status: { in: ["CONFIRMED", "COMPLETED"] } },
+      select: { price: true, startsAt: true, payment: { select: { amount: true } } },
+    }),
+    db.ledgerEntry.findMany({
+      where: { salonId, occurredAt: { gte: start, lt: end }, kind: { in: ["COMMISSION", "SUBSCRIPTION"] } },
+      orderBy: { occurredAt: "desc" },
+      select: {
+        id: true,
+        kind: true,
+        amount: true,
+        occurredAt: true,
+        description: true,
+        booking: { select: { service: { select: { name: true } }, customer: { select: { name: true } } } },
+      },
+    }),
+  ]);
+
+  const booked = { count: 0, value: 0, upcomingCount: 0, upcomingValue: 0, toDate: 0, paid: 0, unpaid: 0, unpaidCount: 0 };
+  for (const b of monthBookings) {
+    booked.count += 1;
+    booked.value += b.price;
+    const upcoming = b.startsAt >= tomorrow;
+    if (upcoming) {
+      booked.upcomingCount += 1;
+      booked.upcomingValue += b.price;
+    } else {
+      if (b.payment) booked.paid += b.payment.amount;
+      else booked.unpaidCount += 1;
+    }
+  }
+  booked.toDate = booked.value - booked.upcomingValue;
+  booked.unpaid = booked.toDate - booked.paid;
+
+  // the subscription is the month's one line; a commission is one line per booking, and
+  // the booking is what makes it readable: which visit, whose, on what day
+  const owedLines = owedEntries.map((l) => {
+    const service = l.booking?.service?.name ?? null;
+    const customer = l.booking?.customer?.name ?? null;
+    const what = [service, customer].filter(Boolean).join(" · ");
+    return {
+      id: l.id,
+      ar: l.kind === "SUBSCRIPTION" ? "اشتراك الشهر" : what ? `عمولة · ${what}` : `عمولة · ${l.description}`,
+      en: l.kind === "SUBSCRIPTION" ? "This month's subscription" : what ? `Commission · ${what}` : `Commission · ${l.description}`,
+      at: l.occurredAt,
+      amount: l.amount,
+    };
   });
-  return { ...row, period, salonName: row.name, blocks: blocksOf(row), transfers };
+
+  return { ...row, period, salonName: row.name, blocks: blocksOf(row), transfers, booked, owedLines };
 }
 
 export type PlatformMoney = {

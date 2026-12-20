@@ -6,7 +6,7 @@ import { T } from "@/components/t";
 import { Price } from "@/components/l10n";
 import { getLocale } from "@/lib/locale";
 import { periodLabel, periodOf, recentPeriods, salonStatement } from "@/lib/money-ledger";
-import { longDateIn } from "@/lib/format";
+import { longDateIn, shortDateIn } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +60,50 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
         </div>
       </div>
 
+      {/* the month's bookings themselves: the one figure the home screen prints and no
+          ledger line explained. Booked, still to come, revenue so far, and what of it is
+          money she has written down. */}
+      <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+        <div className="text-[14px] font-extrabold text-ink"><T ar="حجوزات الشهر" /></div>
+        <div className="mt-0.5 text-[12px] font-semibold leading-relaxed text-muted">
+          <T ar="حجوزات الشهر نفسه — الإيراد اللي في لوحتك، وتفصيله بند بند." />
+        </div>
+        <div className="mt-2">
+          <div className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px]">
+            <span className="min-w-0 font-semibold text-muted">
+              <T ar="حجوزات مؤكدة وخلصت" />
+              <span className="num text-[12px]"> · {st.booked.count} <T ar="حجز" /></span>
+            </span>
+            <span data-testid="statement-booked-value" className="num shrink-0 font-bold text-ink"><Price p={st.booked.value} /></span>
+          </div>
+          <div className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px]">
+            <span className="min-w-0 font-semibold text-muted">
+              <T ar="لسه جاية بعد النهاردة" />
+              <span className="num text-[12px]"> · {st.booked.upcomingCount} <T ar="حجز" /> · <T ar="مش في الإيراد لسه" /></span>
+            </span>
+            <span data-testid="statement-upcoming" className="num shrink-0 font-bold text-ink"><Price p={st.booked.upcomingValue} /></span>
+          </div>
+          <div className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px]">
+            <span className="min-w-0 font-extrabold text-ink">
+              <T ar="إيراد الشهر لحد النهاردة" />
+              <span className="block text-[12px] font-semibold text-muted"><T ar="نفس الرقم اللي في لوحتك" /></span>
+            </span>
+            <span data-testid="statement-revenue" className="num shrink-0 font-extrabold text-rosedeep"><Price p={st.booked.toDate} /></span>
+          </div>
+          <div className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px]">
+            <span className="min-w-0 font-semibold text-muted"><T ar="اتحصّل منه" /></span>
+            <span data-testid="statement-paid" className="num shrink-0 font-bold text-ok"><Price p={st.booked.paid} /></span>
+          </div>
+          <div className="flex items-start justify-between gap-3 py-1.5 text-[13px]">
+            <span className="min-w-0 font-semibold text-muted">
+              <T ar="لسه من غير تسجيل دفع" />
+              <span className="num text-[12px]"> · {st.booked.unpaidCount} <T ar="حجز" /></span>
+            </span>
+            <span data-testid="statement-unpaid" className="num shrink-0 font-bold text-warn"><Price p={st.booked.unpaid} /></span>
+          </div>
+        </div>
+      </div>
+
       {st.blocks.map((block) => {
         const tone = block.key === "collected" ? "text-ok" : block.key === "held" ? "text-ink" : "text-danger";
         return (
@@ -78,8 +122,13 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
             <div className="mt-2">
               {block.lines.map((line) => (
                 <div key={line.key} className="flex items-start justify-between gap-3 border-b border-line py-1.5 text-[13px] last:border-b-0">
-                  <span className="min-w-0 font-semibold text-muted">{en ? line.en : line.ar}</span>
-                  <span className={`num shrink-0 font-bold ${line.amount < 0 ? "text-danger" : "text-ink"}`}>
+                  <span className="min-w-0 font-semibold text-muted">
+                    {en ? line.en : line.ar}
+                    {line.count ? (
+                      <span className="num text-[12px]"> · {line.count} <T ar="حجز" /></span>
+                    ) : null}
+                  </span>
+                  <span data-testid={`statement-line-${line.key}`} className={`num shrink-0 font-bold ${line.amount < 0 ? "text-danger" : "text-ink"}`}>
                     <Price p={Math.abs(line.amount)} />
                   </span>
                 </div>
@@ -87,10 +136,26 @@ export default async function OwnerStatement({ searchParams }: { searchParams: P
             </div>
             <div className="mt-1.5 flex items-center justify-between border-t border-line pt-2 text-[13px] font-extrabold">
               <span>{en ? block.totalEn : block.totalAr}</span>
-              <span className={`num ${tone}`}>
+              <span data-testid={`statement-block-${block.key}`} className={`num ${tone}`}>
                 <Price p={block.total} />
               </span>
             </div>
+            {/* the total is one number; these are the lines that make it, each one a visit */}
+            {block.key === "owed" && st.owedLines.length ? (
+              <div className="mt-2 border-t border-line pt-1.5">
+                <div className="text-[12px] font-bold text-muted"><T ar="كل بند في اللي عليك، منين" /></div>
+                <div className="mt-1">
+                  {st.owedLines.map((l) => (
+                    <div key={l.id} className="flex items-start justify-between gap-3 py-1 text-[12px]">
+                      <span className="min-w-0 font-semibold text-muted">
+                        <span className="num">{shortDateIn(l.at, locale, "Africa/Cairo")}</span> · {en ? l.en : l.ar}
+                      </span>
+                      <span className="num shrink-0 font-bold text-danger"><Price p={Math.abs(l.amount)} /></span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         );
       })}
