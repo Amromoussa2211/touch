@@ -9,6 +9,8 @@ import { revalidatePath as revalidate } from "./revalidate";
 import { cancelBookingReminders, notifySalonOwner, scheduleBookingReminders } from "./notifications";
 import { ipKey, take } from "./rate-limit";
 import { rulesFor, timeOffFor, weekFor } from "./hours";
+import { getLocale } from "./locale";
+import { pick } from "./i18n";
 import { busyAround, bookableLeadMin, checkSlot, type SlotCheck } from "./slots";
 
 /** the code the booking screen shows for a slot the engine refused */
@@ -28,6 +30,8 @@ function slotError(reason: Extract<SlotCheck, { ok: false }>["reason"]): string 
 async function placeBooking(formData: FormData): Promise<string> {
   const user = await currentUser();
   if (!user) return "/welcome";
+  // the request text names the stylist the way the customer picked her on screen
+  const locale = await getLocale();
 
   const salonId = String(formData.get("salonId") ?? "");
   const serviceId = String(formData.get("serviceId") ?? "");
@@ -131,7 +135,7 @@ async function placeBooking(formData: FormData): Promise<string> {
         startsAt,
         durationMin: service.durationMin,
         price: service.price,
-        staffName: assigned?.name ?? null,
+        staffName: assigned ? pick(locale, assigned.name, assigned.nameEn) : null,
         timezone: salon.timezone,
         address: homeAddress,
         addressNote: homeNote,
@@ -243,6 +247,7 @@ export async function cancelBooking(formData: FormData) {
 export async function rescheduleBooking(formData: FormData) {
   const user = await currentUser();
   if (!user) redirect("/welcome");
+  const locale = await getLocale();
   const id = String(formData.get("id") ?? "");
   const iso = String(formData.get("startsAt") ?? "");
   const next = new Date(iso);
@@ -273,13 +278,15 @@ export async function rescheduleBooking(formData: FormData) {
   });
   if (!verdict.ok) redirect(`/booking/${id}/reschedule?error=${slotError(verdict.reason)}`);
 
+  // the moved booking keeps naming the same stylist, in the customer's own language
+  const kept = team.find((t) => t.id === verdict.staffId) ?? null;
   const text = bookingMessage({
     customerName: user.name,
     serviceName: booking.service.name,
     startsAt: next,
     durationMin: booking.durationMin,
     price: booking.price,
-    staffName: team.find((t) => t.id === verdict.staffId)?.name ?? null,
+    staffName: kept ? pick(locale, kept.name, kept.nameEn) : null,
     timezone: booking.salon.timezone,
     address: booking.address,
     addressNote: booking.addressNote,
