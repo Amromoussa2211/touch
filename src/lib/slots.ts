@@ -31,6 +31,22 @@ export function bookableLeadMin(pendingCloseBeforeMin: number): number {
   return Math.max(LEAD_MIN, window);
 }
 
+/**
+ * How much longer than the lead time a start has to be, for the screen to offer it.
+ *
+ * The lead time alone is a moving line: the screen measures it when the page renders and
+ * the action measures it again when the customer confirms, so a start exactly on the line
+ * is offered with a few seconds of life left and refused by the time she taps. One slot
+ * step of grace means a start the screen offers is still accepted a whole step later, which
+ * is longer than filling in the form takes.
+ */
+export const OFFER_GRACE_MIN = SLOT_STEP_MIN;
+
+/** the earliest start any screen may offer, with that grace already added */
+export function offerCutoff(now: Date, pendingCloseBeforeMin: number): Date {
+  return new Date(now.getTime() + (bookableLeadMin(pendingCloseBeforeMin) + OFFER_GRACE_MIN) * 60000);
+}
+
 export function overlaps(startA: Date, minA: number, startB: Date, minB: number): boolean {
   const endA = startA.getTime() + minA * 60000;
   const endB = startB.getTime() + minB * 60000;
@@ -58,10 +74,13 @@ export function checkSlot(opts: {
   now?: Date;
   wanted?: string | null;
   leadMin?: number;
+  /** a start before this instant is refused, whatever the lead time says */
+  earliest?: Date;
 }): SlotCheck {
   const now = opts.now ?? new Date();
   const lead = opts.leadMin ?? LEAD_MIN;
   if (opts.start.getTime() <= now.getTime() + lead * 60000) return { ok: false, reason: "past" };
+  if (opts.earliest && opts.start.getTime() < opts.earliest.getTime()) return { ok: false, reason: "past" };
 
   const p = partsIn(opts.start, opts.tz);
   const weekday = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
@@ -100,6 +119,7 @@ export function buildSlots(opts: {
   days?: number;
   locale?: string;
   leadMin?: number;
+  earliest?: Date;
 }): Slot[] {
   const days = opts.days ?? DAYS_AHEAD;
   const lead = opts.leadMin ?? LEAD_MIN;
@@ -122,6 +142,7 @@ export function buildSlots(opts: {
         start,
         now: opts.now,
         leadMin: lead,
+        earliest: opts.earliest,
       });
       if (!verdict.ok) continue;
       // the slot belongs to every stylist who is free in it: the screen filters by the
@@ -158,6 +179,7 @@ export function dayReasons(opts: {
   now: Date;
   days: number;
   leadMin?: number;
+  earliest?: Date;
 }): Record<number, DayReason> {
   const out: Record<number, DayReason> = {};
   for (let d = 0; d < opts.days; d++) {
@@ -183,6 +205,7 @@ export function dayReasons(opts: {
         start,
         now: opts.now,
         leadMin: opts.leadMin,
+        earliest: opts.earliest,
       });
       if (verdict.ok) {
         open = true;

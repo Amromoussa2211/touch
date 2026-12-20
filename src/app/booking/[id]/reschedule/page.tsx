@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { currentUser } from "@/lib/session";
 import { rulesFor, timeOffFor, weekFor } from "@/lib/hours";
-import { buildSlots, bookableLeadMin, busyForRange } from "@/lib/slots";
+import { buildSlots, bookableLeadMin, busyForRange, offerCutoff } from "@/lib/slots";
 import { rescheduleBooking } from "@/lib/booking-actions";
 import { T } from "@/components/t";
 import { TopBar } from "@/components/ui";
@@ -54,8 +54,10 @@ export default async function ReschedulePage({
     busy,
     now,
     days: 6,
-    // same rule as the booking screen: no start inside the pending-close window
+    // same rule as the booking screen: no start inside the pending-close window, plus the
+    // one slot step of grace that keeps an offered time acceptable while she decides
     leadMin: bookableLeadMin(rules.pendingCloseBeforeMin),
+    earliest: offerCutoff(now, rules.pendingCloseBeforeMin),
   });
 
   const byDay = new Map<number, typeof slots>();

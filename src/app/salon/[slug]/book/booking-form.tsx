@@ -29,6 +29,9 @@ export function BookingForm({
   tzLabel,
   sage,
   initialService,
+  initialDay,
+  initialSlot,
+  initialStaffId,
   individual,
   travelMin,
   defaultAddress,
@@ -48,6 +51,10 @@ export function BookingForm({
   todayIso?: string;
   sage: boolean;
   initialService?: string;
+  /** the day chip and the picks a refused booking comes back with */
+  initialDay?: number;
+  initialSlot?: string;
+  initialStaffId?: string;
   individual?: boolean;
   travelMin?: number;
   defaultAddress?: string;
@@ -59,9 +66,17 @@ export function BookingForm({
   // the map card takes plain strings, so these two go through the dictionary here
   const t = (ar: string) => translate(locale, ar);
   const [serviceId, setServiceId] = useState(initialService ?? services[0]?.id ?? "");
-  const [day, setDay] = useState(0);
-  const [slot, setSlot] = useState<string | null>(null);
-  const [staffId, setStaffId] = useState<string | null>(null);
+  const [day, setDay] = useState(initialDay ?? 0);
+  // a refused booking comes back with her picks still on the form. The time is kept only
+  // when the freshly rendered list still offers it: a slot the server has just refused
+  // must not come back looking chosen, or the next tap would fail the same way.
+  const [slot, setSlot] = useState<string | null>(() => {
+    const list = slotsByService[initialService ?? services[0]?.id ?? ""] ?? [];
+    return initialSlot && list.some((s) => s.iso === initialSlot) ? initialSlot : null;
+  });
+  const [staffId, setStaffId] = useState<string | null>(() =>
+    initialStaffId && staff.some((st) => st.id === initialStaffId) ? initialStaffId : null
+  );
   const picked = staff.find((st) => st.id === staffId) ?? null;
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];

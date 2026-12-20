@@ -22,6 +22,19 @@ function slotError(reason: Extract<SlotCheck, { ok: false }>["reason"]): string 
 }
 
 /**
+ * A refused booking goes back to the form with the choices she already made on it.
+ * Retyping the service, the stylist and the day because a time went stale is the kind
+ * of loss that makes a customer give up, so every refusal carries them back.
+ */
+function backTo(base: string, error: string, picks: { service: string; staff: string; slot: string }): string {
+  const q = new URLSearchParams({ error });
+  if (picks.service) q.set("service", picks.service);
+  if (picks.staff) q.set("staff", picks.staff);
+  if (picks.slot) q.set("slot", picks.slot);
+  return `${base}?${q}`;
+}
+
+/**
  * The booking itself, written as a function that returns where to go next instead of
  * redirecting. The exported action wraps it, so every outcome — including a throw the
  * app did not plan for — ends in a screen with a message rather than a button that
@@ -46,13 +59,15 @@ async function placeBooking(formData: FormData): Promise<string> {
   const startsAt = new Date(iso);
   if (!salon || !service || Number.isNaN(startsAt.getTime())) return "/search";
   const back = `/salon/${salon.slug}/book`;
+  // what the form sent, so a refusal can put it back instead of starting her over
+  const picks = { service: serviceId, staff: staffId, slot: startsAt.toISOString() };
 
   // a script cannot fill the book with requests: six per customer per ten minutes,
   // and a looser ceiling per address so one person cannot do it from many accounts
   const perUser = await take(`book:user:${user.id}`, 6, 10 * 60 * 1000);
-  if (!perUser.ok) return `${back}?error=rate`;
+  if (!perUser.ok) return backTo(back, "rate", picks);
   const perAddress = await take(await ipKey("book:ip"), 20, 10 * 60 * 1000);
-  if (!perAddress.ok) return `${back}?error=rate`;
+  if (!perAddress.ok) return backTo(back, "rate", picks);
 
   if (salon.isSuspended) return `/salon/${salon.slug}?error=suspended`;
   // a deactivated account takes no new bookings, even from a link shared before
@@ -60,18 +75,18 @@ async function placeBooking(formData: FormData): Promise<string> {
 
   // a home-service stylist needs the full address on the booking itself, not just the district
   const homeService = salon.servicePlace === "CUSTOMER_PLACE" || salon.servicePlace === "BOTH";
-  if (salon.type === "INDIVIDUAL" && homeService && address.length < 10) return `${back}?error=address`;
+  if (salon.type === "INDIVIDUAL" && homeService && address.length < 10) return backTo(back, "address", picks);
 
   // the same customer cannot hold two requests at the same moment
   const mine = await db.booking.findFirst({
     where: { customerId: user.id, startsAt, status: { in: ["PENDING", "CONFIRMED"] } },
   });
-  if (mine) return `${back}?error=dup`;
+  if (mine) return backTo(back, "dup", picks);
 
   // "any stylist available" sends no staffId; a named one must belong to this salon
   const team = await db.staffMember.findMany({ where: { salonId, isActive: true }, orderBy: { sortOrder: "asc" } });
   const chosen = staffId ? (team.find((s) => s.id === staffId) ?? null) : null;
-  if (staffId && !chosen) return `${back}?error=slot`;
+  if (staffId && !chosen) return backTo(back, "slot", picks);
 
   // the slot must exist in the salon's own week and the whole service must fit: open that
   // day, not a day off, and no stylist busy anywhere inside the interval, not just at its start
@@ -94,7 +109,7 @@ async function placeBooking(formData: FormData): Promise<string> {
     wanted: chosen?.id ?? null,
     leadMin,
   });
-  if (!verdict.ok) return `${back}?error=${slotError(verdict.reason)}`;
+  if (!verdict.ok) return backTo(back, slotError(verdict.reason), picks);
 
   const homeAddress = salon.type === "INDIVIDUAL" && homeService ? address : null;
   const homeNote = salon.type === "INDIVIDUAL" && homeService ? addressNote || null : null;
@@ -105,7 +120,7 @@ async function placeBooking(formData: FormData): Promise<string> {
     Number.isFinite(rawLat) && Number.isFinite(rawLng) && Math.abs(rawLat) <= 90 && Math.abs(rawLng) <= 180 && (rawLat !== 0 || rawLng !== 0)
       ? { lat: rawLat, lng: rawLng }
       : null;
-  if (homeAddress && !picked) return `${back}?error=pin`;
+  if (homeAddress && !picked) return backTo(back, "pin", picks);
 
   // The slot is claimed inside a transaction, and the partial unique index on
   // (staffId, startsAt) is the final word if two requests race each other. The interval
@@ -165,7 +180,7 @@ async function placeBooking(formData: FormData): Promise<string> {
     if (e?.code === "P2002") conflict = true;
     else throw e;
   }
-  if (conflict || !created) return `${back}?error=slot`;
+  if (conflict || !created) return backTo(back, "slot", picks);
 
   // the salon hears about the request the moment it exists; the customer is not
   // told about a booking she just made herself
@@ -197,7 +212,12 @@ export async function createBooking(formData: FormData) {
     console.error("[createBooking]", e instanceof Error ? e.message : e);
     const salonId = String(formData.get("salonId") ?? "");
     const salon = await db.salon.findUnique({ where: { id: salonId }, select: { slug: true } }).catch(() => null);
-    to = salon?.slug ? `/salon/${salon.slug}/book?error=failed` : "/bookings?error=failed";
+    const picks = {
+      service: String(formData.get("serviceId") ?? ""),
+      staff: String(formData.get("staffId") ?? "").trim(),
+      slot: String(formData.get("startsAt") ?? ""),
+    };
+    to = salon?.slug ? backTo(`/salon/${salon.slug}/book`, "failed", picks) : "/bookings?error=failed";
   }
   redirect(to);
 }
