@@ -92,7 +92,7 @@ export default async function Home() {
             </div>
             <div className="p-2">
               <div className="text-[13px] leading-tight font-bold text-ink">{locale === "en" && p.nameEn ? p.nameEn : p.name}</div>
-              <div className="mt-0.5 text-[13px] font-bold text-rosedeep"><Price p={p.price} /></div>
+              <div className="mt-0.5 whitespace-nowrap text-[13px] font-bold text-rosedeep"><Price p={p.price} /></div>
             </div>
           </Link>
         ))}

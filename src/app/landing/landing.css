@@ -492,7 +492,11 @@
   .lp-cta .btn { flex: 1 1 100%; }
   .lp-problem { flex-direction: column; align-items: flex-start; gap: 12px; }
   .lp-amount b { font-size: 38px; }
-  .lp-nav .btn { height: 44px; padding: 0 14px; font-size: 13px; }
+  /* 390 wide: the brand tag, the switch and the demo button have to share one row.
+     The tag is the one thing that can go; the button keeps its label and stays tappable. */
+  .lp-nav .row { gap: 8px; }
+  .lp-nav-tag { display: none; }
+  .lp-nav .btn { height: 44px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 }
 
 /* ---------- motion off ---------- */

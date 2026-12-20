@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="dark-bg mx-auto min-h-dvh w-full max-w-[430px] pb-[92px] text-white md:max-w-[1100px] md:px-6">
       {/* a clear way out of the admin account: Amr switches to a customer to test */}
       <div className="flex items-center justify-between px-[22px] pt-3">
-        <span className="text-[13px] font-bold text-white/40">
+        <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-white/40">
           <T ar="الداخل:" /> {user.name}
         </span>
         <div className="flex items-center gap-2">
@@ -28,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <NotificationBell count={unread} dark />
         <ThemeToggle compact />
         <form action={logout}>
-          <button className="tap44 flex h-[40px] items-center gap-1.5 rounded-xl bg-white/10 px-3 text-[13px] font-bold text-white/80">
+          <button className="tap44 flex h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/10 px-3 text-[13px] font-bold text-white/80">
             <T ar="تسجيل الخروج" />
           </button>
         </form>

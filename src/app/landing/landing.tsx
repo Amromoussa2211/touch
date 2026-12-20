@@ -236,7 +236,7 @@ export function Landing({ salon, samples, pins, providers, countries, rating, sa
           <div className="flex items-center gap-2.5">
             <span className="lp-mark">ل</span>
             <b style={{ fontFamily: "var(--font-kufi)", fontSize: 17 }}>لمسة</b>
-            <span className="chip" style={{ fontSize: 11, padding: "5px 9px" }}>Touch</span>
+            <span className="chip lp-nav-tag" style={{ fontSize: 11, padding: "5px 9px" }}>Touch</span>
           </div>
           <nav className="lp-nav-links">
             <a href="#how">إزاي بتشتغل</a>
