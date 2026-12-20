@@ -1,0 +1,5 @@
+# bubblewrap generates the Android project from twa-manifest.json on every build, so none of it
+# is committed. The only file here that belongs to the repo is the manifest itself.
+*
+!.gitignore
+!twa-manifest.json

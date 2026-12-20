@@ -1,0 +1,41 @@
+{
+  "packageId": "app.lamsa.touch",
+  "host": "touch-eight-orpin.vercel.app",
+  "name": "Touch · لمسة",
+  "launcherName": "Touch",
+  "display": "standalone",
+  "themeColor": "#8B5CF6",
+  "themeColorDark": "#200F17",
+  "navigationColor": "#200F17",
+  "navigationColorDark": "#200F17",
+  "navigationDividerColor": "#200F17",
+  "navigationDividerColorDark": "#200F17",
+  "backgroundColor": "#200F17",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://touch-eight-orpin.vercel.app/icons/icon-512.png",
+  "maskableIconUrl": "https://touch-eight-orpin.vercel.app/icons/splash-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./touch-release.jks",
+    "alias": "touch"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://touch-eight-orpin.vercel.app/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://touch-eight-orpin.vercel.app/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [
+    "F3:58:2A:29:B7:2D:47:DE:DB:21:BB:8D:77:1E:E5:D3:0F:0F:BE:4F:66:B0:7C:36:AC:BB:CA:2E:90:5B:AE:51"
+  ],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
