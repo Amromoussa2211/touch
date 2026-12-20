@@ -358,11 +358,14 @@ export async function ownerSalon(ownerId: string) {
   return applyStats(row, stats);
 }
 
+/** a booking that was cancelled or refused is not an appointment any more */
+export const LIVE_BOOKING: { notIn: ("CANCELLED" | "DECLINED")[] } = { notIn: ["CANCELLED", "DECLINED"] };
+
 export async function ownerToday(salonId: string, tz = "Africa/Cairo") {
   const { start, end } = dayWindow(new Date(), tz);
   const tomorrowEnd = new Date(end.getTime() + 86400000);
   const bookings = await db.booking.findMany({
-    where: { salonId, startsAt: { gte: start, lt: tomorrowEnd } },
+    where: { salonId, startsAt: { gte: start, lt: tomorrowEnd }, status: LIVE_BOOKING },
     orderBy: { startsAt: "asc" },
     include: { customer: true, service: true, staff: true, payment: true },
   });
@@ -383,9 +386,12 @@ export async function ownerLists(salonId: string, tz = "Africa/Cairo") {
   } as const;
   const open = ["PENDING", "CONFIRMED"] as const;
 
-  // today and tomorrow are one contiguous window: one round trip, split here
+  // today and tomorrow are one contiguous window: one round trip, split here.
+  // A cancelled or refused booking stays out of it: the day's list, the tab's count and
+  // tomorrow's expected money are all read off these rows, and an appointment that was
+  // called off is none of those three. It still shows in "خلص", with every finished state.
   const [twoDays, upcoming, pendingLater, done, missed] = await Promise.all([
-    db.booking.findMany({ where: { salonId, startsAt: { gte: start, lt: tomorrowEnd } }, orderBy: { startsAt: "asc" }, include }),
+    db.booking.findMany({ where: { salonId, startsAt: { gte: start, lt: tomorrowEnd }, status: LIVE_BOOKING }, orderBy: { startsAt: "asc" }, include }),
     // every confirmed appointment after today, tomorrow included: one confirmed for tomorrow
     // is an upcoming appointment, and it used to fall in the gap between "today" and "later"
     db.booking.findMany({ where: { salonId, startsAt: { gte: end }, status: "CONFIRMED" }, orderBy: { startsAt: "asc" }, take: 50, include }),
@@ -521,7 +527,9 @@ export async function platformStats() {
     }),
     db.ledgerEntry.aggregate({ where: { kind: "COMMISSION", occurredAt: { gte: monthStart } }, _sum: { amount: true } }),
     db.ledgerEntry.findMany({ where: { kind: "COMMISSION", occurredAt: { gte: monthStart } }, orderBy: { occurredAt: "desc" }, take: 12, include: { salon: true, booking: { include: { service: true } } } }),
-    db.booking.groupBy({ by: ["salonId"], where: { startsAt: { gte: monthStart } }, _count: { _all: true }, _sum: { price: true } }),
+    // a cancelled booking is not a booking: the ranking counts what the month actually held,
+    // the same two states the salon's own "حجز الشهر ده" counts
+    db.booking.groupBy({ by: ["salonId"], where: { startsAt: { gte: monthStart }, status: { in: ["CONFIRMED", "COMPLETED"] } }, _count: { _all: true }, _sum: { price: true } }),
     db.salon.findMany({
       select: { id: true, name: true, nameEn: true, district: true, districtEn: true, type: true, status: true, subscription: { select: { plan: true } } },
       orderBy: { rating: "desc" },
