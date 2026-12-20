@@ -13,7 +13,7 @@ import { T } from "@/components/t";
 import { Avatar } from "@/components/avatar";
 import { Clock, DateBadge, LongDate, Price } from "@/components/l10n";
 import { getLocale } from "@/lib/locale";
-import { translate } from "@/lib/i18n";
+import { pick, translate } from "@/lib/i18n";
 
 const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
   PENDING: { l: "بانتظار الرد", tone: "amber" },
@@ -163,7 +163,7 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
               <div className="truncate text-[13px] font-semibold text-muted">
                 {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name}
               </div>
-              <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · {b.staff.name}</> : null}</div>
+              <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · {pick(locale, b.staff.name, b.staff.nameEn)}</> : null}</div>
               {b.source === "salon" ? <div className="text-[13px] font-bold text-rosedeep"><T ar="سجّله الصالون" /></div> : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getLocale } from "@/lib/locale";
-import { translate } from "@/lib/i18n";
+import { pick, translate } from "@/lib/i18n";
 import { currentUser } from "@/lib/session";
 import { BtnLink, Pill, TopBar, WaButton } from "@/components/ui";
 import { IconCalendar, IconCheck, IconPin, IconWhatsApp } from "@/components/icons";
@@ -185,7 +185,10 @@ export default async function ConfirmPage({
               </>
             ),
           },
-          ...(booking.staff ? [{ l: "الكوافيرة", v: booking.staff.name }] : []),
+          // the name the customer picked on the booking screen, in the language she picked
+          // her in: a team row can carry a different Arabic and English name, and a booking
+          // that printed the other one read as a stylist she never chose
+          ...(booking.staff ? [{ l: "الكوافيرة", v: pick(locale, booking.staff.name, booking.staff.nameEn) }] : []),
         ].map((r) => (
           <div key={r.l} className="flex items-center justify-between py-1 text-[13px]">
             <span className="font-semibold text-muted"><T ar={r.l} /></span>
