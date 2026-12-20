@@ -45,11 +45,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: android sdk
-        uses: android-actions/setup-android@v3
-
+      # the runner image already carries the Android SDK, and setup-android's own install step
+      # breaks on it (it asks sdkmanager for a "tools" package the image no longer has), so this
+      # uses what is here and adds only the two packages the template builds against
       - name: the sdk the TWA template builds against
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          CMDLINE="$(ls -d "$SDK"/cmdline-tools/*/bin | head -1)"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$CMDLINE" >> "$GITHUB_PATH"
+          yes | "$CMDLINE/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$CMDLINE/sdkmanager" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" > /dev/null
+          ls "$SDK/platforms" "$SDK/build-tools"
 
       - name: the signing key, from the repository secrets
         working-directory: android
