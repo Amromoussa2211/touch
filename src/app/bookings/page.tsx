@@ -177,11 +177,15 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
               <div className="truncate text-[13px] font-semibold text-muted">
                 {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name}
               </div>
-              <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · {pick(locale, b.staff.name, b.staff.nameEn)}</> : null}</div>
+              {/* her name stays whole: the line may wrap between the date and the time, but never
+                  inside the name, which is what split a surname onto a line of its own */}
+              <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · <span className="whitespace-nowrap">{pick(locale, b.staff.name, b.staff.nameEn)}</span></> : null}</div>
               {b.source === "salon" ? <div className="text-[13px] font-bold text-rosedeep"><T ar="سجّله الصالون" /></div> : null}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            {/* the amount sits above the state instead of beside it: that gives the line its
+                width back, so the date, the time and her whole name fit on one line at 390 */}
+            <div className="flex shrink-0 flex-col items-end gap-1">
               <span className="num text-[13px] font-extrabold"><Price p={b.price} currency={(b.salon.currency ?? "EGP") as any} /></span>
               {b.startsAt < now && (b.status === "PENDING" || b.status === "CONFIRMED") ? (
                 <Pill tone="red"><T ar="فات ميعاده" /></Pill>
