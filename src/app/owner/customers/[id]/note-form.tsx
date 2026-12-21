@@ -38,12 +38,12 @@ export function NoteForm({ customerId, initial }: { customerId: string; initial:
         {pending ? <T ar="بيتحفظ…" /> : <T ar="حفظ الملاحظة" />}
       </button>
       {saved ? (
-        <div role="status" className="mt-1.5 rounded-lg bg-oksoft px-2 py-1.5 text-[13px] font-bold text-ok">
+        <div role="status" data-testid="note-saved" className="mt-1.5 rounded-lg bg-oksoft px-2 py-1.5 text-[13px] font-bold text-ok">
           <T ar="الملاحظة اتحفظت ✓ — هتفضل على ملف العميلة" />
         </div>
       ) : null}
       {error ? (
-        <div role="alert" className="mt-1.5 rounded-lg bg-dangersoft px-2 py-1.5 text-[13px] font-bold text-danger">
+        <div role="alert" data-testid="note-error" className="mt-1.5 rounded-lg bg-dangersoft px-2 py-1.5 text-[13px] font-bold text-danger">
           {error}
         </div>
       ) : null}

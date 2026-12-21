@@ -31,7 +31,7 @@ test("a note typed on a client is saved, said so on the screen, and still there 
   await page.getByRole("button", { name: "حفظ الملاحظة" }).click();
 
   // the screen answers: it does not navigate away and leave her guessing
-  await expect(page.getByRole("status")).toContainText("الملاحظة اتحفظت", { timeout: 20_000 });
+  await expect(page.getByTestId("note-saved")).toContainText("الملاحظة اتحفظت", { timeout: 20_000 });
   await expect(page).toHaveURL(/\/owner\/customers\/[^/?]+$/);
 
   // and the row is really in the database: a fresh load of the page reads it back
@@ -48,7 +48,7 @@ test("an empty note is refused with a message instead of saving nothing", async 
   await box.fill("   ");
   await page.getByRole("button", { name: "حفظ الملاحظة" }).click();
 
-  await expect(page.getByRole("alert")).toContainText("اكتبي الملاحظة الأول", { timeout: 20_000 });
+  await expect(page.getByTestId("note-error")).toContainText("اكتبي الملاحظة الأول", { timeout: 20_000 });
 
   // the words she did not save are not lost, and the stored note is untouched
   await page.reload();
