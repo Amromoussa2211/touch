@@ -13,6 +13,13 @@ import { translate } from "@/lib/i18n";
  * be put away for this visit — a banner that cannot be dismissed is a wall with better
  * manners. It never draws on the consent screen or on the texts themselves, where it would
  * be telling somebody to look at what they are already reading.
+ *
+ * It is a line in the page, not a layer over it. Every screen's header pins itself to the
+ * top of the viewport, so a second sticky bar at that same edge has nowhere to go: it used
+ * to sit at top-0 under a header that also sits at top-0, and the header (z-500 against the
+ * banner's z-40) painted over it as soon as the page scrolled at all. The notice vanished
+ * and its ✕ showed through the header's tint. Two sticky elements cannot share one edge, so
+ * the one that is chrome keeps it and the one that is a notice stays in the flow above it.
  */
 export function ConsentBanner({ version }: { version: string }) {
   const locale = useLocale();
@@ -45,7 +52,7 @@ export function ConsentBanner({ version }: { version: string }) {
   };
 
   return (
-    <div className="sticky top-0 z-40 mx-auto flex w-full max-w-[430px] items-center gap-2 bg-ambersoft px-3 py-2 text-[12px] font-bold text-warn md:max-w-[1100px]">
+    <div className="mx-auto flex w-full max-w-[430px] items-center gap-2 bg-ambersoft px-3 py-2 text-[12px] font-bold text-warn md:max-w-[1100px]">
       <span className="min-w-0 flex-1 leading-relaxed">
         {translate(locale, "الشروط اتحدثت — راجعي اللي اتغير وقولي رأيك.")}
       </span>
