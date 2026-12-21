@@ -96,9 +96,10 @@ function clamp(v: number, a: number, b: number) {
 
 // The butterfly belongs to every screen. It is off only where a number is being read off
 // the page and nothing may sit on it: checkout, a receipt, an order, a booking confirmation.
-// Everywhere else it flies, and it gives way to what is being read: a spot clear of labels,
-// numbers, fields and buttons is flown at full strength, and a screen with no clear spot at
-// all turns it into a faint watermark instead of letting it sit on a figure.
+// Everywhere else it flies, and it gives way to what is being read: it looks for a spot clear
+// of labels, numbers, fields and buttons at full size, then at smaller sizes, then along the
+// screen's own margins, and it is always flown at full strength. It leaves the picture only
+// when nothing clear exists anywhere at any size.
 const QUIET = [
   /^\/checkout/, // paying: the amount and the address error
   /^\/receipt\//, // a receipt
@@ -111,23 +112,23 @@ const KEEP_CLEAR =
   'input, textarea, select, label, button, [role="button"], [role="combobox"], [role="listbox"], [role="alert"], .text-danger, [data-keep-clear]';
 
 /**
- * How solid the art stays when there is nowhere clear to land, as a share of its full
- * strength. A dashboard is cards of words edge to edge: at 390px there is often no 99px
- * gap anywhere on the screen. The butterfly then stays on the page as a watermark, because
- * a decoration that disappears on every money screen is a decoration that was taken away.
- * At this strength a number under it is still the thing being read (measured at 390px: the
- * label keeps its contrast), and the moment a clear spot exists it comes back to full.
+ * The sizes it will fly at, largest first. A dashboard at 390px is cards of words edge to
+ * edge and has no 99px gap for a full-size butterfly; the margins and the gaps between the
+ * cards do hold a smaller one. So it looks for a clear spot at full size first, then at
+ * these smaller ones, then along the screen's edges - and it is never drawn faint over a
+ * figure, and never taken off the screen while anything clear is left.
  */
-const BLOCKED_ALPHA = 0.16;
+const ART_SCALES = [1, 0.66, 0.46, 0.34];
 
 /**
  * How far the drawn art reaches from its anchor, as a share of `size`.
  *
- * Measured off the canvas on the live build at 178px: 82px each side, 44px above the
- * anchor and 54px below. The anchor alone can be free while the wings are on a field, which
- * is exactly how the checkout error line was being cut, so every test uses this box.
+ * The wings beat: a strip is drawn up to a whole `size` tall at the top of the beat, so the
+ * art reaches half its size each way, not the 44px above and 54px below an earlier reading
+ * of one frame caught mid-beat. A box that only covered the narrow phase let a beating wing
+ * sit on a row of words.
  */
-const ART = { halfW: 0.5, up: 0.29, down: 0.35 };
+const ART = { halfW: 0.5, up: 0.5, down: 0.5 };
 
 export function ButterflyCursor() {
   const pathname = usePathname();
@@ -144,6 +145,7 @@ export function ButterflyCursor() {
     let W = 0;
     let H = 0;
     let dpr = 1;
+    let baseSize = 190; // the size the screen allows; `size` is what the art is drawn at now
     let size = 190;
     let raf = 0;
     let wingCanvas: HTMLCanvasElement | null = null;
@@ -169,9 +171,12 @@ export function ButterflyCursor() {
       tx: 0,
       ty: 0,
       checked: 0,
-      // is the spot it wants free of everything being read, and how solid the art is now
+      // is the spot it wants free of everything being read, how big it may be there, and
+      // how solid it is drawn right now
       clear: true,
       show: 1,
+      scale: 1,
+      scaleT: 1,
     };
 
     function resize() {
@@ -184,7 +189,8 @@ export function ButterflyCursor() {
       canvas!.style.height = H + "px";
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       // 15% down from 116 / 0.17 (150–210): still reads as a butterfly, no longer in the way
-      size = W < 520 ? 99 : clamp(W * 0.145, 128, 178);
+      baseSize = W < 520 ? 99 : clamp(W * 0.145, 128, 178);
+      size = baseSize * st.scale;
     }
 
     function spawnStar() {
@@ -207,7 +213,8 @@ export function ButterflyCursor() {
 
     /** is this point owned by a field, a label, a button, an error line or a line of text? */
     function taken(x: number, y: number): boolean {
-      if (x < 0 || y < 0 || x > W || y > H) return true;
+      // off the screen is not a thing anyone is reading: the art may hang over the edge
+      if (x < 0 || y < 0 || x > W || y > H) return false;
       for (const el of document.elementsFromPoint(x, y)) {
         const e = el as HTMLElement;
         if (e.id === "touch-butterfly") continue;
@@ -234,12 +241,8 @@ export function ButterflyCursor() {
       return false;
     }
 
-    /**
-     * The spot asked for, or the nearest one around it where the art covers nothing that is
-     * being read. `null` when the whole neighbourhood is content: the caller decides what a
-     * butterfly does then, instead of this function quietly landing it on a number.
-     */
-    function freeSpot(x: number, y: number): { x: number; y: number } | null {
+    /** the nearest spot around this one where the art, at the size it is now, covers nothing read */
+    function spotAt(x: number, y: number): { x: number; y: number } | null {
       if (!boxTaken(x, y, true)) return { x, y };
       const d = size * 0.95;
       const tries: [number, number][] = [
@@ -256,6 +259,55 @@ export function ButterflyCursor() {
         if (boxTaken(nx, ny, false)) continue;
         if (boxTaken(nx, ny, true)) continue;
         return { x: nx, y: ny };
+      }
+      return null;
+    }
+
+    /**
+     * A clear spot along the screen's own margins. A page of cards is words edge to edge and
+     * its flow has nowhere for the art, but the gutters either side of the column, and the
+     * strip above and below it, belong to nobody - so a small butterfly can sit there rather
+     * than be taken off the screen.
+     */
+    function edgeSpot(): { x: number; y: number } | null {
+      // a whole butterfly in the gutter, not a clipped one: the gutter is 22px, so the
+      // smallest sizes fit inside it with the wings just reaching the cards' own padding
+      const pad = size * 0.5;
+      const ys: number[] = [];
+      for (let i = 1; i <= 7; i++) ys.push((H * i) / 8);
+      for (const x of [pad, W - pad]) {
+        for (const y of ys) if (!boxTaken(x, y, true)) return { x, y };
+      }
+      for (const y of [pad, H - pad]) {
+        for (let i = 1; i <= 7; i++) {
+          const x = (W * i) / 8;
+          if (!boxTaken(x, y, true)) return { x, y };
+        }
+      }
+      return null;
+    }
+
+    /**
+     * The spot asked for at the largest size that still covers nothing being read: full size
+     * where the screen has room, smaller where its margins are thin, and a spot along an edge
+     * when the flow itself has none. `null` only when nothing clear exists anywhere at any
+     * size - the caller then takes it off the picture rather than cover a figure.
+     */
+    function freeSpot(x: number, y: number): { x: number; y: number; scale: number } | null {
+      for (const s of ART_SCALES) {
+        const keep = size;
+        size = baseSize * s;
+        const hit = spotAt(x, y);
+        size = keep;
+        if (hit) return { ...hit, scale: s };
+      }
+      // nowhere in the flow: the smallest sizes again, along the edges
+      for (const s of [...ART_SCALES].reverse()) {
+        const keep = size;
+        size = baseSize * s;
+        const hit = edgeSpot();
+        size = keep;
+        if (hit) return { ...hit, scale: s };
       }
       return null;
     }
@@ -286,27 +338,38 @@ export function ButterflyCursor() {
 
       // never sit on a label, a number, a field or a validation line: a few times a second,
       // look at what is under the spot we want and move to the nearest free one
-      if (now - st.checked > 120) {
+      // the size follows the room the screen has: full where it is open, smaller where the
+      // margins are thin, so a dense dashboard gets a small butterfly instead of a covered
+      // figure. It shrinks at once and grows gently: a butterfly still on its way down at the
+      // old size would be the one covering the row its smaller self was cleared for.
+      if (st.scaleT < st.scale) st.scale = st.scaleT;
+      else st.scale += (st.scaleT - st.scale) * Math.min(1, dt * 8);
+      size = baseSize * st.scale;
+
+      if (now - st.checked > 60) {
         st.checked = now;
         const spot = freeSpot(tx, ty);
         if (spot) {
           st.tx = spot.x;
           st.ty = spot.y;
+          st.scaleT = spot.scale;
           st.clear = true;
         } else {
-          // nowhere on this screen is clear: it stays where it is and gives way in weight
+          // not even a small one has anywhere clear to be: it leaves the screen rather than
+          // sit on a number
           st.clear = false;
         }
       }
-      // content has priority over the decoration. Eased, so a page that is half text does not
-      // make it blink between solid and faint as it drifts.
-      const want = st.clear ? 1 : BLOCKED_ALPHA;
+      // never faint over a figure: it is either drawn solid on a clear spot or not drawn
+      const want = st.clear ? 1 : 0;
       st.show += (want - st.show) * Math.min(1, dt * 9);
       tx = st.tx;
       ty = st.ty;
 
-      const pull = st.calm ? 3.4 : 13;
-      const drag = st.calm ? 2.4 : 4.6;
+      // it tracks the spot it was given closely, so the wings are where the keep-clear check
+      // said they could be, not still on their way across a row of words
+      const pull = st.calm ? 9 : 26;
+      const drag = st.calm ? 4 : 8;
       st.vx += ((tx - st.x) * pull - st.vx * drag) * dt;
       st.vy += ((ty - st.y) * pull - st.vy * drag) * dt;
       st.x += st.vx * dt;
@@ -366,9 +429,13 @@ export function ButterflyCursor() {
       // purpose and never closes that distance, so a gap-driven fade made it blink on a page
       // nobody was touching (measured: alpha 0 for five samples in a row while idle). Where
       // it may settle is decided by the keep-clear box in update(), not by this.
+      // A butterfly that springs across the screen passes over what is between, so it fades
+      // while it travels and is solid only once it settles: the words it crosses on the way
+      // are never covered by a solid wing. Speed, not who moved it - the self-flight on a
+      // phone relocates as far as a cursor does, and a settled drift is slow enough to stay
+      // at full strength.
       const speed = Math.hypot(st.vx, st.vy);
-      const steering = performance.now() - st.lastMove < 1500;
-      const alpha = (steering ? clamp(1 - (speed - 380) / 700, 0, 1) : 1) * st.show;
+      const alpha = clamp(1 - (speed - 200) / 420, 0, 1) * st.show;
       if (alpha <= 0.02) return;
       ctx!.globalAlpha = alpha;
 
