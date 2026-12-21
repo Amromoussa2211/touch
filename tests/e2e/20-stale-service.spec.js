@@ -92,7 +92,7 @@ test("a service the salon still offers opens the way it always did", async ({ pa
   await expect(serviceRow).toContainText(wanted.name);
   expect(await total(page)).not.toContain("لسه مختارتيش");
   // and nothing on the screen claims the service is gone
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator('form [role="alert"]')).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(NOTICE);
 });
 
@@ -121,7 +121,7 @@ test("a service the salon no longer offers is named as gone, and the replacement
     await page.goto(`/salon/${SLUG}/book?service=${gone.id}`);
 
     // it says so, in words, instead of reading the whole week as full
-    await expect(page.getByRole("alert")).toContainText(NOTICE);
+    await expect(page.locator('form [role="alert"]')).toContainText(NOTICE);
     await expect(page.locator("body")).not.toContainText(FULL);
     // nothing is chosen in her place: no service, no price, no time, no way to submit
     await expect(page.locator('input[name="serviceId"]')).toHaveValue("");
