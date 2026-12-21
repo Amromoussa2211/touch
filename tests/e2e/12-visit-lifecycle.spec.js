@@ -5,7 +5,7 @@
 // the salon gives on the day ("فات ميعادها" → حضرت → record the payment) and the booking
 // the salon makes itself for a phone call or a walk-in.
 const { test, expect } = require("@playwright/test");
-const { ACCOUNTS, signIn } = require("./helpers");
+const { ACCOUNTS, signIn, salonOfOwner, manualBookingNow } = require("./helpers");
 
 // the seed leaves one request nobody answered, yesterday at 14:00, for this customer
 const MISSED_CUSTOMER = "دينا سمير";
@@ -36,24 +36,36 @@ test("a passed appointment is answered from فات ميعادها and goes on to
 });
 
 test("the salon records its own booking, paid by card, and it shows in the day", async ({ page }) => {
-  await signIn(page, ACCOUNTS.salonOwner);
-  await page.goto("/owner/new-booking");
+  // the start is a real opening minute of today, whatever the hour the suite runs at: the
+  // form's own default ("this minute") is refused once the salon has closed
+  const salon = await salonOfOwner(ACCOUNTS.salonOwner);
+  const { startsAt, restore } = await manualBookingNow(salon);
 
-  await expect(page.getByText("حجز من الصالون")).toBeVisible({ timeout: 20_000 });
+  try {
+    await signIn(page, ACCOUNTS.salonOwner);
+    await page.goto("/owner/new-booking");
 
-  await page.locator('input[name="name"]').fill("منى فتحي");
-  await page.locator('input[name="phone"]').fill("01000003999");
-  // the service and the time keep their defaults: the first service, and this minute
-  await page.getByRole("button", { name: "كارت", exact: true }).click();
-  await page.getByRole("button", { name: "سجلي الحجز" }).click();
+    await expect(page.getByText("حجز من الصالون")).toBeVisible({ timeout: 20_000 });
 
-  await page.waitForURL(/\/owner\?tab=today&done=manual/, { timeout: 30_000 });
-  await expect(page.getByText(/الحجز اتسجل/)).toBeVisible();
+    await page.locator('input[name="name"]').fill("منى فتحي");
+    await page.locator('input[name="phone"]').fill("01000003999");
+    // the service keeps its default; the time is now, one minute behind, inside opening hours
+    // the field's own min is this minute; the server allows ten minutes of grace on a start
+    await page.locator('input[name="startsAt"]').evaluate((el) => el.removeAttribute("min"));
+    await page.locator('input[name="startsAt"]').fill(startsAt);
+    await page.getByRole("button", { name: "كارت", exact: true }).click();
+    await page.getByRole("button", { name: "سجلي الحجز" }).click();
 
-  // it is in the salon's own day, and it says who made it
-  const card = page.locator("div.rounded-2xl.bg-card").filter({ hasText: "منى فتحي" }).first();
-  await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card.getByText("من الصالون")).toBeVisible();
+    await page.waitForURL(/\/owner\?tab=today&done=manual/, { timeout: 30_000 });
+    await expect(page.getByText(/الحجز اتسجل/)).toBeVisible();
+
+    // it is in the salon's own day, and it says who made it
+    const card = page.locator("div.rounded-2xl.bg-card").filter({ hasText: "منى فتحي" }).first();
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText("من الصالون")).toBeVisible();
+  } finally {
+    await restore();
+  }
 });
 
 test("the client finds the salon's booking in her own list", async ({ page }) => {
