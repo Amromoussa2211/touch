@@ -258,7 +258,10 @@ export function ButterflyCursor() {
     function freeSpot(x: number, y: number): { x: number; y: number; scale: number } | null {
       for (const s of ART_SCALES) {
         const keep = size;
-        size = baseSize * s;
+        // clear at the size it is drawn at right now as well as at the size it will settle
+        // at: shrinking takes a moment, and a spot that is clear for a small butterfly is
+        // not clear for the big one still on its way down
+        size = Math.max(keep, baseSize * s);
         const hit = spotAt(x, y);
         size = keep;
         if (hit) return { ...hit, scale: s };
