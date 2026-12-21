@@ -245,6 +245,21 @@ export async function getSalon(slug: string) {
   return localized(row, await isEnglish());
 }
 
+/**
+ * The services a salon offers right now, read from the table rather than from the cached salon.
+ *
+ * The salon screen is cached for a minute and every service row on it is a link to the booking
+ * screen carrying the id the page was rendered with. The owner can hide or replace that service
+ * while the cached page is still being served, so the booking screen - the one that decides the
+ * price, the duration and which starts exist - reads the live list itself instead of inheriting
+ * a list that may be a minute out of date.
+ */
+export async function liveServices(salonId: string) {
+  const rows = await db.service.findMany({ where: { salonId, isActive: true }, orderBy: { sortOrder: "asc" } });
+  const en = await isEnglish();
+  return en ? rows.map((v) => ({ ...v, name: v.nameEn ?? v.name, note: v.noteEn ?? v.note })) : rows;
+}
+
 export function dayWindow(date = new Date(), tz = "Africa/Cairo") {
   const p = partsIn(date, tz);
   const start = utcFromZoned(tz, p.y, p.m, p.d, 0, 0);

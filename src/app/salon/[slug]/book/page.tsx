@@ -10,7 +10,7 @@ import { DAYS_AHEAD, bookableLeadMin, buildSlots, busyForRange, dayReasons, offe
 import { getLocale } from "@/lib/locale";
 import { T } from "@/components/t";
 import { CustomerNav } from "@/components/nav";
-import { customerPendingCount, hiddenImageUrls } from "@/lib/queries";
+import { customerPendingCount, hiddenImageUrls, liveServices } from "@/lib/queries";
 
 export default async function BookPage({
   params,
@@ -27,6 +27,15 @@ export default async function BookPage({
   const { service, error, slot: attemptedIso, staff: attemptedStaff } = await searchParams;
   const salon = await getSalon(slug);
   if (!salon) notFound();
+
+  // The salon screen is cached for a minute, and each service row on it is a link carrying the
+  // id that page was rendered with. The owner can hide or replace that service while the cached
+  // page is still being served, so a link can arrive here naming a service the salon no longer
+  // offers. Slots and price are decided by the service, so this screen reads the live list
+  // itself: the link is a request, and it is answered against what the salon offers now.
+  const services = await liveServices(salon.id);
+  const requested = service ? services.find((s) => s.id === service) : undefined;
+  const serviceGone = Boolean(service) && !requested;
 
   // every time on this screen is the salon's own wall clock, not the phone's
   const tz = salon.timezone;
@@ -55,7 +64,7 @@ export default async function BookPage({
   const slotsByService: Record<string, { iso: string; day: number; label: string; staffIds: string[] }[]> = {};
   // why each day is empty, per service: a closed day reads differently from a full one
   const reasonsByService: Record<string, Record<number, DayReason>> = {};
-  for (const s of salon.services) {
+  for (const s of services) {
     const engine = { tz, week, timeOff, durationMin: s.durationMin, team, busy, now, days: DAYS_AHEAD, leadMin, earliest };
     slotsByService[s.id] = buildSlots({ ...engine, locale });
     reasonsByService[s.id] = dayReasons(engine);
@@ -155,11 +164,12 @@ export default async function BookPage({
         travelMin={salon.travelMin}
         defaultAddress={salon.type === "INDIVIDUAL" ? (user.district ?? undefined) : undefined}
         instapayUrl={salon.instapayUrl}
-        initialService={service}
+        initialService={requested?.id}
+        serviceGone={serviceGone}
         initialDay={attemptedDay >= 0 ? attemptedDay : undefined}
         initialSlot={attemptedIso ?? undefined}
         initialStaffId={attemptedStaff ?? undefined}
-        services={salon.services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price, note: s.note, popular: s.popular }))}
+        services={services.map((s) => ({ id: s.id, name: s.name, durationMin: s.durationMin, price: s.price, note: s.note, popular: s.popular }))}
         slotsByService={slotsByService}
         reasonsByService={reasonsByService}
         days={days}

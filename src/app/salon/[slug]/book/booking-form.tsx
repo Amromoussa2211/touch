@@ -36,6 +36,7 @@ export function BookingForm({
   travelMin,
   defaultAddress,
   instapayUrl,
+  serviceGone,
   currency = "EGP",
 }: {
   salonId: string;
@@ -50,6 +51,8 @@ export function BookingForm({
   /** the salon's today, so the date field cannot jump into the past */
   todayIso?: string;
   sage: boolean;
+  /** the link named a service the salon no longer offers: say so, never swap one in for her */
+  serviceGone?: boolean;
   initialService?: string;
   /** the day chip and the picks a refused booking comes back with */
   initialDay?: number;
@@ -65,13 +68,21 @@ export function BookingForm({
   const locale = useLocale();
   // the map card takes plain strings, so these two go through the dictionary here
   const t = (ar: string) => translate(locale, ar);
-  const [serviceId, setServiceId] = useState(initialService ?? services[0]?.id ?? "");
+  // The service the link named, when the salon still offers it. A link can outlive its service:
+  // the salon screen is cached, and it keeps offering the id it was rendered with after the owner
+  // has hidden or replaced that service. Price, duration, stylist and the starts that exist all
+  // follow the service, so nothing is picked in her place - the screen says the service is gone,
+  // shows the live ones, and waits for her to choose a replacement.
+  const namedId = initialService && services.some((s) => s.id === initialService) ? initialService : null;
+  const firstId = services[0]?.id ?? "";
+  const startId = namedId ?? (serviceGone ? "" : firstId);
+  const [serviceId, setServiceId] = useState(startId);
   const [day, setDay] = useState(initialDay ?? 0);
   // a refused booking comes back with her picks still on the form. The time is kept only
   // when the freshly rendered list still offers it: a slot the server has just refused
   // must not come back looking chosen, or the next tap would fail the same way.
   const [slot, setSlot] = useState<string | null>(() => {
-    const list = slotsByService[initialService ?? services[0]?.id ?? ""] ?? [];
+    const list = slotsByService[startId] ?? [];
     return initialSlot && list.some((s) => s.iso === initialSlot) ? initialSlot : null;
   });
   const [staffId, setStaffId] = useState<string | null>(() =>
@@ -79,7 +90,10 @@ export function BookingForm({
   );
   const picked = staff.find((st) => st.id === staffId) ?? null;
 
-  const service = services.find((s) => s.id === serviceId) ?? services[0];
+  // the chosen service, and only the chosen one: there is no fallback to the first row, because
+  // a screen that prints one service while sending another is exactly how a price, a duration
+  // and a stylist get swapped without the customer choosing it
+  const service = services.find((s) => s.id === serviceId);
   // the slots belong to the chosen service: a 120-minute treatment is not offered where a
   // 45-minute one is, because the engine clips every start by the service duration
   const slots = slotsByService[serviceId] ?? [];
@@ -116,12 +130,41 @@ export function BookingForm({
   };
   const accent = sage ? "text-sagedeep" : "text-rosedeep";
 
+  // A salon with nothing on offer cannot be booked, and that is a different answer from "every
+  // day is full": say it once, instead of drawing a month of days that can only ever be empty.
+  if (!services.length) {
+    return (
+      <div className="px-[22px] pt-4">
+        <div className="rounded-2xl bg-card p-4 text-center shadow-soft">
+          <div className="text-[14px] font-bold text-ink">
+            <T ar="الصالون مش بياخد حجوزات دلوقتي" en="This salon is not taking bookings right now" />
+          </div>
+          <p className="mt-1 text-[13px] leading-relaxed font-semibold text-muted">
+            <T
+              ar="مفيش خدمات متاحة للحجز عليه دلوقتي — جربي تاني بعد شوية أو كلمي الصالون"
+              en="It has no services available to book right now. Try again later, or contact the salon."
+            />
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form action={createBooking} className="pb-4">
       <input type="hidden" name="salonId" value={salonId} />
       <input type="hidden" name="serviceId" value={serviceId} />
       <input type="hidden" name="startsAt" value={slot ?? ""} />
       <input type="hidden" name="staffId" value={staffId ?? ""} />
+
+      {serviceGone ? (
+        <div role="alert" className="mx-[22px] mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger">
+          <T
+            ar="الخدمة اللي اخترتيها مابقاش متاحة — اختاري خدمة من اللي تحت، والسعر والمدة والمواعيد بيتحسبوا من الخدمة الجديدة"
+            en="The service you picked is no longer available. Choose one below — the price, the duration and the free times all follow the service you choose."
+          />
+        </div>
+      ) : null}
 
       <div className="flex items-baseline justify-between px-[22px] pt-4">
         <h3 className="text-[13px] font-bold"><T ar="اختاري الخدمة" /></h3>
@@ -239,8 +282,13 @@ export function BookingForm({
         <div className="flex items-baseline justify-between px-[22px] pt-4">
           <h3 className="text-[13px] font-bold"><T ar="اختاري الميعاد" /></h3>
           <span className="num text-[13px] font-bold text-muted" title={timezone}>
-            {daySlots.length}{" "}
-            <T ar="مواعيد فاضية" />
+            {serviceId ? (
+              <>
+                {daySlots.length} <T ar="مواعيد فاضية" />
+              </>
+            ) : (
+              <T ar="اختاري الخدمة الأول" en="Choose a service first" />
+            )}
             {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
           </span>
         </div>
@@ -259,7 +307,9 @@ export function BookingForm({
           ))}
           {daySlots.length === 0 ? (
             <div className="col-span-3 rounded-xl bg-blush/60 px-3 py-2.5 text-center text-[13px] font-semibold leading-relaxed text-ink2">
-              {staffBlocksDay ? (
+              {!serviceId ? (
+                <T ar="اختاري خدمة الأول عشان نشوف المواعيد الفاضية" en="Choose a service first, and its free times show here" />
+              ) : staffBlocksDay ? (
                 <T ar="الكوافيرة دي مش فاضية في اليوم ده — جربي «أي كوافيرة» أو يوم تاني" />
               ) : dayReason === "closed" ? (
                 <T ar="الصالون مقفول اليوم ده — مفيش مواعيد عمل مسجلة عليه" />
@@ -309,7 +359,7 @@ export function BookingForm({
       <div className="mx-[22px] mt-4 rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center justify-between text-[13px]">
           <span className="font-semibold text-muted"><T ar="الخدمة" /></span>
-          <span className="font-bold">{service?.name}</span>
+          <span className="font-bold">{service ? service.name : <T ar="لسه مختارتيش" />}</span>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[13px]">
           <span className="font-semibold text-muted"><T ar="الميعاد" /></span>
@@ -350,7 +400,9 @@ export function BookingForm({
         ) : null}
         <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
           <span className="text-[13px] font-bold"><T ar="الإجمالي" /></span>
-          <b className="num text-[14px] font-extrabold text-rosedeep"><Price p={service?.price ?? 0} currency={currency as any} /></b>
+          <b className="num text-[14px] font-extrabold text-rosedeep">
+            {service ? <Price p={service.price} currency={currency as any} /> : <T ar="لسه مختارتيش" en="Not chosen yet" />}
+          </b>
         </div>
       </div>
 
@@ -363,8 +415,17 @@ export function BookingForm({
         {/* a disabled button has to say why it is disabled, or it reads as broken */}
         {!slot ? (
           <div role="status" className="mt-1.5 text-center text-[13px] font-bold text-danger">
-            <T ar="اختاري يوم وميعاد الأول — الزرار شغال بعدها" />
-            <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Pick a day and a time first — the button unlocks after that</span>
+            {!serviceId ? (
+              <>
+                <T ar="اختاري خدمة الأول — الزرار شغال بعدها" />
+                <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Choose a service first — the button unlocks after that</span>
+              </>
+            ) : (
+              <>
+                <T ar="اختاري يوم وميعاد الأول — الزرار شغال بعدها" />
+                <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Pick a day and a time first — the button unlocks after that</span>
+              </>
+            )}
           </div>
         ) : (
           <div className={`mt-1.5 text-center text-[13px] font-semibold text-muted`}>
