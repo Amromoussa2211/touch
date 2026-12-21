@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/session";
-import { customerBookings, customerBookingCounts, customerPendingCount, customerLoyalty } from "@/lib/queries";
+import { customerBookings, customerBookingCounts, customerPendingCount, customerLoyalty, hiddenImageUrls } from "@/lib/queries";
 import { CustomerNav, Shell } from "@/components/nav";
 import { Empty, Pill, Rate } from "@/components/ui";
 import { CancelBooking } from "@/components/cancel-booking";
@@ -42,6 +42,11 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
   // the list is capped at 40, so its length is not a total: the header counts the table
   const counts = await customerBookingCounts(user.id);
   const now = new Date();
+  // her stylist's portrait, asked once for the whole list: a photo still waiting for review is
+  // not published on this screen either, and her initial stands in for it
+  const hidden = await hiddenImageUrls(all.map((b) => b.staff?.photo));
+  const staffPhoto = (b: { staff?: { photo?: string | null } | null }) =>
+    b.staff?.photo && !hidden.has(b.staff.photo) ? b.staff.photo : null;
   // a declined booking is not still coming: it belongs with the past visits, not the upcoming ones
   const upcoming = all.filter((b) => b.startsAt >= now && b.status !== "COMPLETED" && b.status !== "CANCELLED" && b.status !== "DECLINED");
   const past = all.filter((b) => !upcoming.includes(b)).slice(0, 12);
@@ -88,6 +93,13 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
                   <div className="text-[13px] leading-tight font-bold">{locale === "en" && b.salon.nameEn ? b.salon.nameEn : b.salon.name}</div>
                   <div className="truncate text-[13px] font-semibold text-muted">
                     {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name} · <span className="num">{b.durationMin}</span> <T ar="دقيقة" /> </div>
+                  {/* the booking names the stylist she chose, so it shows her face as well */}
+                  {b.staff ? (
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <Avatar url={staffPhoto(b)} name={pick(locale, b.staff.name, b.staff.nameEn)} size={18} ring={false} />
+                      <span className="truncate text-[13px] font-bold text-ink2">{pick(locale, b.staff.name, b.staff.nameEn)}</span>
+                    </div>
+                  ) : null}
                   {/* the status sits on its own line, so it cannot crowd the time and the price */}
                   <div className="mt-1 flex flex-wrap items-center gap-1">
                     {b.startsAt < now && (b.status === "PENDING" || b.status === "CONFIRMED") ? (
@@ -158,13 +170,16 @@ export default async function Bookings({ searchParams }: { searchParams: Promise
         {past.map((b) => (
           <div key={b.id} className="relative flex items-center justify-between rounded-xl bg-card px-3 py-2 shadow-soft">
             <Link href={`/booking/${b.id}`} aria-label={t("تفاصيل الحجز")} className="absolute inset-0 z-0 rounded-xl" />
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              {b.staff ? <Avatar url={staffPhoto(b)} name={pick(locale, b.staff.name, b.staff.nameEn)} size={26} ring={false} /> : null}
+              <div className="min-w-0">
               <div className="text-[13px] leading-tight font-bold">{locale === "en" && b.salon.nameEn ? b.salon.nameEn : b.salon.name}</div>
               <div className="truncate text-[13px] font-semibold text-muted">
                 {locale === "en" && b.service.nameEn ? b.service.nameEn : b.service.name}
               </div>
               <div className="num text-[13px] font-semibold text-muted"><LongDate at={b.startsAt} tz={b.salon.timezone} /> · <Clock at={b.startsAt} tz={b.salon.timezone} />{b.staff ? <> · {pick(locale, b.staff.name, b.staff.nameEn)}</> : null}</div>
               {b.source === "salon" ? <div className="text-[13px] font-bold text-rosedeep"><T ar="سجّله الصالون" /></div> : null}
+              </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="num text-[13px] font-extrabold"><Price p={b.price} currency={(b.salon.currency ?? "EGP") as any} /></span>
