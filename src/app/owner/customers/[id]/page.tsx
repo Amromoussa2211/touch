@@ -23,7 +23,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const sp = await searchParams;
   const data = await customerProfile(salon.id, id);
   if (!data) notFound();
-  const { customer, bookings, note, loyalty, redemptions, visits, spent, upcoming, nextUnpaid } = data;
+  const { customer, bookings, note, loyalty, redemptions, visits, spent, upcoming, unpaid } = data;
   const done = bookings.filter((b) => b.status === "COMPLETED").slice(0, 8);
 
   return (
@@ -118,9 +118,9 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-wa text-[13px] font-bold text-white"
             >
               <IconWhatsApp size={13} /> <T ar="تأكيد على واتساب" /> </a>
-            {nextUnpaid ? (
+            {upcoming && !upcoming.payment ? (
               <Link
-                href={`/owner/customers/${customer.id}/pay?booking=${nextUnpaid.id}`}
+                href={`/owner/customers/${customer.id}/pay?booking=${upcoming.id}`}
                 className="flex h-9 flex-1 items-center justify-center rounded-xl border border-line bg-card text-[13px] font-bold text-soft"
               > <T ar="تسجيل الدفع" /> </Link>
             ) : null}
@@ -163,11 +163,25 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       </div>
 
       <div className="mx-[22px] mt-3 flex gap-2">
-        <Link
-          href={`/owner/customers/${customer.id}/pay`}
-          className="grad-rose flex h-[46px] flex-1 items-center justify-center gap-1.5 rounded-xl font-kufi text-[13px] font-bold text-white"
-        >
-          <IconCheck size={14} /> <T ar="تسجيل دفع الزيارة" /> </Link>
+        {unpaid.length ? (
+          // one unpaid visit is not a guess, it is the only answer; several go to the picker
+          <Link
+            href={
+              unpaid.length === 1
+                ? `/owner/customers/${customer.id}/pay?booking=${unpaid[0].id}`
+                : `/owner/customers/${customer.id}/pay`
+            }
+            className="grad-rose flex h-[46px] flex-1 items-center justify-center gap-1.5 rounded-xl font-kufi text-[13px] font-bold text-white"
+          >
+            <IconCheck size={14} /> <T ar="تسجيل دفع الزيارة" />
+            {unpaid.length > 1 ? <span className="num">({unpaid.length})</span> : null}
+          </Link>
+        ) : (
+          // nothing to collect: the file says so instead of opening a screen with nothing on it
+          <div className="flex h-[46px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-2 font-kufi text-[13px] font-bold text-muted">
+            <IconCheck size={14} className="text-ok" /> <T ar="مفيش زيارة مستنية دفع" />
+          </div>
+        )}
         <a
           href={waLink(customer.phone, `أهلاً ${customer.name} 🤍`)}
           target="_blank"
