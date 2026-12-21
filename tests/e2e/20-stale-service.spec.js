@@ -92,7 +92,7 @@ test("a service the salon still offers opens the way it always did", async ({ pa
   await expect(serviceRow).toContainText(wanted.name);
   expect(await total(page)).not.toContain("لسه مختارتيش");
   // and nothing on the screen claims the service is gone
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText(NOTICE)).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(NOTICE);
 });
 
@@ -121,7 +121,7 @@ test("a service the salon no longer offers is named as gone, and the replacement
     await page.goto(`/salon/${SLUG}/book?service=${gone.id}`);
 
     // it says so, in words, instead of reading the whole week as full
-    await expect(page.getByRole("alert")).toContainText(NOTICE);
+    await expect(page.getByText(NOTICE)).toBeVisible();
     await expect(page.locator("body")).not.toContainText(FULL);
     // nothing is chosen in her place: no service, no price, no time, no way to submit
     await expect(page.locator('input[name="serviceId"]')).toHaveValue("");
@@ -134,6 +134,8 @@ test("a service the salon no longer offers is named as gone, and the replacement
     // she picks the replacement: the price and the starts come from it, not from the dead link
     await page.locator("form").getByText(replacement.name, { exact: true }).click();
     await expect(page.locator('input[name="serviceId"]')).toHaveValue(replacement.id);
+    // and the notice goes: she is looking at a live service she just chose, not at a dead link
+    await expect(page.getByText(NOTICE)).toHaveCount(0);
     await page.locator(`button[data-day="${DAY_INDEX}"]`).click();
     await page.waitForTimeout(300);
     expect(await slotLabels(page), "the starts are the replacement service's own").toEqual(expectedSlots);

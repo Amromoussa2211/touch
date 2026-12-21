@@ -74,6 +74,14 @@ export const EN: Record<string, string> = {
   "ابحثي عن صالون أو خدمة": "Search a salon or a service",
   "اتاعتذر": "Declined",
   "اختاري الخدمة": "Choose the service",
+  "اختاري الخدمة الأول": "Choose a service first",
+  "اختاري خدمة الأول عشان نشوف المواعيد الفاضية": "Choose a service first, and its free times show here",
+  "اختاري خدمة الأول — الزرار شغال بعدها": "Choose a service first — the button unlocks after that",
+  "الخدمة اللي اخترتيها مابقاش متاحة — اختاري خدمة من اللي تحت، والسعر والمدة والمواعيد بيتحسبوا من الخدمة الجديدة":
+    "The service you picked is no longer available. Choose one below — the price, the duration and the free times all follow the service you choose.",
+  "الصالون مش بياخد حجوزات دلوقتي": "This salon is not taking bookings right now",
+  "مفيش خدمات متاحة للحجز عليه دلوقتي — جربي تاني بعد شوية أو كلمي الصالون":
+    "It has no services available to book right now. Try again later, or contact the salon.",
   "اختاري اليوم": "Choose the day",
   "اختاري الميعاد": "Choose the time",
   "اسمك": "Your name",
