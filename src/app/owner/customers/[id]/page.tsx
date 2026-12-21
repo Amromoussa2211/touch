@@ -7,7 +7,7 @@ import { IconCash, IconCard, IconCheck, IconStamp, IconWhatsApp, IconStar } from
 import { formatEGP } from "@/lib/money";
 import { clock, longDate, shortDate, clockIn, longDateIn, shortDateIn } from "@/lib/format";
 import { waLink } from "@/lib/whatsapp";
-import { saveNote } from "@/lib/owner-actions";
+import { NoteForm } from "./note-form";
 import { T } from "@/components/t";
 import { Avatar } from "@/components/avatar";
 import { Clock, LongDate, Price, ShortDate } from "@/components/l10n";
@@ -159,17 +159,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       <div className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
         <div className="flex items-center gap-1.5 text-[13px] font-bold">
           <IconStamp size={12} className="text-rosedeep" /> <T ar="ملاحظات" /> </div>
-        <form action={saveNote} className="mt-1.5">
-          <input type="hidden" name="customerId" value={customer.id} />
-          <textarea
-            name="text"
-            defaultValue={note ?? ""}
-            rows={2}
-            placeholder="بتحب الدرجات الهادية · عندها حساسية من…"
-            className="w-full resize-none rounded-xl bg-blush p-2.5 text-[13px] font-semibold leading-relaxed outline-none"
-          />
-          <button className="mt-1.5 h-8 w-full rounded-lg bg-sel text-[13px] font-bold text-selfg"><T ar="حفظ الملاحظة" /></button>
-        </form>
+        <NoteForm customerId={customer.id} initial={note ?? ""} />
       </div>
 
       <div className="mx-[22px] mt-3 flex gap-2">
