@@ -137,13 +137,10 @@ export function BookingForm({
       <div className="px-[22px] pt-4">
         <div className="rounded-2xl bg-card p-4 text-center shadow-soft">
           <div className="text-[14px] font-bold text-ink">
-            <T ar="الصالون مش بياخد حجوزات دلوقتي" en="This salon is not taking bookings right now" />
+            <T ar="الصالون مش بياخد حجوزات دلوقتي" />
           </div>
           <p className="mt-1 text-[13px] leading-relaxed font-semibold text-muted">
-            <T
-              ar="مفيش خدمات متاحة للحجز عليه دلوقتي — جربي تاني بعد شوية أو كلمي الصالون"
-              en="It has no services available to book right now. Try again later, or contact the salon."
-            />
+            <T ar="مفيش خدمات متاحة للحجز عليه دلوقتي — جربي تاني بعد شوية أو كلمي الصالون" />
           </p>
         </div>
       </div>
@@ -157,12 +154,9 @@ export function BookingForm({
       <input type="hidden" name="startsAt" value={slot ?? ""} />
       <input type="hidden" name="staffId" value={staffId ?? ""} />
 
-      {serviceGone ? (
+      {serviceGone && !serviceId ? (
         <div role="alert" className="mx-[22px] mt-3 rounded-xl bg-dangersoft p-2.5 text-[13px] font-bold text-danger">
-          <T
-            ar="الخدمة اللي اخترتيها مابقاش متاحة — اختاري خدمة من اللي تحت، والسعر والمدة والمواعيد بيتحسبوا من الخدمة الجديدة"
-            en="The service you picked is no longer available. Choose one below — the price, the duration and the free times all follow the service you choose."
-          />
+          <T ar="الخدمة اللي اخترتيها مابقاش متاحة — اختاري خدمة من اللي تحت، والسعر والمدة والمواعيد بيتحسبوا من الخدمة الجديدة" />
         </div>
       ) : null}
 
@@ -287,7 +281,7 @@ export function BookingForm({
                 {daySlots.length} <T ar="مواعيد فاضية" />
               </>
             ) : (
-              <T ar="اختاري الخدمة الأول" en="Choose a service first" />
+              <T ar="اختاري الخدمة الأول" />
             )}
             {tzLabel ? <span className="mr-1"> · <T ar="بتوقيت" /> {tzLabel}</span> : null}
           </span>
@@ -308,7 +302,7 @@ export function BookingForm({
           {daySlots.length === 0 ? (
             <div className="col-span-3 rounded-xl bg-blush/60 px-3 py-2.5 text-center text-[13px] font-semibold leading-relaxed text-ink2">
               {!serviceId ? (
-                <T ar="اختاري خدمة الأول عشان نشوف المواعيد الفاضية" en="Choose a service first, and its free times show here" />
+                <T ar="اختاري خدمة الأول عشان نشوف المواعيد الفاضية" />
               ) : staffBlocksDay ? (
                 <T ar="الكوافيرة دي مش فاضية في اليوم ده — جربي «أي كوافيرة» أو يوم تاني" />
               ) : dayReason === "closed" ? (
@@ -401,7 +395,7 @@ export function BookingForm({
         <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
           <span className="text-[13px] font-bold"><T ar="الإجمالي" /></span>
           <b className="num text-[14px] font-extrabold text-rosedeep">
-            {service ? <Price p={service.price} currency={currency as any} /> : <T ar="لسه مختارتيش" en="Not chosen yet" />}
+            {service ? <Price p={service.price} currency={currency as any} /> : <T ar="لسه مختارتيش" />}
           </b>
         </div>
       </div>
