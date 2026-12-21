@@ -472,6 +472,16 @@ export async function ownerCustomers(salonId: string, q?: string) {
     .sort((a, b) => (b.lastVisit?.getTime() ?? 0) - (a.lastVisit?.getTime() ?? 0));
 }
 
+/**
+ * How far back a visit can still be paid from the client's file.
+ *
+ * The salon settles its money month by month, so sixty days covers the statement being
+ * written and the one before it: a visit that missed its own statement can still be put
+ * right, and anything older belongs to a closed statement, not to a button on her file
+ * that would sit there every time the owner opens it.
+ */
+export const PAYABLE_DAYS = 60;
+
 export async function customerProfile(salonId: string, customerId: string) {
   // none of these four depends on the customer row, so they all go in one round
   const [customer, bookings, note, loyalty, redemptions] = await Promise.all([
@@ -496,15 +506,30 @@ export async function customerProfile(salonId: string, customerId: string) {
     .filter((b) => b.startsAt > new Date() && b.status !== "DECLINED")
     .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const upcoming = future[0];
-  // the next visit that still needs its payment recorded
-  const nextUnpaid = future.find((b) => !b.payment && b.status !== "CANCELLED") ?? null;
+  // Visits the owner can still take money for: they have happened, no payment row exists,
+  // and nothing cancelled or declined them. Newest first, because the visit she just
+  // finished is the one she means. A visit in the future is not here on purpose — the
+  // money, the stamp and the commission are taken when she is in the salon, and the pay
+  // screen refuses a booking before its own time.
+  const payableFrom = new Date(Date.now() - PAYABLE_DAYS * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const unpaid = bookings
+    .filter(
+      (b) =>
+        !b.payment &&
+        b.status !== "CANCELLED" &&
+        b.status !== "DECLINED" &&
+        b.startsAt <= now &&
+        b.startsAt >= payableFrom
+    )
+    .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
   return {
     customer,
     bookings,
     note: note?.text ?? null,
     loyalty,
     redemptions,
-    nextUnpaid,
+    unpaid,
     visits: done.length,
     spent: done.reduce((a, b) => a + b.price, 0),
     upcoming,
