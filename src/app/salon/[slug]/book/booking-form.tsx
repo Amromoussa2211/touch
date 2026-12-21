@@ -10,6 +10,7 @@ import { translate } from "@/lib/i18n";
 import { Price } from "@/components/l10n";
 import { LocationPicker } from "@/components/location-picker";
 import { PendingButton } from "@/components/pending-button";
+import { Avatar } from "@/components/avatar";
 
 type Service = { id: string; name: string; durationMin: number; price: number; note: string | null; popular: boolean };
 type Slot = { iso: string; day: number; label: string; staffIds: string[] };
@@ -220,7 +221,9 @@ export function BookingForm({
                 }}
                 className={`w-[72px] shrink-0 rounded-2xl border px-1 py-2 ${staffId === st.id ? (sage ? "border-sage bg-sagesoft" : "border-rose bg-blush2") : "border-line bg-card"}`}
               >
-                <img src={st.photo ?? "/photos/team1.jpg"} alt={st.name} className="mx-auto h-[54px] w-[54px] rounded-full object-cover" />
+                {/* her own portrait, or her initial in its place: a stock face under her name
+                    reads as her, which is worse than no picture at all */}
+                <Avatar url={st.photo} name={st.name} size={54} ring={false} className="mx-auto" />
                 <span className="mt-1 block line-clamp-2 text-center text-[13px] leading-tight font-bold">{st.name}</span>
                 <span className="block truncate text-center text-[13px] font-semibold text-muted"><T ar={st.title} /></span>
               </button>
@@ -364,7 +367,12 @@ export function BookingForm({
         {staff.length > 1 ? (
           <div className="mt-1.5 flex items-center justify-between text-[13px]">
             <span className="font-semibold text-muted"><T ar="الكوافيرة" /></span>
-            <span className="font-bold">{picked ? picked.name : <T ar="أي كوافيرة متاحة" />}</span>
+            {/* the summary names her, so it shows her face too: the same portrait the
+                picker offered, not a name on its own */}
+            <span className="flex items-center gap-1.5 font-bold">
+              {picked ? <Avatar url={picked.photo} name={picked.name} size={22} ring={false} /> : null}
+              {picked ? picked.name : <T ar="أي كوافيرة متاحة" />}
+            </span>
           </div>
         ) : null}
         <div className="mt-1.5 flex items-center justify-between text-[13px]">

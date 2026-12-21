@@ -15,6 +15,8 @@ import { Clock, LongDate, Price } from "@/components/l10n";
 import { PushPrompt } from "@/components/push-prompt";
 import { ReceiptMark, type ReceiptState } from "@/components/receipt-mark";
 import { hasPushSubscription } from "@/lib/notifications";
+import { Avatar } from "@/components/avatar";
+import { hiddenImageUrls } from "@/lib/queries";
 
 export default async function ConfirmPage({
   params,
@@ -35,6 +37,11 @@ export default async function ConfirmPage({
   });
   if (!booking) notFound();
   if (booking.customerId !== user.id) redirect("/bookings");
+
+  // her portrait follows the same rule as the picker she was chosen from: a photo still
+  // waiting for review is not published here either, and her initial stands in for it
+  const staffPhoto = booking.staff?.photo ?? null;
+  const hiddenStaff = staffPhoto ? await hiddenImageUrls([staffPhoto]) : new Set<string>();
 
   const loyalty = await db.loyaltyCard.findUnique({
     where: { salonId_customerId: { salonId: booking.salonId, customerId: user.id } },
@@ -188,7 +195,26 @@ export default async function ConfirmPage({
           // the name the customer picked on the booking screen, in the language she picked
           // her in: a team row can carry a different Arabic and English name, and a booking
           // that printed the other one read as a stylist she never chose
-          ...(booking.staff ? [{ l: "الكوافيرة", v: pick(locale, booking.staff.name, booking.staff.nameEn) }] : []),
+          ...(booking.staff
+            ? [
+                {
+                  l: "الكوافيرة",
+                  // the row that names her shows her face: the name alone left the one
+                  // person the booking is with as the only thing on the card without a picture
+                  v: (
+                    <span className="flex items-center gap-1.5">
+                      <Avatar
+                        url={staffPhoto && !hiddenStaff.has(staffPhoto) ? staffPhoto : null}
+                        name={pick(locale, booking.staff.name, booking.staff.nameEn)}
+                        size={22}
+                        ring={false}
+                      />
+                      {pick(locale, booking.staff.name, booking.staff.nameEn)}
+                    </span>
+                  ),
+                },
+              ]
+            : []),
         ].map((r) => (
           <div key={r.l} className="flex items-center justify-between py-1 text-[13px]">
             <span className="font-semibold text-muted"><T ar={r.l} /></span>
