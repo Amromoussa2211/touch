@@ -15,6 +15,7 @@ import { queuePhotoReview } from "./photo-review";
 import { normalizePhone, phoneHint, phonePlaceholder } from "./phone";
 import { busyAround, checkSlot } from "./slots";
 import { audit } from "./audit";
+import { reportError } from "./error-actions";
 import type { Prisma } from "@prisma/client";
 import type { FormState } from "./admin-crud";
 
@@ -271,18 +272,50 @@ export async function recordPayment(formData: FormData) {
   redirect(`/owner/customers/${booking.customerId}?paid=1`);
 }
 
-export async function saveNote(formData: FormData) {
+/**
+ * The owner's own note on a client: what she likes, what she is allergic to.
+ *
+ * It answers instead of redirecting. The old version posted, wrote the row and redirected
+ * to `?saved=1`, which the page never read: a save that landed and a save that never left
+ * the phone looked exactly the same on the screen, and an empty box or a failed write said
+ * nothing at all. Now every outcome comes back as a state the form can show — saved, empty,
+ * too long, not her client, or the write failed — and the note is only called saved when the
+ * row is in the database.
+ */
+const NOTE_MAX = 1000;
+
+export async function saveNote(_prev: FormState, fd: FormData): Promise<FormState> {
   const salon = await ownedSalon();
-  const customerId = String(formData.get("customerId"));
-  const text = String(formData.get("text") ?? "").trim();
-  if (!text) redirect(`/owner/customers/${customerId}`);
-  await db.customerNote.upsert({
-    where: { salonId_customerId: { salonId: salon.id, customerId } },
-    create: { salonId: salon.id, customerId, text },
-    update: { text },
-  });
+  const customerId = String(fd.get("customerId") ?? "");
+  const text = String(fd.get("text") ?? "").trim();
+  const keep = { values: { text } };
+
+  if (!customerId) return { ...keep, errors: { note: "العميلة مش محددة — افتحي ملفها تاني وجربي." } };
+  if (!text) return { ...keep, errors: { note: "اكتبي الملاحظة الأول، وبعدين احفظيها." } };
+  if (text.length > NOTE_MAX) return { ...keep, errors: { note: `الملاحظة طويلة — أقصى ${NOTE_MAX} حرف.` } };
+
+  // a client is someone this salon has actually booked: a form can name any id
+  const hers = await db.booking.findFirst({ where: { salonId: salon.id, customerId }, select: { id: true } });
+  if (!hers) return { ...keep, errors: { note: "العميلة دي مش من عميلات الصالون." } };
+
+  try {
+    await db.customerNote.upsert({
+      where: { salonId_customerId: { salonId: salon.id, customerId } },
+      create: { salonId: salon.id, customerId, text },
+      update: { text },
+    });
+  } catch (e) {
+    // the owner sees it, and so does the admin's error screen — a note that silently
+    // vanished is worse than one that says it did not save
+    const message = e instanceof Error ? e.message : String(e);
+    console.error("[saveNote]", message);
+    await reportError({ message: `saveNote: ${message}`, path: `/owner/customers/${customerId}` });
+    return { ...keep, errors: { note: "الملاحظة ماحصلتش. جرّبي تاني، ولو فضلت مش بتتحفظ كلمي الدعم." } };
+  }
+
   revalidatePath(`/owner/customers/${customerId}`);
-  redirect(`/owner/customers/${customerId}?saved=1`);
+  revalidatePath("/owner/customers");
+  return { ok: true, values: { text } };
 }
 
 /**
