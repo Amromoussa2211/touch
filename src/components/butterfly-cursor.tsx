@@ -10,9 +10,14 @@ import { useEffect } from "react";
  * a slower shadow behind it and a small star trail when it moves fast.
  *
  * Nothing here reads the database, the session or the locale: it is a cursor layer that
- * sits above whatever screen is rendered. Reduced motion rests the butterfly, and on a
- * touch screen a finger drag steers it (the touch events are passive, so scrolling still
- * works under the finger).
+ * sits above whatever screen is rendered.
+ *
+ * It moves on its own wherever nothing else moves it. A desktop cursor steers it; a phone has
+ * no cursor, so there it flies itself, from the first frame, over a patch a finger can move
+ * (the touch events are passive, so scrolling still works under the finger). A person who
+ * asked the system for reduced motion gets the same flight at a third of the speed and a
+ * fraction of the distance: the butterfly stays alive rather than freezing into a stuck
+ * picture, which is what it looked like inside the Android app.
  */
 
 const SRC = 480; // the butterfly is drawn in a 480 x 480 box
@@ -91,9 +96,10 @@ function clamp(v: number, a: number, b: number) {
 
 // The butterfly belongs to every screen. It is off only where a number is being read off
 // the page and nothing may sit on it: checkout, a receipt, an order, a booking confirmation.
-// Everywhere else it flies, and it gives way to what is being read: a spot clear of labels,
-// numbers, fields and buttons is flown at full strength, and a screen with no clear spot at
-// all turns it into a faint watermark instead of letting it sit on a figure.
+// Everywhere else it flies, and it gives way to what is being read: it looks for a spot clear
+// of labels, numbers, fields and buttons at full size, then at smaller sizes, then along the
+// screen's own margins, and it is always flown at full strength. It leaves the picture only
+// when nothing clear exists anywhere at any size.
 const QUIET = [
   /^\/checkout/, // paying: the amount and the address error
   /^\/receipt\//, // a receipt
@@ -109,19 +115,20 @@ const KEEP_CLEAR =
  * The sizes it will fly at, largest first. A dashboard at 390px is cards of words edge to
  * edge and has no 99px gap for a full-size butterfly; the margins and the gaps between the
  * cards do hold a smaller one. So it looks for a clear spot at full size first, then at
- * three smaller ones, and only gives up when even the smallest would sit on a word - and
- * then it steps out of the picture entirely, at any opacity, rather than covering a figure.
+ * these smaller ones, then along the screen's edges - and it is never drawn faint over a
+ * figure, and never taken off the screen while anything clear is left.
  */
-const ART_SCALES = [1, 0.66, 0.46, 0.32];
+const ART_SCALES = [1, 0.66, 0.46, 0.34];
 
 /**
  * How far the drawn art reaches from its anchor, as a share of `size`.
  *
- * Measured off the canvas on the live build at 178px: 82px each side, 44px above the
- * anchor and 54px below. The anchor alone can be free while the wings are on a field, which
- * is exactly how the checkout error line was being cut, so every test uses this box.
+ * The wings beat: a strip is drawn up to a whole `size` tall at the top of the beat, so the
+ * art reaches half its size each way, not the 44px above and 54px below an earlier reading
+ * of one frame caught mid-beat. A box that only covered the narrow phase let a beating wing
+ * sit on a row of words.
  */
-const ART = { halfW: 0.5, up: 0.29, down: 0.35 };
+const ART = { halfW: 0.5, up: 0.5, down: 0.5 };
 
 export function ButterflyCursor() {
   const pathname = usePathname();
@@ -133,6 +140,8 @@ export function ButterflyCursor() {
     if (!ctx) return;
 
     const reduceMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // a phone has no cursor: nothing the butterfly follows will ever move there by itself
+    const touchMQ = window.matchMedia("(hover: none), (pointer: coarse)");
     let W = 0;
     let H = 0;
     let dpr = 1;
@@ -151,8 +160,12 @@ export function ButterflyCursor() {
       stars: [] as { x: number; y: number; vx: number; vy: number; r: number; rot: number; spin: number; max: number; life: number; color: string }[],
       last: 0,
       lastMove: 0,
-      idleAnchor: null as null | { x: number; y: number; t: number },
-      moving: !reduceMQ.matches,
+      // a person who asked the system for less motion still gets a slow, small flutter. A
+      // butterfly frozen mid-air reads as a broken picture, not as calm.
+      calm: reduceMQ.matches,
+      touch: touchMQ.matches,
+      /** the centre of the butterfly's own flight, moved by a tap */
+      anchor: { x: 0, y: 0 },
       starsOn: true,
       shadowOn: true,
       tx: 0,
@@ -200,7 +213,8 @@ export function ButterflyCursor() {
 
     /** is this point owned by a field, a label, a button, an error line or a line of text? */
     function taken(x: number, y: number): boolean {
-      if (x < 0 || y < 0 || x > W || y > H) return true;
+      // off the screen is not a thing anyone is reading: the art may hang over the edge
+      if (x < 0 || y < 0 || x > W || y > H) return false;
       for (const el of document.elementsFromPoint(x, y)) {
         const e = el as HTMLElement;
         if (e.id === "touch-butterfly") continue;
@@ -250,19 +264,48 @@ export function ButterflyCursor() {
     }
 
     /**
+     * A clear spot along the screen's own margins. A page of cards is words edge to edge and
+     * its flow has nowhere for the art, but the gutters either side of the column, and the
+     * strip above and below it, belong to nobody - so a small butterfly can sit there rather
+     * than be taken off the screen.
+     */
+    function edgeSpot(): { x: number; y: number } | null {
+      // a whole butterfly in the gutter, not a clipped one: the gutter is 22px, so the
+      // smallest sizes fit inside it with the wings just reaching the cards' own padding
+      const pad = size * 0.5;
+      const ys: number[] = [];
+      for (let i = 1; i <= 7; i++) ys.push((H * i) / 8);
+      for (const x of [pad, W - pad]) {
+        for (const y of ys) if (!boxTaken(x, y, true)) return { x, y };
+      }
+      for (const y of [pad, H - pad]) {
+        for (let i = 1; i <= 7; i++) {
+          const x = (W * i) / 8;
+          if (!boxTaken(x, y, true)) return { x, y };
+        }
+      }
+      return null;
+    }
+
+    /**
      * The spot asked for at the largest size that still covers nothing being read: full size
-     * where the screen has room, smaller where its margins are thin. `null` only when even
-     * the smallest butterfly would sit on a word - the caller then takes it off the picture
-     * rather than let it cover a figure.
+     * where the screen has room, smaller where its margins are thin, and a spot along an edge
+     * when the flow itself has none. `null` only when nothing clear exists anywhere at any
+     * size - the caller then takes it off the picture rather than cover a figure.
      */
     function freeSpot(x: number, y: number): { x: number; y: number; scale: number } | null {
       for (const s of ART_SCALES) {
         const keep = size;
-        // clear at the size it is drawn at right now as well as at the size it will settle
-        // at: shrinking takes a moment, and a spot that is clear for a small butterfly is
-        // not clear for the big one still on its way down
-        size = Math.max(keep, baseSize * s);
+        size = baseSize * s;
         const hit = spotAt(x, y);
+        size = keep;
+        if (hit) return { ...hit, scale: s };
+      }
+      // nowhere in the flow: the smallest sizes again, along the edges
+      for (const s of [...ART_SCALES].reverse()) {
+        const keep = size;
+        size = baseSize * s;
+        const hit = edgeSpot();
         size = keep;
         if (hit) return { ...hit, scale: s };
       }
@@ -270,39 +313,40 @@ export function ButterflyCursor() {
     }
 
     function update(dt: number, now: number) {
+      const t = now / 1000;
       const idle = (now - st.lastMove) / 1000;
-      if (idle > 3 && st.moving) {
-        if (!st.idleAnchor) st.idleAnchor = { x: st.px, y: st.py, t: now };
-        const d = (now - st.idleAnchor.t) / 1000;
-        st.px = clamp(st.idleAnchor.x + Math.sin(d * 0.55) * W * 0.17, 40, W - 40);
-        st.py = clamp(st.idleAnchor.y + Math.sin(d * 0.85 + 1.2) * H * 0.11, 40, H - 40);
-      } else {
-        st.idleAnchor = null;
-      }
 
       let tx: number;
       let ty: number;
-      if (st.moving) {
+      if (st.touch || idle > 3) {
+        // Its own flight. A phone has no cursor, and a page left alone has none either, so
+        // the butterfly flies itself: the centre wanders slowly and it flits around that,
+        // which is what it does beside a cursor on the desktop. Calm mode keeps the same
+        // shape at a fraction of the size and a third of the speed.
+        const ax = clamp(st.anchor.x + Math.sin(t * 0.21 + 0.7) * W * 0.08, size * 0.6, W - size * 0.6);
+        const ay = clamp(st.anchor.y + Math.sin(t * 0.17 + 2.1) * H * 0.06, size * 0.7, H - size * 0.7);
+        tx = ax + Math.sin(t * (st.calm ? 0.3 : 0.85)) * W * (st.calm ? 0.04 : 0.19);
+        ty = ay + Math.sin(t * (st.calm ? 0.42 : 1.25) + 1.2) * H * (st.calm ? 0.025 : 0.11);
+      } else {
         const ox = size * (st.near ? 0.46 : 0.28);
         const oy = size * (st.near ? 0.34 : 0.24);
         tx = st.px + ox;
         ty = st.py + oy;
         if (tx > W - size * 0.62) tx = st.px - ox;
         if (ty > H - size * 0.55) ty = st.py - oy;
-      } else {
-        tx = W / 2;
-        ty = H * 0.36;
       }
 
       // never sit on a label, a number, a field or a validation line: a few times a second,
       // look at what is under the spot we want and move to the nearest free one
       // the size follows the room the screen has: full where it is open, smaller where the
       // margins are thin, so a dense dashboard gets a small butterfly instead of a covered
-      // figure. Eased, so it grows and shrinks as it moves rather than popping.
-      st.scale += (st.scaleT - st.scale) * Math.min(1, dt * 8);
+      // figure. It shrinks at once and grows gently: a butterfly still on its way down at the
+      // old size would be the one covering the row its smaller self was cleared for.
+      if (st.scaleT < st.scale) st.scale = st.scaleT;
+      else st.scale += (st.scaleT - st.scale) * Math.min(1, dt * 8);
       size = baseSize * st.scale;
 
-      if (now - st.checked > 120) {
+      if (now - st.checked > 60) {
         st.checked = now;
         const spot = freeSpot(tx, ty);
         if (spot) {
@@ -311,18 +355,23 @@ export function ButterflyCursor() {
           st.scaleT = spot.scale;
           st.clear = true;
         } else {
-          // not even the smallest one has anywhere to be: it leaves the screen rather than
-          // sit on a number, at any opacity
+          // not even a small one has anywhere clear to be: it leaves the screen rather than
+          // sit on a number
           st.clear = false;
         }
       }
+      // never faint over a figure: it is either drawn solid on a clear spot or not drawn
       const want = st.clear ? 1 : 0;
       st.show += (want - st.show) * Math.min(1, dt * 9);
       tx = st.tx;
       ty = st.ty;
 
-      st.vx += ((tx - st.x) * 13 - st.vx * 4.6) * dt;
-      st.vy += ((ty - st.y) * 13 - st.vy * 4.6) * dt;
+      // it tracks the spot it was given closely, so the wings are where the keep-clear check
+      // said they could be, not still on their way across a row of words
+      const pull = st.calm ? 9 : 26;
+      const drag = st.calm ? 4 : 8;
+      st.vx += ((tx - st.x) * pull - st.vx * drag) * dt;
+      st.vy += ((ty - st.y) * pull - st.vy * drag) * dt;
       st.x += st.vx * dt;
       st.y += st.vy * dt;
 
@@ -334,7 +383,7 @@ export function ButterflyCursor() {
       st.sy += st.svy * dt;
 
       const speed = Math.sqrt(st.vx * st.vx + st.vy * st.vy);
-      if (st.starsOn && st.moving && speed > 200 && Math.random() < Math.min(0.95, speed / 1200)) spawnStar();
+      if (st.starsOn && !st.calm && speed > 200 && Math.random() < Math.min(0.95, speed / 1200)) spawnStar();
 
       for (let i = st.stars.length - 1; i >= 0; i--) {
         const s = st.stars[i];
@@ -380,9 +429,13 @@ export function ButterflyCursor() {
       // purpose and never closes that distance, so a gap-driven fade made it blink on a page
       // nobody was touching (measured: alpha 0 for five samples in a row while idle). Where
       // it may settle is decided by the keep-clear box in update(), not by this.
+      // A butterfly that springs across the screen passes over what is between, so it fades
+      // while it travels and is solid only once it settles: the words it crosses on the way
+      // are never covered by a solid wing. Speed, not who moved it - the self-flight on a
+      // phone relocates as far as a cursor does, and a settled drift is slow enough to stay
+      // at full strength.
       const speed = Math.hypot(st.vx, st.vy);
-      const steering = performance.now() - st.lastMove < 1500;
-      const alpha = (steering ? clamp(1 - (speed - 380) / 700, 0, 1) : 1) * st.show;
+      const alpha = clamp(1 - (speed - 200) / 420, 0, 1) * st.show;
       if (alpha <= 0.02) return;
       ctx!.globalAlpha = alpha;
 
@@ -407,8 +460,8 @@ export function ButterflyCursor() {
 
       const scale = size / SRC;
       const tilt = (clamp(st.vx * 0.011, -7, 7) * Math.PI) / 180;
-      const w = st.moving ? t * 9 : 1.15;
-      const bob = st.moving ? Math.sin(t * 4.5) * 1.7 : 0;
+      const w = t * (st.calm ? 2.4 : 9);
+      const bob = Math.sin(t * (st.calm ? 1.7 : 4.5)) * (st.calm ? 0.7 : 1.7);
 
       ctx!.save();
       ctx!.translate(st.x, st.y + bob);
@@ -428,7 +481,7 @@ export function ButterflyCursor() {
         cum += dw;
       }
 
-      const bodyScale = 1 + (st.moving ? Math.sin(w) * 0.02 : 0);
+      const bodyScale = 1 + Math.sin(w) * 0.02;
       ctx!.drawImage(bodyCanvas, -size / 2, (-size / 2) * bodyScale, size, size * bodyScale);
       ctx!.restore();
       ctx!.globalAlpha = 1;
@@ -450,6 +503,13 @@ export function ButterflyCursor() {
       st.lastMove = performance.now();
       const el = e.target as Element | null;
       st.near = !!(el && el.closest && el.closest("button, a, .btn"));
+      if (st.touch) moveAnchorTo(e.clientX, e.clientY);
+    }
+
+    /** a finger on the glass moves the butterfly's patch, so it flies over the spot touched */
+    function moveAnchorTo(x: number, y: number) {
+      st.anchor.x = clamp(x - size * 0.35, size * 0.6, W - size * 0.6);
+      st.anchor.y = clamp(y - size * 0.85, size * 0.7, H - size * 0.7);
     }
 
     // iOS Safari does not always deliver pointermove during a finger drag (it scrolls),
@@ -462,6 +522,7 @@ export function ButterflyCursor() {
       st.lastMove = performance.now();
       const el = e.target as Element | null;
       st.near = !!(el && el.closest && el.closest("button, a, .btn"));
+      if (st.touch) moveAnchorTo(t.clientX, t.clientY);
     }
 
     function onTouchEnd() {
@@ -469,7 +530,11 @@ export function ButterflyCursor() {
     }
 
     function onMotionPref(e: MediaQueryListEvent) {
-      st.moving = !e.matches;
+      st.calm = e.matches;
+    }
+
+    function onTouchPref(e: MediaQueryListEvent) {
+      st.touch = e.matches;
     }
 
     window.addEventListener("pointermove", onMove, { passive: true });
@@ -479,10 +544,13 @@ export function ButterflyCursor() {
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("resize", resize);
     if (reduceMQ.addEventListener) reduceMQ.addEventListener("change", onMotionPref);
+    if (touchMQ.addEventListener) touchMQ.addEventListener("change", onTouchPref);
 
     resize();
     st.px = W * 0.5;
     st.py = H * 0.42;
+    st.anchor.x = W * 0.5;
+    st.anchor.y = H * 0.4;
     st.x = st.px + size * 0.28;
     st.y = st.py + size * 0.24;
     st.sx = st.x + size * 0.1;
@@ -513,6 +581,7 @@ export function ButterflyCursor() {
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("resize", resize);
       if (reduceMQ.removeEventListener) reduceMQ.removeEventListener("change", onMotionPref);
+      if (touchMQ.removeEventListener) touchMQ.removeEventListener("change", onTouchPref);
     };
   }, []);
 
