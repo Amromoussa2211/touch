@@ -65,8 +65,11 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[430px] pb-[calc(196px+env(safe-area-inset-bottom))]">
-      {/* stays put while the page scrolls: the arrow in the hero used to scroll away with it */}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-[500] mx-auto flex w-full max-w-[430px] justify-start px-4">
+      {/* Stays put while the page scrolls, but rides in the page's flow rather than the
+          viewport: pinned to the viewport it landed on top of the consent line the layout
+          puts above the app, and at 390 it covered the end of the banner's sentence. Sticky
+          gives the same "does not scroll away with the hero" and starts below that line. */}
+      <div className="pointer-events-none sticky top-3 z-[500] mx-auto flex h-0 w-full max-w-[430px] justify-start px-4">
         <Link href="/" aria-label="رجوع" className="pointer-events-auto flex tap44 h-9 w-9 items-center justify-center rounded-full bg-card/95 shadow-soft backdrop-blur">
           <IconBack size={15} />
         </Link>

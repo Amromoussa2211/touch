@@ -145,18 +145,30 @@ const ADVANCE_MS = 4200;
  */
 /** the header frame: the 720px copy when the upload carries one, the full photo otherwise */
 function HeaderImage({ src, priority }: { src: string; priority: boolean }) {
-  const [current, setCurrent] = useState(src);
-  useEffect(() => setCurrent(src), [src]);
+  // a photo uploaded before the small copies existed has no "-sm" sibling: the browser asks
+  // for it, gets a 404, and this flag is what brings the full photo in. It is a flag and not
+  // a stored src, because setting the src back to the value it already held changes nothing
+  // and React would skip the render that the fallback depends on.
+  const [smallMissing, setSmallMissing] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => setSmallMissing(false), [src]);
+  // the 404 can land before the page hydrates, and an error the browser fired before React
+  // was listening never reaches onError. So after mount the element is asked directly.
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth === 0) setSmallMissing(true);
+  }, [src, smallMissing]);
   const small = smallVariant(src);
   const hasSmall = small !== src && (src.startsWith("/uploads/") || /\/storage\/v1\/object\/public\//.test(src));
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={hasSmall && current === src ? small : current}
+        ref={imgRef}
+        src={hasSmall && !smallMissing ? small : src}
         alt=""
         loading={priority ? "eager" : "lazy"}
-        onError={() => setCurrent(src)}
+        onError={() => setSmallMissing(true)}
         className="absolute inset-0 h-full w-full object-cover"
       />
     </>
