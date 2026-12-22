@@ -654,6 +654,29 @@ function listField(fd: FormData, key: string, max: number): string[] {
   }
 }
 
+/** how many photos the swipe on her page carries: enough to show the work, light enough to load */
+const MAX_GALLERY_PHOTOS = 8;
+
+/**
+ * Her gallery: the photos that swipe across the top of her page, in the order she sets.
+ *
+ * Only a photo this app stored, or one of the stock set, may enter the list, so a hand-made
+ * POST cannot point her page at a URL someone else controls. The cover stays its own field
+ * and is always the first frame, so what is saved here is the set after it.
+ */
+export async function saveGalleryPhotos(_prev: FormState, fd: FormData): Promise<FormState> {
+  const salon = await ownedSalon();
+  const wanted = listField(fd, "photos", MAX_GALLERY_PHOTOS);
+  if (wanted.some((u) => !storedImage(u) && !STOCK_COVER.test(u))) {
+    return { errors: { photos: "صورة غير معروفة — ارفعيها تاني من جهازك" } };
+  }
+  const photos = [...new Set(wanted)].slice(0, MAX_GALLERY_PHOTOS);
+  await db.salon.update({ where: { id: salon.id }, data: { photos } });
+  revalidatePath("/owner/card");
+  revalidatePath(`/salon/${salon.slug}`);
+  return { ok: true };
+}
+
 /**
  * Her own page, edited by her. It is reached through addTeamMember's profile branch
  * below rather than exported on its own, so the deployment gains no server action.
