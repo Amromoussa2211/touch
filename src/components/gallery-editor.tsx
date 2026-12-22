@@ -12,11 +12,17 @@ import { T } from "@/components/t";
  * The cover is a separate field and always the first frame, so this list is what follows it.
  * A stylist adds a photo from her phone and sees it land in the strip straight away; the
  * arrows move it, the ✕ takes it out, and nothing is stored until she saves.
+ *
+ * Taking a photo out is the one thing here that cannot be undone: the bytes go with it. So the
+ * save asks once, by name of what she is about to lose, before the form is sent.
  */
 export function GalleryEditor({ photos, max = 8 }: { photos: string[]; max?: number }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveGalleryPhotos, {});
   const [list, setList] = useState<string[]>(() => photos.filter(Boolean).slice(0, max));
   const [draft, setDraft] = useState("");
+  const [asking, setAsking] = useState(false);
+  // what this save would take off her page: a mis-tap on a phone is easy, the delete is not
+  const removed = photos.filter((p) => p && !list.includes(p));
 
   const move = (i: number, step: number) =>
     setList((l) => {
@@ -101,13 +107,42 @@ export function GalleryEditor({ photos, max = 8 }: { photos: string[]; max?: num
       <input type="hidden" name="photos" value={JSON.stringify(list)} />
       {state.errors?.photos ? <p className="text-[13px] font-bold text-danger">{state.errors.photos}</p> : null}
       {state.ok ? <p className="text-[13px] font-bold text-ok"><T ar="الصور اتسجلت" /></p> : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-10 w-full rounded-xl grad-rose text-[13px] font-bold text-white disabled:opacity-60"
-      >
-        {pending ? <T ar="بيتحفظ…" /> : <T ar="حفظ الصور" />}
-      </button>
+      {asking ? (
+        <div className="space-y-2 rounded-xl bg-blush p-2.5">
+          <p className="text-[13px] font-bold text-ink2">
+            {removed.length === 1 ? (
+              <T ar="هتشيلي صورة من صفحتك، وهتتمسح من المخزن خالص — مش هينفع ترجعيها." />
+            ) : (
+              <T ar={`هتشيلي ${removed.length} صور من صفحتك، وهتتمسح من المخزن خالص — مش هينفع ترجعيها.`} />
+            )}
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={pending}
+              className="h-10 flex-1 rounded-xl grad-rose text-[13px] font-bold text-white disabled:opacity-60"
+            >
+              {pending ? <T ar="بيتحفظ…" /> : <T ar="أيوه، امسحيها" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAsking(false)}
+              className="h-10 flex-1 rounded-xl bg-card text-[13px] font-bold text-ink2 shadow-soft"
+            >
+              <T ar="رجوع" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type={removed.length ? "button" : "submit"}
+          onClick={removed.length ? () => setAsking(true) : undefined}
+          disabled={pending}
+          className="h-10 w-full rounded-xl grad-rose text-[13px] font-bold text-white disabled:opacity-60"
+        >
+          {pending ? <T ar="بيتحفظ…" /> : <T ar="حفظ الصور" />}
+        </button>
+      )}
     </form>
   );
 }

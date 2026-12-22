@@ -28,7 +28,10 @@ export async function POST(req: NextRequest) {
   if (!files.length) return NextResponse.json({ error: "no-files" }, { status: 400 });
   if (files.length > 6) return NextResponse.json({ error: "too-many" }, { status: 400 });
 
-  for (const f of files) {
+  // the small copies go to storage the same way the full photos do, so they answer to the
+  // same rules: a caller cannot park an oversized file or a non-image under a "-sm" name
+  if (thumbs.length > files.length) return NextResponse.json({ error: "too-many" }, { status: 400 });
+  for (const f of [...files, ...thumbs]) {
     if (!ALLOWED.includes(f.type)) return NextResponse.json({ error: "type" }, { status: 400 });
     if (f.size > MAX_BYTES) return NextResponse.json({ error: "size" }, { status: 400 });
   }

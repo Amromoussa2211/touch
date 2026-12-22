@@ -12,6 +12,7 @@ import { utcFromZoned } from "./format";
 import { asLocalPhone, validateSalon } from "./admin-validate";
 import { isTeamPhoto } from "./photos";
 import { deleteStoredImage } from "./storage";
+import { imageStillReferenced } from "./photo-refs";
 import { queuePhotoReview } from "./photo-review";
 import { normalizePhone, phoneHint, phonePlaceholder } from "./phone";
 import { busyAround, checkSlot } from "./slots";
@@ -674,13 +675,12 @@ export async function saveGalleryPhotos(_prev: FormState, fd: FormData): Promise
   const photos = [...new Set(wanted)].slice(0, MAX_GALLERY_PHOTOS);
   const dropped = salon.photos.filter((u) => !photos.includes(u) && u !== salon.coverPhoto);
   await db.salon.update({ where: { id: salon.id }, data: { photos } });
-  // the row is saved first: freeing the bytes is housekeeping, and a photo still used by
-  // another row (or sitting as a cover) is never touched
+  // the row is saved first: freeing the bytes is housekeeping. A photo that anything still
+  // shows - her avatar, a team member, a shop item, a cover, another salon - keeps its bytes,
+  // because the photo she took off this one list is often the one her page shows elsewhere.
   for (const url of dropped) {
-    const stillUsed = await db.salon.count({
-      where: { id: { not: salon.id }, OR: [{ photos: { has: url } }, { coverPhoto: url }] },
-    });
-    if (!stillUsed) await deleteStoredImage(url);
+    if (await imageStillReferenced(url)) continue;
+    await deleteStoredImage(url);
   }
   revalidatePath("/owner/card");
   revalidatePath(`/salon/${salon.slug}`);
