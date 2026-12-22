@@ -14,6 +14,7 @@ import { T } from "@/components/t";
 import { getLocale } from "@/lib/locale";
 import { Price } from "@/components/l10n";
 import { PhotoReviewChip, PhotoReviewNote } from "@/components/photo-review-note";
+import { GalleryEditor } from "@/components/gallery-editor";
 import { photoReviewStates } from "@/lib/photo-review";
 
 export default async function OwnerCardPage({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string; error?: string; done?: string; edit?: string }> }) {
@@ -189,6 +190,14 @@ export default async function OwnerCardPage({ searchParams }: { searchParams: Pr
             <span className="shrink-0 rounded-md bg-blush px-1.5 py-0.5 text-[13px] font-extrabold text-rosedeep">{locale === "en" && o.badgeEn ? o.badgeEn : o.badge}</span>
           </div>
         ))}
+      </div>
+
+      <div className="mt-5 px-[22px]">
+        <h3 className="text-[13px] font-bold"><T ar="صور الصفحة" /></h3>
+        <span className="text-[13px] font-semibold text-muted"><T ar="اللي بتتقلب عليها في أول صفحتك" /></span>
+      </div>
+      <div className="mx-[22px] mt-2">
+        <GalleryEditor photos={salon.photos} />
       </div>
 
       <PhotoReviewNote

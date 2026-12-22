@@ -1,14 +1,15 @@
 "use client";
 
 import { Photo } from "@/components/photo";
-import { useCallback, useEffect, useState } from "react";
+import { smallVariant } from "@/lib/photo-urls";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "./t";
 
 /**
  * Every photo in the app opens full screen: tap a thumbnail, swipe or use the
  * arrows, and a clear close button. Works the same in light and dark.
  */
-function Lightbox({ photos, index, onClose, onIndex }: { photos: string[]; index: number; onClose: () => void; onIndex: (i: number) => void }) {
+export function Lightbox({ photos, index, onClose, onIndex }: { photos: string[]; index: number; onClose: () => void; onIndex: (i: number) => void }) {
   const locale = useLocale();
   const [touchX, setTouchX] = useState<number | null>(null);
   const go = useCallback(
@@ -128,21 +129,172 @@ export function PhotoStrip({ photos, className = "" }: { photos: string[]; class
 }
 
 /** the hero image of a salon or a product: tapping it opens the whole set */
-export function PhotoHero({ src, photos, badge, className = "" }: { src: string; photos: string[]; badge?: string; className?: string }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const set = photos.length ? photos : [src];
-  const start = Math.max(0, set.indexOf(src));
+const ADVANCE_MS = 4200;
+
+/**
+ * The photos at the top of a venue or a stylist page.
+ *
+ * One photo behaves exactly as before: a single frame that opens the viewer. Two or more
+ * turn the frame into a carousel that advances on its own every few seconds, swipes with a
+ * finger, and shows where it is with dots. It stops advancing while she is touching it,
+ * while the viewer is open, while the tab is hidden, and for anyone who asked the system
+ * for reduced motion - an automatic movement a reader did not ask for is the thing that
+ * setting exists to prevent.
+ *
+ * The count comes from the photos themselves, never from a stored gallery count.
+ */
+/** the header frame: the 720px copy when the upload carries one, the full photo otherwise */
+function HeaderImage({ src, priority }: { src: string; priority: boolean }) {
+  const [current, setCurrent] = useState(src);
+  useEffect(() => setCurrent(src), [src]);
+  const small = smallVariant(src);
+  const hasSmall = small !== src && (src.startsWith("/uploads/") || /\/storage\/v1\/object\/public\//.test(src));
   return (
     <>
-      <button type="button" onClick={() => setOpen(start)} className={`relative block w-full ${className}`} aria-label="تكبير الصورة">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <Photo src={src} alt="" fill sizes="(max-width: 430px) 100vw, 430px" priority className="object-cover" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={hasSmall && current === src ? small : current}
+        alt=""
+        loading={priority ? "eager" : "lazy"}
+        onError={() => setCurrent(src)}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    </>
+  );
+}
+
+export function PhotoHero({
+  src,
+  photos,
+  badge,
+  className = "",
+  intervalMs = ADVANCE_MS,
+}: {
+  src: string;
+  photos: string[];
+  badge?: string;
+  className?: string;
+  intervalMs?: number;
+}) {
+  const set = (photos.length ? photos : [src]).filter(Boolean);
+  const multi = set.length > 1;
+  const [open, setOpen] = useState<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const [touching, setTouching] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const swipedRef = useRef(false);
+  const resumeRef = useRef<number | null>(null);
+
+  const width = () => trackRef.current?.clientWidth ?? 1;
+
+  // follow a finger: whatever the browser scrolled to is the slide we are on
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || !multi) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+        setIndex((prev) => (prev === i ? prev : i));
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, [multi]);
+
+  // the automatic advance
+  useEffect(() => {
+    if (!multi || touching || open !== null) return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      const el = trackRef.current;
+      if (!el || document.hidden) return;
+      const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+      el.scrollTo({ left: ((i + 1) % set.length) * el.clientWidth, behavior: "smooth" });
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [multi, touching, open, intervalMs, set.length]);
+
+  useEffect(() => () => {
+    if (resumeRef.current) window.clearTimeout(resumeRef.current);
+  }, []);
+
+  function hold() {
+    if (resumeRef.current) window.clearTimeout(resumeRef.current);
+    setTouching(true);
+    swipedRef.current = false;
+  }
+
+  function release() {
+    // a short grace after the finger lifts, so the page does not jump under her hand
+    if (resumeRef.current) window.clearTimeout(resumeRef.current);
+    resumeRef.current = window.setTimeout(() => setTouching(false), 5000);
+  }
+
+  function goTo(i: number) {
+    const el = trackRef.current;
+    if (!el) return;
+    const clamped = ((i % set.length) + set.length) % set.length;
+    el.scrollTo({ left: clamped * width(), behavior: "smooth" });
+    setIndex(clamped);
+  }
+
+  return (
+    <>
+      <div className={`relative overflow-hidden ${className}`}>
+        <div
+          ref={trackRef}
+          data-photo-track
+          dir="ltr"
+          className={`flex h-full snap-x snap-mandatory ${multi ? "overflow-x-auto" : "overflow-hidden"} [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden`}
+          onPointerDown={multi ? hold : undefined}
+          onPointerUp={multi ? release : undefined}
+          onPointerCancel={multi ? release : undefined}
+          onScrollCapture={() => {
+            swipedRef.current = true;
+          }}
+        >
+          {set.map((p, i) => (
+            <button
+              key={p + i}
+              type="button"
+              onClick={() => {
+                if (swipedRef.current) return;
+                setOpen(i);
+              }}
+              className="relative h-full w-full shrink-0 snap-center"
+              aria-label="تكبير الصورة"
+            >
+              {/* the header plays the small copy; anything without one falls back to the full photo */}
+              <HeaderImage src={p} priority={i === 0} />
+            </button>
+          ))}
+        </div>
         {badge ? (
-          <span className="absolute bottom-3 right-3 rounded-full bg-[rgba(20,10,30,.62)] px-2.5 py-1 text-[13px] font-bold text-white">
+          <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-[rgba(20,10,30,.62)] px-2.5 py-1 text-[13px] font-bold text-white">
             {badge}
           </span>
         ) : null}
-      </button>
+        {multi ? (
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
+            {set.map((p, i) => (
+              <button
+                key={`dot-${p}-${i}`}
+                type="button"
+                onClick={() => goTo(i)}
+                aria-label={`صورة ${i + 1}`}
+                aria-current={i === index}
+                className={`h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-white" : "w-1.5 bg-white/50"}`}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
       {open !== null ? <Lightbox photos={set} index={open} onIndex={setOpen} onClose={() => setOpen(null)} /> : null}
     </>
   );
