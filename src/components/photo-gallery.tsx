@@ -1,6 +1,7 @@
 "use client";
 
 import { Photo } from "@/components/photo";
+import { smallVariant } from "@/lib/photo-urls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "./t";
 
@@ -142,6 +143,26 @@ const ADVANCE_MS = 4200;
  *
  * The count comes from the photos themselves, never from a stored gallery count.
  */
+/** the header frame: the 720px copy when the upload carries one, the full photo otherwise */
+function HeaderImage({ src, priority }: { src: string; priority: boolean }) {
+  const [current, setCurrent] = useState(src);
+  useEffect(() => setCurrent(src), [src]);
+  const small = smallVariant(src);
+  const hasSmall = small !== src && (src.startsWith("/uploads/") || /\/storage\/v1\/object\/public\//.test(src));
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={hasSmall && current === src ? small : current}
+        alt=""
+        loading={priority ? "eager" : "lazy"}
+        onError={() => setCurrent(src)}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+    </>
+  );
+}
+
 export function PhotoHero({
   src,
   photos,
@@ -249,8 +270,8 @@ export function PhotoHero({
               className="relative h-full w-full shrink-0 snap-center"
               aria-label="تكبير الصورة"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <Photo src={p} alt="" fill sizes="(max-width: 430px) 100vw, 430px" priority={i === 0} className="object-cover" />
+              {/* the header plays the small copy; anything without one falls back to the full photo */}
+              <HeaderImage src={p} priority={i === 0} />
             </button>
           ))}
         </div>

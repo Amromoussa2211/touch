@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { currentUser } from "@/lib/session";
 import { cookies } from "next/headers";
-import { putImage, storageConfigured } from "@/lib/storage";
+import { putImagePair, storageConfigured } from "@/lib/storage";
 
 export const runtime = "nodejs";
 
@@ -23,6 +23,8 @@ export async function POST(req: NextRequest) {
   }
 
   const files = form.getAll("files").filter((f): f is File => f instanceof File);
+  // the browser also sends a small copy of each photo for the header; older callers send none
+  const thumbs = form.getAll("thumbs").filter((f): f is File => f instanceof File);
   if (!files.length) return NextResponse.json({ error: "no-files" }, { status: 400 });
   if (files.length > 6) return NextResponse.json({ error: "too-many" }, { status: 400 });
 
@@ -33,8 +35,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const urls: string[] = [];
-    for (const f of files) urls.push(await putImage(f));
-    return NextResponse.json({ urls, storage: storageConfigured() ? "supabase" : "disk" });
+    const small: (string | null)[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const pair = await putImagePair(files[i], thumbs[i] ?? null);
+      urls.push(pair.url);
+      small.push(pair.thumb);
+    }
+    return NextResponse.json({ urls, thumbs: small, storage: storageConfigured() ? "supabase" : "disk" });
   } catch (err) {
     console.error("upload failed", err);
     return NextResponse.json({ error: "storage", detail: String(err).slice(0, 200) }, { status: 500 });

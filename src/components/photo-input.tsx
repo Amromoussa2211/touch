@@ -18,6 +18,9 @@ import { T } from "./t";
  * with a message, so nothing large or unreadable is uploaded and nothing fails silently.
  */
 const MAX_EDGE = 1600;
+/** the header plays this one: same photo at 720px, ~60-90 kB instead of a few hundred */
+const THUMB_EDGE = 720;
+const THUMB_QUALITY = 0.8;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const QUALITY = 0.85;
 
@@ -40,6 +43,23 @@ async function decode(file: File): Promise<{ width: number; height: number; draw
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+async function shrinkTo(file: File, edge: number, quality: number): Promise<File | null> {
+  const source = await decode(file);
+  if (!source || !source.width || !source.height) return null;
+  const scale = Math.min(1, edge / Math.max(source.width, source.height));
+  const width = Math.max(1, Math.round(source.width * scale));
+  const height = Math.max(1, Math.round(source.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  source.draw(ctx, width, height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+  if (!blob) return null;
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, "") || "photo"}-sm.jpg`, { type: "image/jpeg" });
 }
 
 async function shrink(file: File): Promise<File | null> {
@@ -91,6 +111,8 @@ export function PhotoInput({
       }
       const body = new FormData();
       body.append("files", ready);
+      const small = await shrinkTo(file, THUMB_EDGE, THUMB_QUALITY);
+      if (small) body.append("thumbs", small);
       const res = await fetch("/api/uploads", { method: "POST", body });
       const data = (await res.json().catch(() => ({}))) as { urls?: string[]; error?: string };
       if (!res.ok) {
