@@ -1,9 +1,15 @@
 /** Shared form rules for the admin CRUD screens: the form shows them, the action enforces them. */
+import { toAsciiDigits } from "./phone";
 
 export const EG_PHONE = /^01[0125]\d{8}$/;
 
 /** 20100… and 0100… are the same number; the forms accept both */
-export const asLocalPhone = (v: string) => (/^20\d{10}$/.test(v) ? "0" + v.slice(2) : v);
+// the digits first: an Arabic keyboard types ٠١٠…, which is not \d, and every check
+// below would then refuse a number that is perfectly correct
+export const asLocalPhone = (v: string) => {
+  const digits = toAsciiDigits(v).replace(/\D/g, "");
+  return /^20\d{10}$/.test(digits) ? "0" + digits.slice(2) : digits;
+};
 
 /**
  * A field the form posts back exactly as it was stored is not an edit, so a rule only judges

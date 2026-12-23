@@ -13,6 +13,7 @@ import { Splash } from "@/components/splash";
 import { ButterflyCursor } from "@/components/butterfly-cursor";
 import { DispatchTick } from "@/components/dispatch-tick";
 import { StaleChunkGuard } from "@/components/stale-chunk-guard";
+import { DigitNormalizer } from "@/components/digit-normalizer";
 
 export const metadata: Metadata = {
   title: "Touch · لمسة",
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <LocaleProvider locale={locale}>
           <StaleChunkGuard />
+          <DigitNormalizer />
           <Splash />
           {needsConsent ? <ConsentBanner version={LEGAL_VERSION} /> : null}
           <ButterflyCursor />

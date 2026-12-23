@@ -1,5 +1,7 @@
 "use client";
 
+import { toAsciiDigits } from "@/lib/phone";
+
 import { useActionState, useEffect, useRef, useState } from "react";
 import { placeOrder } from "@/lib/shop-actions";
 import { type ShopState } from "@/lib/shop";
@@ -64,7 +66,7 @@ export function CheckoutForm({
       const address = String(new FormData(form).get("address") ?? "").trim();
       if (address.length < 6) missing.address = "العنوان ناقص · Delivery address is missing";
     }
-    const phone = String(new FormData(form).get("phone") ?? "").replace(/\D/g, "");
+    const phone = toAsciiDigits(String(new FormData(form).get("phone") ?? "")).replace(/\D/g, "");
     if (phone.length < 10) missing.phone = "رقم الموبايل ناقص أو مش صح · Delivery phone is missing or wrong";
     return Object.keys(missing).length ? missing : null;
   }

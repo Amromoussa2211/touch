@@ -15,12 +15,15 @@ import { currentUser, clearSession } from "./session";
 import { notify, notifyAdmins } from "./notifications";
 import { LEGAL_VERSION } from "./legal";
 import { audit } from "./audit";
+import { toAsciiDigits } from "./phone";
 
 const txt = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
 /** digits only, with the country code kept when it was written */
 function cleanPhone(raw: string): string {
-  return raw.replace(/[^\d+]/g, "").replace(/^\+/, "");
+  // Arabic-Indic and Persian digits first: \d is ASCII only, so a number typed on an
+  // Arabic keyboard would have been cleaned down to nothing
+  return toAsciiDigits(raw).replace(/[^\d+]/g, "").replace(/^\+/, "");
 }
 
 /** the person deletes her own account: the row stays, the sign-in stops, the records stay */
