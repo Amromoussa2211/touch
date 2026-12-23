@@ -25,8 +25,41 @@ npx tsc --noEmit              # types only
 npm run db:constraints        # re-apply the booking index locally
 ```
 
-There is no scripted check of the demo database any more: `preflight.mjs` and `verify5.mts` were
-removed in the cleanup, and `prisma/seed.ts` is what refuses the wrong database now.
+The seed is what refuses the wrong database (`prisma/seed.ts`), and `scripts/check-db-access.mjs`
+is what refuses an open one — see below. `preflight.mjs` and `verify5.mts` were removed in the
+cleanup.
+
+## Database access check
+
+`scripts/check-db-access.mjs` is the check that keeps the database closed to the anon key.
+
+On 22 Dec 2026 Supabase warned twice that the project's public schema was open, and it was
+closed: RLS on for all 37 tables, every privilege revoked from `anon` and `authenticated`. The
+app did not notice either way, because it reaches Postgres through Prisma as the owner and never
+uses the anon key. That is exactly what makes a reopening easy to miss, so it is checked rather
+than remembered.
+
+What it **fails** on:
+
+- any table in schema `public` with RLS off;
+- any privilege held by `anon` or `authenticated` on a table, sequence or function in `public`.
+
+What it **warns** about, because closing them is not a code change:
+
+- **default privileges.** Supabase's `ALTER DEFAULT PRIVILEGES` still grants `anon` and
+  `authenticated` everything on objects created from now on, so a table created tomorrow arrives
+  open until RLS is turned on and its grants are revoked. Live state on 23 Dec 2026: 8 privileges
+  on new tables, 3 on new sequences, 1 on new functions, for each of the two roles.
+- **`PUBLIC` still holds `USAGE` on schema `public`**, the other half of the old default.
+- objects owned by `supabase_admin` that still carry the old grants, when there are any.
+
+```bash
+node scripts/check-db-access.mjs     # or: npm run db:access
+```
+
+It connects with `DIRECT_URL`, falling back to `DATABASE_URL`, prints a short table of what it
+found and exits non-zero on a failure. It is deliberately not wired into `vercel-build`: a red
+check there would block a deploy, so it runs as its own step when you want it, by hand or in CI.
 
 Remote (demo project) run looks like this:
 
