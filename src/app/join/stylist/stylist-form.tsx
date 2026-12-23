@@ -6,7 +6,7 @@ import { Btn } from "@/components/ui";
 import { IconCheck, IconClose } from "@/components/icons";
 import { LocationPicker } from "@/components/location-picker";
 import { CURRENCIES, type Currency } from "@/lib/money";
-import { PHONE_RULES } from "@/lib/phone";
+import { PHONE_RULES, toAsciiDigits } from "@/lib/phone";
 import { T, useLocale } from "@/components/t";
 import { translate } from "@/lib/i18n";
 import { AreaPicker } from "@/components/area-picker";
@@ -302,7 +302,7 @@ export function StylistForm({
           <input
             name="whatsapp"
             value={whatsapp}
-            onChange={(e) => setWhatsapp(e.target.value)}
+            onChange={(e) => setWhatsapp(toAsciiDigits(e.target.value))}
             placeholder={rule.placeholder}
             inputMode="tel"
             dir="ltr"

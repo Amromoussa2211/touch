@@ -16,9 +16,20 @@ export const PHONE_RULES: Record<string, PhoneRule> = {
   CY: { dial: "357", re: /^9\d{7}$/, hint: "رقم قبرصي · اكتبيه بالـ 0 أو من غيره، وبكود الدولة كمان", placeholder: "99 123456" },
 };
 
+/**
+ * Arabic-Indic (٠-٩) and Persian (۰-۹) digits as plain ASCII, everything else untouched.
+ *
+ * A phone number typed on an Arabic keyboard arrives in those digits. Every check here
+ * counts with \d, which is ASCII only, so the number read as empty, was refused, and no
+ * code was sent. Converting first is what makes the keyboard the person uses irrelevant.
+ */
+export function toAsciiDigits(raw: string): string {
+  return raw.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) & 0xf));
+}
+
 function shapeOf(raw: string, code: string): string | null {
   const rule = PHONE_RULES[code];
-  let digits = raw.replace(/\D/g, "");
+  let digits = toAsciiDigits(raw).replace(/\D/g, "");
   if (digits.startsWith("00")) digits = digits.slice(2);
   if (digits.startsWith(rule.dial)) digits = digits.slice(rule.dial.length);
   // the trunk zero people type locally is not part of the number
@@ -54,7 +65,7 @@ export function resolveCountry(raw: string, chosen: string): string | null {
   if (shapeOf(raw, chosen)) return chosen;
   const fits = Object.keys(PHONE_RULES).filter((code) => shapeOf(raw, code));
   if (fits.length === 1) return fits[0];
-  const digits = raw.replace(/\D/g, "").replace(/^00/, "");
+  const digits = toAsciiDigits(raw).replace(/\D/g, "").replace(/^00/, "");
   const byDial = Object.keys(PHONE_RULES).filter((code) => digits.startsWith(PHONE_RULES[code].dial) && shapeOf(raw, code));
   return byDial.length === 1 ? byDial[0] : null;
 }
@@ -70,7 +81,7 @@ export function phonePlaceholder(country: string): string {
 /** the market a stored number belongs to: the local Egyptian form, else the E.164 dial code */
 export function countryOfPhone(phone?: string | null): string | null {
   if (!phone) return null;
-  const digits = phone.replace(/\D/g, "");
+  const digits = toAsciiDigits(phone).replace(/\D/g, "");
   if (!digits) return null;
   if (/^01[0125]\d{8}$/.test(digits)) return "EG";
   for (const [code, rule] of Object.entries(PHONE_RULES)) {

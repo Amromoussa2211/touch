@@ -6,7 +6,7 @@ import { Btn } from "@/components/ui";
 import { IconCheck, IconClose } from "@/components/icons";
 import { LocationPicker } from "@/components/location-picker";
 import { CURRENCIES, type Currency } from "@/lib/money";
-import { PHONE_RULES } from "@/lib/phone";
+import { PHONE_RULES, toAsciiDigits } from "@/lib/phone";
 import { T, useLocale } from "@/components/t";
 import { translate } from "@/lib/i18n";
 import { AreaPicker } from "@/components/area-picker";
@@ -263,8 +263,8 @@ export function SalonForm({
           <span className="mb-1 block text-[13px] font-extrabold text-soft">{translate(locale, "المنطقة")}</span>
           <AreaPicker areas={areas} initial={district} onChange={setDistrict} />
         </label>
-        <Field name="whatsapp" label="رقم واتساب" value={whatsapp} onChange={setWhatsapp} placeholder={rule.placeholder} dir="ltr" hint={rule.hint} />
-        <Field name="phone" label="رقم التليفون" value={phone} onChange={setPhone} placeholder={rule.placeholder} dir="ltr" />
+        <Field name="whatsapp" label="رقم واتساب" value={whatsapp} onChange={(v) => setWhatsapp(toAsciiDigits(v))} placeholder={rule.placeholder} dir="ltr" hint={rule.hint} />
+        <Field name="phone" label="رقم التليفون" value={phone} onChange={(v) => setPhone(toAsciiDigits(v))} placeholder={rule.placeholder} dir="ltr" />
       </Card>
 
       <Card title="صور الصالون *" hint="غلاف + لحد ٥ صور من المكان والشغل">
