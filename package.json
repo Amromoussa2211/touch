@@ -14,7 +14,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "setup": "npm run db:up && npm run db:reset",
     "postinstall": "prisma generate",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:access": "node scripts/check-db-access.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
