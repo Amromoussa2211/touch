@@ -3,6 +3,7 @@
 import { Photo } from "@/components/photo";
 import { smallVariant } from "@/lib/photo-urls";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocale } from "./t";
 
 /**
@@ -32,9 +33,12 @@ export function Lightbox({ photos, index, onClose, onIndex }: { photos: string[]
     };
   }, [go, onClose]);
 
-  return (
+  // A fixed layer inside the hero is still only as tall as the hero's stacking context, and
+  // the salon page's booking bar (z-1100) is outside it: the bar painted over the viewer. The
+  // viewer goes to the body instead, above every bar, the nav and the consent line.
+  const viewer = (
     <div
-      className="fixed inset-0 z-[200] flex flex-col bg-[#0B0712]"
+      className="fixed inset-0 z-[3000] flex flex-col bg-[#0B0712]"
       role="dialog"
       aria-modal="true"
       aria-label={locale === "en" ? "Photo viewer" : "عارض الصور"}
@@ -107,6 +111,8 @@ export function Lightbox({ photos, index, onClose, onIndex }: { photos: string[]
       </div>
     </div>
   );
+
+  return typeof document === "undefined" ? viewer : createPortal(viewer, document.body);
 }
 
 export function PhotoStrip({ photos, className = "" }: { photos: string[]; className?: string }) {
