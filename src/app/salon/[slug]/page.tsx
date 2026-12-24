@@ -82,7 +82,9 @@ export default async function SalonPage({ params }: { params: Promise<{ slug: st
               photos={[coverPhoto, ...salon.photos.filter((x) => x !== salon.coverPhoto && !hidden.has(x))]}
               className="h-[186px]"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />
+            {/* the shade is paint, not a surface: over the photos it swallowed every tap, so
+                the header could not be opened with a finger while a scripted click got through */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[rgba(58,34,41,.45)] to-transparent" />
           </>
         ) : (
           // no photo published: the cover is drawn, not left as an empty gradient - the

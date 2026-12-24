@@ -194,7 +194,11 @@ export function PhotoHero({
   const [index, setIndex] = useState(0);
   const [touching, setTouching] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
+  // the finger's own gesture decides tap versus swipe, never the track's scrolling: the
+  // carousel scrolls itself every few seconds, and a scroll listener cannot tell that apart
+  // from a finger, so a plain tap used to be swallowed as if it had swiped
   const swipedRef = useRef(false);
+  const downRef = useRef<{ x: number; y: number } | null>(null);
   const resumeRef = useRef<number | null>(null);
 
   const width = () => trackRef.current?.clientWidth ?? 1;
@@ -236,13 +240,20 @@ export function PhotoHero({
     if (resumeRef.current) window.clearTimeout(resumeRef.current);
   }, []);
 
-  function hold() {
+  function hold(event: React.PointerEvent) {
     if (resumeRef.current) window.clearTimeout(resumeRef.current);
     setTouching(true);
     swipedRef.current = false;
+    downRef.current = { x: event.clientX, y: event.clientY };
   }
 
-  function release() {
+  /** a finger that moved further than this went looking for the next photo, it did not tap */
+  const TAP_SLOP = 8;
+
+  function release(event: React.PointerEvent) {
+    const down = downRef.current;
+    downRef.current = null;
+    swipedRef.current = down ? Math.hypot(event.clientX - down.x, event.clientY - down.y) > TAP_SLOP : false;
     // a short grace after the finger lifts, so the page does not jump under her hand
     if (resumeRef.current) window.clearTimeout(resumeRef.current);
     resumeRef.current = window.setTimeout(() => setTouching(false), 5000);
@@ -264,12 +275,9 @@ export function PhotoHero({
           data-photo-track
           dir="ltr"
           className={`flex h-full snap-x snap-mandatory ${multi ? "overflow-x-auto" : "overflow-hidden"} [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden`}
-          onPointerDown={multi ? hold : undefined}
-          onPointerUp={multi ? release : undefined}
-          onPointerCancel={multi ? release : undefined}
-          onScrollCapture={() => {
-            swipedRef.current = true;
-          }}
+          onPointerDown={hold}
+          onPointerUp={release}
+          onPointerCancel={release}
         >
           {set.map((p, i) => (
             <button
