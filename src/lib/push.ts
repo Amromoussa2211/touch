@@ -1,6 +1,7 @@
 import { createCipheriv, createECDH, createHmac, createPrivateKey, randomBytes, sign } from "node:crypto";
 import { after } from "next/server";
 import { db } from "./db";
+import { checkPushEndpoint, postToPushService } from "./push-endpoint";
 
 /**
  * Web push, with no dependency: the message body is encrypted exactly as RFC 8291
@@ -127,6 +128,12 @@ export async function sendWebPush(
   const keys = vapidKeys();
   if (!keys) return { ok: false, status: 0, gone: false, error: "push not configured" };
 
+  // the endpoint was checked when it arrived, but a row stored before that check existed
+  // must not be able to aim this request anywhere: an endpoint this server would refuse is
+  // treated as a browser that is gone, which drops the row on the caller's side
+  const verdict = checkPushEndpoint(sub.endpoint);
+  if (!verdict.ok) return { ok: false, status: 0, gone: true, error: `refused push endpoint: ${verdict.reason}` };
+
   let body: Buffer;
   let authorization: string;
   try {
@@ -137,7 +144,7 @@ export async function sendWebPush(
   }
 
   try {
-    const res = await fetch(sub.endpoint, {
+    const res = await postToPushService(sub.endpoint, {
       method: "POST",
       headers: {
         Authorization: authorization,
@@ -167,8 +174,10 @@ type Sendable = { id: string; userId: string; title: string; body: string; href:
  * Pushes a set of notification rows to every device of every person they belong
  * to, and records what happened on the row so a retry never sends twice.
  */
-export async function pushNotifications(rows: Sendable[]): Promise<{ sent: number; failed: number; gone: number }> {
-  const out = { sent: 0, failed: 0, gone: 0 };
+export async function pushNotifications(
+  rows: Sendable[],
+): Promise<{ sent: number; failed: number; gone: number; dropped: number }> {
+  const out = { sent: 0, failed: 0, gone: 0, dropped: 0 };
   if (!rows.length || !pushConfigured()) return out;
 
   const byUser = new Map<string, Sendable[]>();
@@ -189,6 +198,15 @@ export async function pushNotifications(rows: Sendable[]): Promise<{ sent: numbe
     let anySent = false;
     let lastError: string | null = null;
     for (const device of devices) {
+      // a stored endpoint this server would never POST to is not a device any more: the row
+      // goes instead of the fetch, so nothing is ever sent to a host that was not a push service
+      const verdict = checkPushEndpoint(device.endpoint);
+      if (!verdict.ok) {
+        out.dropped++;
+        lastError = `refused push endpoint: ${verdict.reason}`;
+        await db.pushSubscription.delete({ where: { id: device.id } }).catch(() => {});
+        continue;
+      }
       const res = await sendWebPush(device, {
         title: row.title,
         body: row.body,
