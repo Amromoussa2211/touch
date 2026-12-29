@@ -126,23 +126,6 @@ export function BookingForm({
         { day: "numeric", month: "long", year: "numeric" },
       )
     : "";
-  // the button is what she reads; the field behind it is what opens the phone's own picker
-  const dateRef = useRef<HTMLInputElement>(null);
-  const openDatePicker = () => {
-    const el = dateRef.current;
-    if (!el) return;
-    // showPicker needs the tap that got us here, and a browser without it still opens on click
-    if (typeof el.showPicker === "function") {
-      try {
-        el.showPicker();
-        return;
-      } catch {
-        /* falls through to the click */
-      }
-    }
-    el.focus();
-    el.click();
-  };
   const jumpToDate = (iso: string) => {
     const dayNum = Number(iso.slice(8, 10));
     const month = iso.slice(0, 7);
@@ -264,27 +247,23 @@ export function BookingForm({
         <>
         <div className="flex items-baseline justify-between px-[22px] pt-4">
           <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
-          <div className="flex items-center gap-1.5">
-            {/* any date in the salon's window, not only the week in front of her */}
-            <button
-              type="button"
-              onClick={openDatePicker}
-              aria-label={t("اختاري تاريخ تاني")}
-              className="flex h-7 items-center gap-1 rounded-lg border border-line bg-card px-2 text-[12px] font-bold text-ink"
-            >
-              <IconCalendar size={12} className={accent} />
-              <span className="num">{dateLabel}</span>
-            </button>
+          {/* Any date in the salon's window, not only the week in front of her. The field is
+              the whole control: a real date input, transparent, sitting exactly over the label,
+              so an ordinary tap opens the phone's own picker. Nothing calls showPicker(), which
+              Safari only has from 16 on - the tap lands on the input itself on every engine. */}
+          <div className="relative flex h-7 items-center gap-1 rounded-lg border border-line bg-card px-2 text-[12px] font-bold text-ink">
+            <IconCalendar size={12} className={accent} aria-hidden="true" />
+            <span className="num pointer-events-none" aria-hidden="true">
+              {dateLabel}
+            </span>
             <input
-              ref={dateRef}
               type="date"
-              tabIndex={-1}
-              aria-hidden="true"
+              aria-label={t("اختاري تاريخ تاني")}
               value={activeDayInfo ? `${activeDayInfo.month}-${activeDayInfo.dayNum.padStart(2, "0")}` : undefined}
               min={todayIso}
               max={days.length ? `${days[days.length - 1].month}-${days[days.length - 1].dayNum.padStart(2, "0")}` : undefined}
               onChange={(e) => e.target.value && jumpToDate(e.target.value)}
-              className="sr-only"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
             />
           </div>
         </div>
