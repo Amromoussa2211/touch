@@ -128,7 +128,9 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[13px] font-bold"><T ar="عايزة تشتغلي كوافيرة؟" /></div>
-              <div className="mt-0.5 text-[13px] font-semibold text-muted"><T ar="الرقم ده متسجل كعميلة — سجّلي برقم تاني ككوافيرة حرة." /></div>
+              {/* #9A8288 at 13px/600 on white measured 3.55:1, under the 4.5:1 a line this size
+                  needs; the design's own secondary ink is 7.1:1 on the same white */}
+              <div className="mt-0.5 text-[13px] font-semibold text-soft"><T ar="الرقم ده متسجل كعميلة — سجّلي برقم تاني ككوافيرة حرة." /></div>
             </div>
             <Link href="/login?type=stylist" className="shrink-0 rounded-full bg-blush px-2.5 py-1 text-[13px] font-extrabold text-rosedeep">
               <T ar="سجّلي برقم تاني" />

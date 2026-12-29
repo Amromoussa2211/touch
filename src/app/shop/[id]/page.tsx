@@ -10,6 +10,7 @@ import { AddToCart } from "@/components/add-to-cart";
 import { type ProductCategoryName } from "@/lib/shop";
 import { CATEGORY_LABEL } from "@/lib/shop";
 import { getLocale } from "@/lib/locale";
+import { translate } from "@/lib/i18n";
 import { FavoriteButton } from "@/components/favorite-button";
 import { PhotoHero } from "@/components/photo-gallery";
 import { hiddenImageUrls } from "@/lib/queries";
@@ -40,7 +41,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         ) : (
           <PhotoHero src={p.image} photos={[p.image]} className="h-[240px]" />
         )}
-        <Link href={salon ? `/shop?salon=${salon}` : "/shop"} aria-label="رجوع" className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-card/90 text-[16px] font-bold text-ink shadow-soft">
+        <Link href={salon ? `/shop?salon=${salon}` : "/shop"} aria-label={translate(locale, "رجوع")} className="absolute top-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-card/90 text-[16px] font-bold text-ink shadow-soft">
           ‹
         </Link>
         <div className="absolute top-4 left-4">

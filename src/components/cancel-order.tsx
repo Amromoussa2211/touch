@@ -10,7 +10,9 @@ import { T } from "./t";
  * press is confirmed before anything is sent, because the quantities go back to the
  * seller's stock and the order cannot be reopened.
  */
-export function CancelOrder({ id }: { id: string }) {
+export function CancelOrder({ id, collapsed = false, inline = false }: { id: string; collapsed?: boolean; inline?: boolean }) {
+  // on a list of orders the form waits behind the button; on the order's own page it is the page
+  const [open, setOpen] = useState(!collapsed);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -29,8 +31,16 @@ export function CancelOrder({ id }: { id: string }) {
     start(() => void cancelOrderByCustomer(fd));
   }
 
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="h-9 w-full rounded-xl border border-line bg-card text-[12px] font-bold text-danger">
+        <T ar="إلغاء الطلب" />
+      </button>
+    );
+  }
+
   return (
-    <form onSubmit={submit} className="mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft">
+    <form onSubmit={submit} className={inline ? "" : "mx-[22px] mt-3 rounded-2xl bg-card p-3 shadow-soft"}>
       <div className="text-[13px] font-bold"><T ar="تلغي الطلب" /></div>
       <p className="mt-0.5 text-[12px] font-semibold text-muted"><T ar="ينفع تلغي لحد ما الطلب يتشحن، والكميات بترجع للمخزون." /></p>
       <input

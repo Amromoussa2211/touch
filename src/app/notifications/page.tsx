@@ -9,6 +9,8 @@ import { AdminNav, CustomerNav, OwnerNav } from "@/components/nav";
 import { NotificationList, type NotificationItem } from "@/components/notification-list";
 import { PushPrompt } from "@/components/push-prompt";
 import { T } from "@/components/t";
+import { getLocale } from "@/lib/locale";
+import { translate } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function NotificationsPage() {
   const user = await currentUser();
   if (!user) redirect("/welcome");
+  const locale = await getLocale();
 
   const dark = user.role === "SUPER_ADMIN";
   const [rows, unread, pushOn] = await Promise.all([
@@ -63,7 +66,7 @@ export default async function NotificationsPage() {
       <div className="flex items-center gap-3 px-[22px] pt-4">
         <Link
           href={homeFor(user.role)}
-          aria-label="رجوع"
+          aria-label={translate(locale, "رجوع")}
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-soft ${dark ? "bg-white/10 text-white" : "bg-card text-ink"}`}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">

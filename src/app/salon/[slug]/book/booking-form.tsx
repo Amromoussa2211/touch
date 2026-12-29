@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBooking } from "@/lib/booking-actions";
 import { formatEGP } from "@/lib/money";
-import { IconCheck, IconUsers, IconWhatsApp } from "@/components/icons";
+import { IconCheck, IconCalendar, IconUsers, IconWhatsApp } from "@/components/icons";
 import Image from "next/image";
 import { T, useLocale } from "@/components/t";
 import { translate } from "@/lib/i18n";
@@ -117,9 +117,32 @@ export function BookingForm({
   const dayReason: DayReason = activeDayInfo?.closed ? "closed" : (reasonsByService?.[serviceId]?.[activeDay] ?? (daySlots.length ? "open" : "full"));
   // the grid can be empty on an open day only when the chosen stylist is busy in every time left
   const staffBlocksDay = dayReason === "open" && daySlots.length === 0 && Boolean(staffId);
-  const monthLabel = activeDayInfo
-    ? new Date(`${activeDayInfo.month}-01T12:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : "ar-EG", { month: "long", year: "numeric" })
+  // the date the field shows, in the language of the screen: the browser's own field printed
+  // 12/29/2026 in month/day order on an Arabic page, so the day, the month and the year are
+  // written here the way the rest of the app writes a date
+  const dateLabel = activeDayInfo
+    ? new Date(`${activeDayInfo.month}-${activeDayInfo.dayNum.padStart(2, "0")}T12:00:00Z`).toLocaleDateString(
+        locale === "en" ? "en-GB" : "ar-EG-u-nu-latn",
+        { day: "numeric", month: "long", year: "numeric" },
+      )
     : "";
+  // the button is what she reads; the field behind it is what opens the phone's own picker
+  const dateRef = useRef<HTMLInputElement>(null);
+  const openDatePicker = () => {
+    const el = dateRef.current;
+    if (!el) return;
+    // showPicker needs the tap that got us here, and a browser without it still opens on click
+    if (typeof el.showPicker === "function") {
+      try {
+        el.showPicker();
+        return;
+      } catch {
+        /* falls through to the click */
+      }
+    }
+    el.focus();
+    el.click();
+  };
   const jumpToDate = (iso: string) => {
     const dayNum = Number(iso.slice(8, 10));
     const month = iso.slice(0, 7);
@@ -241,19 +264,29 @@ export function BookingForm({
         <>
         <div className="flex items-baseline justify-between px-[22px] pt-4">
           <h3 className="text-[13px] font-bold"><T ar="اختاري اليوم" /></h3>
-          <label className="flex items-center gap-1 text-[13px] font-bold text-rosedeep">
-            <span>{monthLabel}</span>
+          <div className="flex items-center gap-1.5">
             {/* any date in the salon's window, not only the week in front of her */}
+            <button
+              type="button"
+              onClick={openDatePicker}
+              aria-label={t("اختاري تاريخ تاني")}
+              className="flex h-7 items-center gap-1 rounded-lg border border-line bg-card px-2 text-[12px] font-bold text-ink"
+            >
+              <IconCalendar size={12} className={accent} />
+              <span className="num">{dateLabel}</span>
+            </button>
             <input
+              ref={dateRef}
               type="date"
+              tabIndex={-1}
+              aria-hidden="true"
               value={activeDayInfo ? `${activeDayInfo.month}-${activeDayInfo.dayNum.padStart(2, "0")}` : undefined}
               min={todayIso}
               max={days.length ? `${days[days.length - 1].month}-${days[days.length - 1].dayNum.padStart(2, "0")}` : undefined}
               onChange={(e) => e.target.value && jumpToDate(e.target.value)}
-              aria-label={t("اختاري تاريخ تاني")}
-              className="h-7 rounded-lg border border-line bg-card px-1.5 text-[12px] font-bold text-ink"
+              className="sr-only"
             />
-          </label>
+          </div>
         </div>
         <div ref={stripRef} className="mt-2 flex gap-1.5 overflow-x-auto px-[22px] pb-1">
           {days.map((d) => (
@@ -417,17 +450,8 @@ export function BookingForm({
         {/* a disabled button has to say why it is disabled, or it reads as broken */}
         {!slot ? (
           <div role="status" className="mt-1.5 text-center text-[13px] font-bold text-danger">
-            {!serviceId ? (
-              <>
-                <T ar="اختاري خدمة الأول — الزرار شغال بعدها" />
-                <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Choose a service first — the button unlocks after that</span>
-              </>
-            ) : (
-              <>
-                <T ar="اختاري يوم وميعاد الأول — الزرار شغال بعدها" />
-                <span className="mt-0.5 block text-[11px] font-semibold" dir="ltr">Pick a day and a time first — the button unlocks after that</span>
-              </>
-            )}
+            {/* one line, in the language of the screen: the English copy is in the dictionary */}
+            {!serviceId ? <T ar="اختاري خدمة الأول — الزرار شغال بعدها" /> : <T ar="اختاري يوم وميعاد الأول — الزرار شغال بعدها" />}
           </div>
         ) : (
           <div className={`mt-1.5 text-center text-[13px] font-semibold text-muted`}>

@@ -18,11 +18,13 @@ import { pick, translate } from "@/lib/i18n";
 const STATUS: Record<string, { l: string; tone: "amber" | "green" | "grey" | "red" }> = {
   PENDING: { l: "بانتظار الرد", tone: "amber" },
   CONFIRMED: { l: "مؤكد", tone: "green" },
-  COMPLETED: { l: "خلصت", tone: "grey" },
+  // a visit that happened reads as success, one nobody ever confirmed as a question, and a
+  // cancelled one stays neutral: three states, three looks, and cancelled is never green
+  COMPLETED: { l: "خلصت", tone: "green" },
   DECLINED: { l: "اعتذر", tone: "red" },
   CANCELLED: { l: "ملغي", tone: "grey" },
   NO_SHOW: { l: "مجتش", tone: "red" },
-  UNRESOLVED: { l: "من غير تأكيد", tone: "grey" },
+  UNRESOLVED: { l: "من غير تأكيد", tone: "amber" },
 };
 
 const CANCEL_WINDOW_MS = 2 * 60 * 60 * 1000;
