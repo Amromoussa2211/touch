@@ -11,6 +11,7 @@ import { COUNTRIES, countryOf } from "@/lib/countries";
 import { T } from "@/components/t";
 import { openUntilIn } from "@/lib/format";
 import { getLocale } from "@/lib/locale";
+import { translate } from "@/lib/i18n";
 import { Price } from "@/components/l10n";
 
 /** positions pins on the design's OpenStreetMap crop using the salon's lat/lng */
@@ -42,7 +43,7 @@ export default async function MapPage({
     <Shell nav={<CustomerNav pending={pending} />}>
       {/* the header sits in the page column, above the map, instead of floating on top of it */}
       <div className="flex items-center gap-2.5 px-[22px] pt-3">
-        <Link href="/search" aria-label="رجوع" className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
+        <Link href="/search" aria-label={translate(locale, "رجوع")} className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft">
           <IconBack size={15} />
         </Link>
         <div className="min-w-0 flex-1 rounded-2xl bg-card px-3 py-2 shadow-soft">

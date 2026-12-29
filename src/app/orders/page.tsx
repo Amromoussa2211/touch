@@ -10,7 +10,7 @@ import { CUSTOMER_CANCELABLE, PAYMENT_METHOD_LABEL, isTouchOrder, shopStatusLabe
 import { CONFIG } from "@/lib/config";
 import Image from "next/image";
 import { getLocale } from "@/lib/locale";
-import { cancelOrderByCustomer } from "@/lib/shop-actions";
+import { CancelOrder } from "@/components/cancel-order";
 
 export const dynamic = "force-dynamic";
 
@@ -147,9 +147,14 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                   <div key={g.key} className="mt-2">
                     <div className="flex items-center justify-between text-[12px] font-bold text-muted">
                       <span className="truncate">{g.name}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[g.status] ?? "bg-blush2 text-ink2"}`}>
-                        {locale === "en" ? shopStatusLabel(g.status, g.touch).en : shopStatusLabel(g.status, g.touch).ar}
-                      </span>
+                      {/* one seller's state is the order's state, and the card already carries it:
+                          printed twice on every card it read as two different things. A split
+                          order still shows each seller's own state, because they can differ */}
+                      {groups.length > 1 ? (
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[g.status] ?? "bg-blush2 text-ink2"}`}>
+                          {locale === "en" ? shopStatusLabel(g.status, g.touch).en : shopStatusLabel(g.status, g.touch).ar}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="mt-1 space-y-1">
                       {g.items.map((i) => (
@@ -178,11 +183,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                   </Link>
                 </div>
                 {CUSTOMER_CANCELABLE.includes(o.status) ? (
-                  <form action={cancelOrderByCustomer} className="mt-1.5 flex gap-1.5">
-                    <input type="hidden" name="orderId" value={o.id} />
-                    <input name="reason" placeholder="سبب الإلغاء (اختياري)" className="h-9 min-w-0 flex-1 rounded-xl border border-line bg-card px-2 text-[12px] font-semibold outline-none focus:border-rose" />
-                    <button className="h-9 shrink-0 rounded-xl border border-line bg-card px-2.5 text-[12px] font-bold text-danger"><T ar="إلغاء الطلب" /></button>
-                  </form>
+                  // the same control the order page uses, folded away until she asks for it: an
+                  // open reason box and a red button on every card was a form she never chose
+                  <div className="mt-1.5">
+                    <CancelOrder id={o.id} collapsed inline />
+                  </div>
                 ) : null}
               </div>
             );

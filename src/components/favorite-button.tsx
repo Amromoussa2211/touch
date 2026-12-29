@@ -2,6 +2,8 @@
 
 import { useTransition, useState } from "react";
 import { toggleFavorite } from "@/lib/customer-actions";
+import { useLocale } from "./t";
+import { translate } from "@/lib/i18n";
 
 /** the heart on a salon, stylist, spa or product card: tap to save, tap again to remove */
 export function FavoriteButton({
@@ -17,11 +19,13 @@ export function FavoriteButton({
 }) {
   const [on, setOn] = useState(saved);
   const [pending, start] = useTransition();
+  // the heart is an icon: what a screen reader reads is the label, so it follows the language
+  const locale = useLocale();
 
   return (
     <button
       type="button"
-      aria-label={on ? "شيل من المفضلة" : "ضيفي للمفضلة"}
+      aria-label={translate(locale, on ? "شيل من المفضلة" : "ضيفي للمفضلة")}
       aria-pressed={on}
       disabled={pending}
       onClick={(e) => {

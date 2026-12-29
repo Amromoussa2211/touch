@@ -1105,6 +1105,7 @@ export const EN: Record<string, string> = {
   "تفاصيل الطلب": "Order details",
   "سبب الإلغاء (اختياري)": "Reason for cancelling (optional)",
   "إلغاء الطلب": "Cancel the order",
+  "اختاري منطقتك من البحث": "Pick your area in search",
   "على الآيفون الإشعارات بتشتغل من التطبيق اللي على الشاشة الرئيسية: من سفاري اضغطي زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتحي Touch من الأيقونة.": "On iPhone notifications only work from the app on the home screen: in Safari tap Share ← Add to Home Screen, then open Touch from the icon.",
   "المتصفح ده مش بيدعم الإشعارات. جرّبي كروم أو سفاري.": "This browser does not support notifications. Try Chrome or Safari.",
   "المتصفح مانع الإشعارات من إعداداته. افتحيها من إعدادات الموقع في المتصفح، وبعدها ارجعي هنا وفعّليها.": "The browser is blocking notifications in its own settings. Allow them for this site, then come back and turn them on.",

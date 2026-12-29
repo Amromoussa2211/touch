@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { T } from "./t";
 import { IconPin } from "./icons";
@@ -77,9 +78,20 @@ export function NearMe({ base, active }: { base?: Record<string, string>; active
         {busy ? <T ar="بندوّر على موقعك…" /> : active ? <T ar="الأقرب ليك" /> : <T ar="ابحث بالقرب مني" />}
       </button>
       {err ? (
-        <p className="mt-1.5 max-w-[260px] rounded-xl bg-card px-2.5 py-1.5 text-[12px] font-semibold leading-snug text-ink shadow-soft">
-          <T ar={MSG[err]} />
-        </p>
+        <div className="mt-1.5 max-w-[260px]">
+          {/* an alert region, so a screen reader says this instead of leaving the tap silent */}
+          <p role="alert" className="rounded-xl bg-card px-2.5 py-1.5 text-[12px] font-semibold leading-snug text-ink shadow-soft">
+            <T ar={MSG[err]} />
+          </p>
+          {/* the position was one way to narrow the list; the area filter is the other, and it
+              is one tap away instead of a dead end */}
+          <Link
+            href={`/search${Object.keys(base ?? {}).length ? `?${new URLSearchParams(base).toString()}` : ""}`}
+            className="mt-1 flex h-8 items-center justify-center gap-1 rounded-lg bg-blush px-2 text-[12px] font-extrabold text-rosedeep"
+          >
+            <T ar="اختاري منطقتك من البحث" />
+          </Link>
+        </div>
       ) : null}
     </div>
   );

@@ -4,7 +4,8 @@ import { currentUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { CustomerNav, Shell } from "@/components/nav";
 import { customerPendingCount, hiddenImageUrls } from "@/lib/queries";
-import { T, } from "@/components/t";
+import { T } from "@/components/t";
+import { translate } from "@/lib/i18n";
 import { Price } from "@/components/l10n";
 import { type ProductCategoryName } from "@/lib/shop";
 import { CATEGORY_LABEL, PRODUCT_CATEGORIES } from "@/lib/shop";
@@ -51,7 +52,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ c
             {/* the way back to the salon this store belongs to: the page is reached from her page, not from the shop tab */}
             <Link
               href={`/salon/${salon}`}
-              aria-label="رجوع للصالون"
+              aria-label={translate(locale, "رجوع للصالون")}
               className="flex tap44 h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card shadow-soft"
             >
               <IconBack size={15} />

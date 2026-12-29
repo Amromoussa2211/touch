@@ -5,6 +5,7 @@ import { smallVariant } from "@/lib/photo-urls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocale } from "./t";
+import { translate } from "@/lib/i18n";
 
 /**
  * Every photo in the app opens full screen: tap a thumbnail, swipe or use the
@@ -196,6 +197,7 @@ export function PhotoHero({
 }) {
   const set = (photos.length ? photos : [src]).filter(Boolean);
   const multi = set.length > 1;
+  const locale = useLocale();
   const [open, setOpen] = useState<number | null>(null);
   const [index, setIndex] = useState(0);
   const [touching, setTouching] = useState(false);
@@ -294,7 +296,7 @@ export function PhotoHero({
                 setOpen(i);
               }}
               className="relative h-full w-full shrink-0 snap-center"
-              aria-label="تكبير الصورة"
+              aria-label={translate(locale, "تكبير الصورة")}
             >
               {/* the header plays the small copy; anything without one falls back to the full photo */}
               <HeaderImage src={p} priority={i === 0} />
